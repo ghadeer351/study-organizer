@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f6f8fa">
+  <meta name="description" content="StudyFlow — تابع رحلتك الدراسية ونظّم موادك ومحاضراتك.">
+  <title>StudyFlow | رحلتي الدراسية</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="التنقل الرئيسي">
+      <a class="brand" href="#dashboard" data-route="dashboard" aria-label="StudyFlow، لوحة الدراسة">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"></path><path d="M4 6h12M8 10h8M8 14h6"></path></svg>
+        </span>
+        <span>StudyFlow</span>
+      </a>
+      <nav class="navigation" aria-label="مساحة الدراسة">
+        <span class="navigation-label">مساحة الدراسة</span>
+        <a class="nav-link is-active" href="#dashboard" data-route="dashboard" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg>
+          <span>رحلتي الدراسية</span>
+        </a>
+        <a class="nav-link" href="#subjects" data-route="subjects">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"></path><path d="M4 6h12"></path></svg>
+          <span>المواد الدراسية</span>
+        </a>
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="term-card">
+        <span class="term-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"></rect><path d="M8 3v4m8-4v4M4 10h16"></path></svg></span>
+        <span><small>بياناتك الدراسية</small><strong>محفوظة على هذا المتصفح</strong></span>
+      </div>
+      <div class="profile-card">
+        <span class="avatar" aria-hidden="true">SF</span>
+        <span><strong>StudyFlow</strong><small>منظّم الدراسة الشخصي</small></span>
+      </div>
+    </aside>
+
+    <main class="main-content" id="main-content">
+      <section class="startup-state" id="loading-state" role="status">
+        <span class="loading-spinner" aria-hidden="true"></span>
+        <h1>جارٍ تحميل بياناتك الدراسية</h1>
+        <p>نتصل بقاعدة البيانات المحلية في هذا المتصفح.</p>
+      </section>
+      <section class="startup-state" id="error-state" role="alert" hidden>
+        <h1>تعذّر فتح بياناتك</h1>
+        <p id="startup-error-message"></p>
+        <button class="button button-primary" id="retry-load" type="button">إعادة المحاولة</button>
+      </section>
+      <div id="app-content" hidden>
+        <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+        <div id="page-content"></div>
+      </div>
+    </main>
+  </div>
+
+  <dialog class="record-dialog" id="record-dialog" aria-labelledby="dialog-title">
+    <form id="record-form" novalidate>
+      <div class="dialog-heading">
+        <h2 id="dialog-title"></h2>
+        <button class="icon-button" type="button" data-action="close-dialog" aria-label="إغلاق">×</button>
+      </div>
+      <div class="dialog-fields" id="dialog-fields"></div>
+      <p class="form-error" id="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button button-secondary" type="button" data-action="close-dialog">إلغاء</button>
+        <button class="button button-primary" id="save-record" type="submit">حفظ</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

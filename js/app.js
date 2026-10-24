@@ -1,0 +1,569 @@
+import {
+  addGrade,
+  addLecture,
+  addSubject,
+  deleteGrade,
+  deleteLecture,
+  deleteSubject,
+  getGrades,
+  getLectureAttachment,
+  getLectureAttachments,
+  getLectures,
+  getLegacyRecords,
+  getSetting,
+  getSubjects,
+  openDatabase,
+  setSetting,
+  updateGrade,
+  updateLecture,
+  updateSubject
+} from "./storage.js";
+import {
+  getLectureCounts,
+  getNextLectureStatus,
+  getOverallProgress,
+  getSubjectLectures,
+  getSubjectProgress,
+  LECTURE_STATUSES,
+  LECTURE_TYPES
+} from "./progress.js";
+import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
+import { readFormRecord } from "./validation.js";
+
+const state = {
+  subjects: [],
+  lectures: [],
+  grades: [],
+  attachments: [],
+  legacyRecords: [],
+  welcomeDismissed: false
+};
+const pageContent = document.querySelector("#page-content");
+const loadingState = document.querySelector("#loading-state");
+const errorState = document.querySelector("#error-state");
+const appContent = document.querySelector("#app-content");
+const notice = document.querySelector("#notice");
+const dialog = document.querySelector("#record-dialog");
+const form = document.querySelector("#record-form");
+let mutationInProgress = false;
+let noticeTimer;
+const openedFileUrls = new Set();
+const inlineFileTypes = new Set([
+  "application/pdf",
+  "text/plain",
+  "text/csv",
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp"
+]);
+
+function escapeHTML(value = "") {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  })[character]);
+}
+
+function numberText(value) {
+  return Number(value).toLocaleString("ar");
+}
+
+function percentText(value) {
+  return `${numberText(value)}٪`;
+}
+
+function makeId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function getSubject(id) {
+  return state.subjects.find((subject) => subject.id === id);
+}
+
+function getRecord(type, id) {
+  if (type === "subject") return state.subjects.find((record) => record.id === id);
+  if (type === "lecture") return state.lectures.find((record) => record.id === id);
+  if (type === "grade") return state.grades.find((record) => record.id === id);
+  return undefined;
+}
+
+function iconBook() {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"></path><path d="M4 6h12"></path></svg>';
+}
+
+function iconLecture(type) {
+  return type === "theory"
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"></path><path d="M4 6h12M8 10h8M8 14h6"></path></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.5A2.3 2.3 0 0 0 6.5 22h11a2.3 2.3 0 0 0 2-3.5L14 9V3"></path><path d="M7 16h10"></path></svg>';
+}
+
+function statusIcon(statusId) {
+  if (statusId === "inProgress") return iconBook();
+  if (statusId === "needsReview") {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"></path><path d="M19 12a7 7 0 1 1-2-5l3 5"></path></svg>';
+  }
+  if (statusId === "mastered") {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 2.5 2.5L16 9"></path></svg>';
+  }
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle></svg>';
+}
+
+function renderTimoWelcome() {
+  if (state.welcomeDismissed) return "";
+  return `<aside class="timo-welcome" aria-label="مرحباً من تيمو">
+    <div class="timo-mascot" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M15 27c0-10 7-17 17-17s17 7 17 17v17a8 8 0 0 1-8 8H23a8 8 0 0 1-8-8V27Z"></path><path d="M24 30h.1M40 30h.1M25 40c4 4 10 4 14 0M32 10V5m0 0h8"></path></svg></div>
+    <div class="timo-copy"><strong>Hi, I'm Timo!</strong><span>Developed by Hadir.</span><p>أهلاً فيك! خلّينا ننظّم رحلتك الدراسية خطوة بخطوة.</p></div>
+    <button class="icon-button timo-dismiss" type="button" data-action="dismiss-welcome" aria-label="إخفاء رسالة الترحيب">×</button>
+  </aside>`;
+}
+
+function renderSummary() {
+  const progress = getOverallProgress(state.lectures);
+  const counts = getLectureCounts(state.lectures);
+  const theoryCount = state.lectures.filter((lecture) => lecture.type === "theory").length;
+  const practicalCount = state.lectures.filter((lecture) => lecture.type === "practical").length;
+  return `<section class="summary-grid" aria-label="ملخص الرحلة الدراسية">
+    <article class="summary-card"><span class="summary-icon icon-blue" aria-hidden="true">${iconBook()}</span><p class="summary-label">المواد الدراسية</p><p class="summary-value">${numberText(state.subjects.length)} <span>مواد</span></p><p class="summary-caption">موادك المسجلة في StudyFlow</p></article>
+    <article class="summary-card"><span class="summary-icon icon-neutral" aria-hidden="true">${iconLecture("theory")}</span><p class="summary-label">إجمالي المحاضرات</p><p class="summary-value">${numberText(progress.total)} <span>محاضرة</span></p><p class="summary-caption">${numberText(theoryCount)} نظرية · ${numberText(practicalCount)} عملية</p></article>
+    <article class="summary-card"><span class="summary-icon icon-green" aria-hidden="true">✓</span><p class="summary-label">نسبة المحاضرات المتقنة</p><p class="summary-value">${percentText(progress.percent)}</p><progress class="progress progress-mastered summary-progress" value="${progress.mastered}" max="${progress.total || 1}" aria-label="أتقنت ${progress.mastered} من ${progress.total} محاضرة">${progress.percent}%</progress><p class="summary-caption">${numberText(progress.mastered)} من ${numberText(progress.total)} جاهزة للامتحان</p></article>
+    <article class="summary-card"><span class="summary-icon icon-amber" aria-hidden="true">◷</span><p class="summary-label">تحتاج مراجعة</p><p class="summary-value">${numberText(counts.needsReview || 0)} <span>محاضرة</span></p><p class="summary-caption">من مجموع موادك الدراسية</p></article>
+  </section>`;
+}
+
+function renderSubjectCard(subject) {
+  const progress = getSubjectProgress(subject.id, state.lectures);
+  return `<a class="subject-card" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
+    <span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
+    <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong><span class="subject-description">${escapeHTML(subject.description || subject.code || "مادة دراسية")}</span></span>
+    <span class="subject-progress-line"><span>محاضرات متقنة</span><strong>${numberText(progress.mastered)} / ${numberText(progress.total)}</strong></span>
+    <progress class="progress progress-mastered" value="${progress.mastered}" max="${progress.total || 1}" aria-label="أتقنت ${progress.mastered} من ${progress.total} محاضرات">${progress.percent}%</progress>
+    <span class="subject-card-footer"><span>نسبة المحاضرات المتقنة</span><strong>${percentText(progress.percent)}</strong></span>
+  </a>`;
+}
+
+function renderLegacyNotice() {
+  if (!state.legacyRecords.length) return "";
+  return `<aside class="legacy-notice" role="note"><div><strong>احتفظنا ببعض البيانات القديمة بأمان.</strong><p>تعذّر تصنيف ${numberText(state.legacyRecords.length)} سجل قديم كمحاضرات نظرية/عملية أو تعيين حالة دراسة موثوقة. صدّر الأرشيف لمراجعته واستعادته يدوياً.</p></div><button class="button button-secondary button-small" type="button" data-action="export-legacy">تصدير الأرشيف</button></aside>`;
+}
+
+function renderDashboard() {
+  const empty = state.subjects.length === 0;
+  const cards = state.subjects.map(renderSubjectCard).join("");
+  return `<section class="page-view dashboard-view" id="dashboard" aria-labelledby="page-title">
+    ${renderTimoWelcome()}
+    <header class="page-heading"><div><p class="eyebrow">مساحة الدراسة الشخصية</p><h1 id="page-title">رحلتي الدراسية</h1><p class="page-subtitle">تابع تقدمك وأنجز موادك خطوة بخطوة.</p></div><span class="heading-mark" aria-hidden="true">${iconBook()}</span></header>
+    ${renderLegacyNotice()}
+    ${renderSummary()}
+    <section class="subjects-section" id="subjects-section" aria-labelledby="subjects-heading">
+      <div class="section-heading"><div><p class="eyebrow">موادك المسجلة</p><h2 id="subjects-heading">موادي الدراسية</h2><p class="section-description">افتح مادة لعرض محاضراتها النظرية والعملية.</p></div><div class="section-heading-actions"><span class="subject-count">${numberText(state.subjects.length)} مواد</span><button class="button button-primary" type="button" data-action="add-subject"><span class="button-plus" aria-hidden="true">+</span>إضافة مادة</button></div></div>
+      <div class="subjects-grid" id="subject-list">${cards}</div>
+      ${empty ? `<div class="empty-state"><span class="empty-icon" aria-hidden="true">${iconBook()}</span><h3>لا توجد مواد دراسية بعد</h3><p>أضف أول مادة لتبدأ تنظيم محاضراتك. لا نضيف بيانات تجريبية.</p></div>` : ""}
+    </section>
+    <footer class="dashboard-footer"><span>StudyFlow</span><span>بياناتك محفوظة محلياً في هذا المتصفح ولا تتم مزامنتها مع أجهزة أخرى.</span></footer>
+  </section>`;
+}
+
+function renderStatusLegend() {
+  return `<ul class="status-legend" aria-label="دليل حالات الدراسة">${LECTURE_STATUSES.map((status) => `<li><span class="status-dot ${status.color}" aria-hidden="true"></span><span>${status.label}</span></li>`).join("")}</ul>`;
+}
+
+function renderLectureCard(lecture) {
+  const status = LECTURE_STATUSES.find((item) => item.id === lecture.status) || LECTURE_STATUSES[0];
+  const next = getNextLectureStatus(status.id);
+  const type = LECTURE_TYPES.find((item) => item.id === lecture.type);
+  const typeLabel = type?.label || "غير محدد";
+  const attachment = state.attachments.find((item) => item.lectureId === lecture.id);
+  return `<article class="lecture-card ${status.color}" data-lecture-id="${escapeHTML(lecture.id)}">
+    <div class="lecture-card-top"><span class="lecture-type"><span class="type-icon">${iconLecture(lecture.type)}</span>محاضرة ${typeLabel}</span>
+      <div class="lecture-card-actions"><button class="text-button" type="button" data-action="edit-lecture" data-id="${escapeHTML(lecture.id)}" aria-label="تعديل ${escapeHTML(lecture.title)}">تعديل</button><button class="text-button danger-text" type="button" data-action="delete-lecture" data-id="${escapeHTML(lecture.id)}" aria-label="حذف ${escapeHTML(lecture.title)}">حذف</button></div></div>
+    <div class="lecture-card-main"><h3>${escapeHTML(lecture.title)}</h3>
+      <button class="status-cycle ${status.color}" type="button" data-action="cycle-status" data-id="${escapeHTML(lecture.id)}" title="انقر للتغيير إلى: ${next.label}" aria-label="الحالة الحالية: ${status.label}. انقر للتغيير إلى: ${next.label}">${statusIcon(status.id)}<span>${status.label}</span></button>
+      ${attachment ? `<div class="lecture-attachment"><span class="attachment-file-name" title="${escapeHTML(attachment.fileName)}">${escapeHTML(attachment.fileName)}</span><button class="text-button attachment-open" type="button" data-action="open-lecture-file" data-id="${escapeHTML(lecture.id)}">فتح المحاضرة</button></div>` : ""}
+    </div>
+  </article>`;
+}
+
+function renderLectureSection(subjectId, type) {
+  const typeInfo = LECTURE_TYPES.find((item) => item.id === type);
+  const lectures = getSubjectLectures(subjectId, state.lectures)
+    .filter((lecture) => lecture.type === type);
+  const cards = lectures.map(renderLectureCard).join("");
+  return `<section class="lecture-section lecture-section-${type}" aria-labelledby="${type}-heading">
+    <div class="section-heading compact-heading"><div class="lecture-section-title"><span class="section-type-icon">${iconLecture(type)}</span><div><h2 id="${type}-heading">محاضرات ${typeInfo.label}</h2><p class="section-description">${numberText(lectures.length)} محاضرات</p></div></div>
+      <button class="button button-small button-secondary" type="button" data-action="add-lecture" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة</button></div>
+    ${lectures.length ? `<div class="lecture-grid">${cards}</div>` : `<div class="category-empty"><p>لا توجد محاضرات ${typeInfo.label} بعد.</p><button class="text-button" type="button" data-action="add-lecture" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة ${typeInfo.label}</button></div>`}
+  </section>`;
+}
+
+function renderGrades(subjectId) {
+  const grades = state.grades.filter((grade) => grade.subjectId === subjectId);
+  const rows = grades.map((grade) => `<tr><th scope="row">${escapeHTML(grade.name)}</th><td>${numberText(grade.score)}</td><td>${numberText(grade.maxScore)}</td><td>${percentText(grade.weight)}</td><td class="grade-actions"><button class="text-button" type="button" data-action="edit-grade" data-id="${escapeHTML(grade.id)}">تعديل</button><button class="text-button danger-text" type="button" data-action="delete-grade" data-id="${escapeHTML(grade.id)}">حذف</button></td></tr>`).join("");
+  return `<section class="grades-section" aria-labelledby="grades-heading"><div class="section-heading compact-heading"><div><h2 id="grades-heading">درجات المادة</h2><p class="section-description">درجات مكونات التقييم المسجلة.</p></div><button class="button button-small button-secondary" type="button" data-action="add-grade" data-subject-id="${escapeHTML(subjectId)}">إضافة تقييم</button></div>
+    ${grades.length ? `<div class="grade-table-wrap"><table class="grade-table"><caption class="visually-hidden">درجات المادة</caption><thead><tr><th scope="col">التقييم</th><th scope="col">الدرجة</th><th scope="col">الدرجة القصوى</th><th scope="col">الوزن</th><th scope="col">الإجراءات</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="inline-empty">لا توجد درجات مسجلة لهذه المادة.</div>'}
+  </section>`;
+}
+
+function renderSubjectDetails(subject) {
+  const lectures = getSubjectLectures(subject.id, state.lectures);
+  const progress = getSubjectProgress(subject.id, state.lectures);
+  return `<section class="page-view details-view" aria-labelledby="detail-title">
+    <a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a>
+    <header class="detail-heading"><div class="detail-title-group"><span class="detail-icon">${iconBook()}</span><div><p class="eyebrow">تفاصيل المادة</p><h1 id="detail-title">${escapeHTML(subject.name)}</h1>${subject.description ? `<p class="section-description">${escapeHTML(subject.description)}</p>` : ""}</div></div><div class="subject-detail-actions">${subject.code ? `<span class="subject-code">${escapeHTML(subject.code)}</span>` : ""}<button class="text-button" type="button" data-action="edit-subject" data-id="${escapeHTML(subject.id)}">تعديل المادة</button><button class="text-button danger-text" type="button" data-action="delete-subject" data-id="${escapeHTML(subject.id)}">حذف المادة</button></div></header>
+    <div class="detail-legend-row">${renderStatusLegend()}<button class="button button-primary" type="button" data-action="add-lecture" data-type="theory" data-subject-id="${escapeHTML(subject.id)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button></div>
+    <section class="subject-overview" aria-label="ملخص تقدم المادة"><div class="overview-stat"><span>إجمالي المحاضرات</span><strong>${numberText(progress.total)}</strong></div><div class="overview-stat"><span>محاضرات نظرية</span><strong>${numberText(progress.theory)}</strong></div><div class="overview-stat"><span>محاضرات عملية</span><strong>${numberText(progress.practical)}</strong></div><div class="overview-progress"><span>محاضرات متقنة</span><strong>${numberText(Math.trunc(progress.mastered))}</strong></div></section>
+    <section class="status-counts" aria-label="عدد المحاضرات في كل حالة">${LECTURE_STATUSES.map((status) => `<div class="status-count ${status.color}"><span class="status-dot ${status.color}" aria-hidden="true"></span><span>${status.label}</span><strong>${numberText(progress.counts[status.id] || 0)}</strong></div>`).join("")}</section>
+    ${renderLectureSection(subject.id, "theory")}
+    ${renderLectureSection(subject.id, "practical")}
+    ${renderGrades(subject.id)}
+  </section>`;
+}
+
+function renderApp() {
+  const subject = getSubject(getCurrentSubjectId());
+  pageContent.innerHTML = subject ? renderSubjectDetails(subject) : renderDashboard();
+  updateNavigation(Boolean(subject));
+  if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
+}
+
+async function loadData() {
+  await openDatabase();
+  const [subjects, lectures, grades, legacyRecords, welcomeDismissed, attachments] = await Promise.all([
+    getSubjects(), getLectures(), getGrades(), getLegacyRecords(), getSetting("timoWelcomeDismissed"),
+    getLectureAttachments()
+  ]);
+  state.subjects = subjects;
+  state.lectures = lectures;
+  state.grades = grades;
+  state.legacyRecords = legacyRecords;
+  state.welcomeDismissed = welcomeDismissed === true;
+  state.attachments = attachments;
+}
+
+function showNotice(message, isError = false) {
+  clearTimeout(noticeTimer);
+  notice.textContent = message;
+  notice.classList.toggle("notice-error", isError);
+  notice.hidden = false;
+  noticeTimer = setTimeout(() => { notice.hidden = true; }, 6000);
+}
+
+async function startApplication() {
+  loadingState.hidden = false;
+  errorState.hidden = true;
+  appContent.hidden = true;
+  try {
+    await loadData();
+    loadingState.hidden = true;
+    appContent.hidden = false;
+    renderApp();
+  } catch (error) {
+    loadingState.hidden = true;
+    document.querySelector("#startup-error-message").textContent = error.message || "تعذّر تحميل البيانات من قاعدة البيانات المحلية.";
+    errorState.hidden = false;
+  }
+}
+
+function field(name, label, value = "", options = {}) {
+  const type = options.type || "text";
+  const maxLength = options.maxLength || 300;
+  const placeholder = options.placeholder ? ` placeholder="${escapeHTML(options.placeholder)}"` : "";
+  if (options.select) {
+    const choices = options.select.map(([choiceValue, choiceLabel]) => `<option value="${choiceValue}"${value === choiceValue ? " selected" : ""}>${choiceLabel}</option>`).join("");
+    return `<label class="form-field"><span>${label}</span><select name="${name}">${choices}</select><span class="field-error" data-error-for="${name}" hidden></span></label>`;
+  }
+  if (options.multiline) {
+    return `<label class="form-field"><span>${label}</span><textarea name="${name}" maxlength="${maxLength}"${placeholder}>${escapeHTML(value)}</textarea><span class="field-error" data-error-for="${name}" hidden></span></label>`;
+  }
+  return `<label class="form-field"><span>${label}</span><input name="${name}" type="${type}" value="${escapeHTML(value)}" maxlength="${maxLength}"${options.required ? " required" : ""}${options.min !== undefined ? ` min="${options.min}"` : ""}${options.max !== undefined ? ` max="${options.max}"` : ""}${options.step ? ` step="${options.step}"` : ""}${placeholder}><span class="field-error" data-error-for="${name}" hidden></span></label>`;
+}
+
+function attachmentField(lecture) {
+  const current = lecture.id
+    ? state.attachments.find((attachment) => attachment.lectureId === lecture.id)
+    : null;
+  const acceptedFormats = ".pdf,.doc,.docx,.ppt,.pptx,.odt,.odp,.epub,.tex,.bib,.txt,.rtf,.md,.json,.xml,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.gif,.webp,.zip,.mp3,.m4a,.wav,.mp4,.mov,.avi";
+  return `<div class="form-field attachment-field">
+    <span id="attachment-label">إرفاق ملف المحاضرة</span>
+    <div class="attachment-picker-row">
+      <button class="button button-secondary" type="button" data-action="choose-attachment">اختيار ملف من الكمبيوتر</button>
+      <input class="visually-hidden" type="file" name="attachment" accept="${acceptedFormats}" aria-labelledby="attachment-label">
+      <span class="attachment-selected-name" data-attachment-selected-name>${current ? escapeHTML(current.fileName) : "لم يتم اختيار ملف"}</span>
+      <button class="text-button" type="button" data-action="clear-selected-attachment" hidden>إزالة الملف المحدد</button>
+    </div>
+    ${current ? `<label class="attachment-remove"><input type="checkbox" name="removeAttachment"> إزالة الملف المرفق الحالي</label>` : ""}
+    <span class="attachment-help">يمكنك المتابعة دون إرفاق ملف. تُحفظ الملفات في هذا المتصفح فقط.</span>
+  </div>`;
+}
+
+function openRecordDialog(type, record = {}, subjectId = "", defaultLectureType = "theory") {
+  const isEdit = Boolean(record.id);
+  const titles = {
+    subject: isEdit ? "تعديل المادة" : "إضافة مادة",
+    lecture: isEdit ? "تعديل المحاضرة" : "إضافة محاضرة",
+    grade: isEdit ? "تعديل التقييم" : "إضافة تقييم"
+  };
+  let fields = "";
+  if (type === "subject") {
+    fields = field("name", "اسم المادة", record.name, { required: true, maxLength: 100 }) +
+      field("description", "وصف المادة (اختياري)", record.description, { maxLength: 300, multiline: true }) +
+      field("code", "رمز المادة (اختياري)", record.code, { maxLength: 30 });
+  } else if (type === "lecture") {
+    fields = field("name", "عنوان المحاضرة", record.title, { required: true, maxLength: 120 }) +
+      field("type", "نوع المحاضرة", record.type || defaultLectureType, { select: [["theory", "نظرية"], ["practical", "عملية"]] }) +
+      field("status", "حالة الدراسة", record.status || "notStarted", { select: LECTURE_STATUSES.map((status) => [status.id, status.label]) }) +
+      attachmentField(record);
+  } else {
+    fields = field("name", "اسم التقييم", record.name, { required: true, maxLength: 100 }) +
+      field("score", "الدرجة المحصّلة", record.score ?? "", { required: true, type: "number", min: 0, step: "any" }) +
+      field("maxScore", "الدرجة القصوى", record.maxScore ?? "", { required: true, type: "number", min: 0.01, step: "any" }) +
+      field("weight", "الوزن (٪)", record.weight ?? "", { required: true, type: "number", min: 0, max: 100, step: "any" });
+  }
+
+  document.querySelector("#dialog-title").textContent = titles[type];
+  document.querySelector("#dialog-fields").innerHTML = fields;
+  document.querySelector("#form-error").hidden = true;
+  form.dataset.type = type;
+  form.dataset.recordId = record.id || "";
+  form.dataset.subjectId = subjectId || record.subjectId || "";
+  dialog.showModal();
+  form.querySelector("input, textarea, select")?.focus();
+}
+
+function clearFieldErrors() {
+  form.querySelectorAll(".field-error").forEach((error) => {
+    error.hidden = true;
+    error.textContent = "";
+  });
+  document.querySelector("#form-error").hidden = true;
+}
+
+function showValidationError(error) {
+  const fieldName = error.field;
+  const fieldError = fieldName && form.querySelector(`[data-error-for="${fieldName}"]`);
+  if (fieldError) {
+    fieldError.textContent = error.message;
+    fieldError.hidden = false;
+    form.querySelector(`[name="${fieldName}"]`)?.setAttribute("aria-invalid", "true");
+  } else {
+    const formError = document.querySelector("#form-error");
+    formError.textContent = error.message;
+    formError.hidden = false;
+  }
+}
+
+function formError(message, fieldName) {
+  const error = new Error(message);
+  error.field = fieldName;
+  return error;
+}
+
+async function runMutation(operation, successMessage, nextHash) {
+  if (mutationInProgress) return;
+  mutationInProgress = true;
+  appContent.inert = true;
+  appContent.setAttribute("aria-busy", "true");
+  try {
+    await operation();
+    if (nextHash !== undefined) history.replaceState(null, "", nextHash || location.pathname + location.search);
+    await loadData();
+    renderApp();
+    showNotice(successMessage);
+  } catch (error) {
+    renderApp();
+    showNotice(error.message || "لم يتم حفظ التغيير. أعد المحاولة.", true);
+  } finally {
+    mutationInProgress = false;
+    appContent.inert = false;
+    appContent.removeAttribute("aria-busy");
+  }
+}
+
+function closeDialog() {
+  if (dialog.open) dialog.close();
+}
+
+function downloadLegacyArchive() {
+  const data = JSON.stringify(state.legacyRecords, null, 2);
+  const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "studyflow-legacy-archive.json";
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function openLectureFile(lectureId) {
+  const fileWindow = window.open("about:blank", "_blank");
+  if (!fileWindow) {
+    showNotice("تعذّر فتح نافذة الملف. اسمح بالنوافذ المنبثقة لهذا التطبيق ثم أعد المحاولة.", true);
+    return;
+  }
+  fileWindow.opener = null;
+  fileWindow.document.title = "جارٍ فتح ملف المحاضرة";
+  fileWindow.document.body.textContent = "جارٍ تحميل الملف من التخزين المحلي…";
+  let url;
+  try {
+    const attachment = await getLectureAttachment(lectureId);
+    if (!attachment?.blob) throw new Error("لم يتم العثور على ملف هذه المحاضرة في قاعدة البيانات.");
+    const mimeType = inlineFileTypes.has(attachment.mimeType) ? attachment.mimeType : "application/octet-stream";
+    url = URL.createObjectURL(attachment.blob.slice(0, attachment.blob.size, mimeType));
+    openedFileUrls.add(url);
+    fileWindow.location.replace(url);
+    const cleanupTimer = setInterval(() => {
+      if (!fileWindow.closed) return;
+      clearInterval(cleanupTimer);
+      openedFileUrls.delete(url);
+      URL.revokeObjectURL(url);
+    }, 1000);
+  } catch (error) {
+    fileWindow.close();
+    if (url) {
+      openedFileUrls.delete(url);
+      URL.revokeObjectURL(url);
+    }
+    showNotice(error.message || "تعذّر فتح ملف المحاضرة من التخزين المحلي.", true);
+  }
+}
+
+function updateAttachmentControls() {
+  const input = form.elements.namedItem("attachment");
+  if (!(input instanceof HTMLInputElement)) return;
+  const selected = input.files?.[0];
+  const selectedName = form.querySelector("[data-attachment-selected-name]");
+  const clearButton = form.querySelector("[data-action=clear-selected-attachment]");
+  const removeCheckbox = form.elements.namedItem("removeAttachment");
+  const current = state.attachments.find((attachment) => attachment.lectureId === form.dataset.recordId);
+  selectedName.textContent = selected?.name || current?.fileName || "لم يتم اختيار ملف";
+  clearButton.hidden = !selected;
+  if (removeCheckbox) removeCheckbox.disabled = Boolean(selected);
+}
+
+document.addEventListener("click", (event) => {
+  const routeSubject = event.target.closest("[data-subject-route]");
+  if (routeSubject) {
+    event.preventDefault();
+    navigateTo(`subject=${encodeURIComponent(routeSubject.dataset.subjectRoute)}`);
+    return;
+  }
+  const routeLink = event.target.closest("[data-route]");
+  if (routeLink) {
+    event.preventDefault();
+    navigateTo(routeLink.dataset.route);
+    renderApp();
+    if (routeLink.dataset.route === "subjects") document.querySelector("#subjects-section")?.scrollIntoView();
+    return;
+  }
+  const button = event.target.closest("[data-action]");
+  if (!button) return;
+  const { action, id, type, subjectId } = button.dataset;
+  if (action === "close-dialog") closeDialog();
+  else if (action === "choose-attachment") form.elements.namedItem("attachment")?.click();
+  else if (action === "clear-selected-attachment") {
+    form.elements.namedItem("attachment").value = "";
+    updateAttachmentControls();
+  }
+  else if (action === "open-lecture-file") openLectureFile(id);
+  else if (action === "add-subject") openRecordDialog("subject");
+  else if (action === "edit-subject") {
+    const subject = getRecord("subject", id);
+    if (subject) openRecordDialog("subject", subject);
+  } else if (action === "add-lecture") openRecordDialog("lecture", {}, subjectId, type);
+  else if (action === "edit-lecture") {
+    const lecture = getRecord("lecture", id);
+    if (lecture) openRecordDialog("lecture", lecture);
+  } else if (action === "add-grade") openRecordDialog("grade", {}, subjectId);
+  else if (action === "edit-grade") {
+    const grade = getRecord("grade", id);
+    if (grade) openRecordDialog("grade", grade);
+  } else if (action === "cycle-status") {
+    const lecture = getRecord("lecture", id);
+    if (!lecture || mutationInProgress) return;
+    const nextStatus = getNextLectureStatus(lecture.status);
+    const updated = { ...lecture, status: nextStatus.id, updatedAt: new Date().toISOString() };
+    runMutation(() => updateLecture(updated), `تم تحديث الحالة إلى «${nextStatus.label}».`);
+  } else if (action === "delete-lecture") {
+    const lecture = getRecord("lecture", id);
+    if (lecture && confirm(`حذف المحاضرة «${lecture.title}»؟ لا يمكن التراجع عن هذا الإجراء.`)) {
+      runMutation(() => deleteLecture(id), "تم حذف المحاضرة.");
+    }
+  } else if (action === "delete-subject") {
+    const subject = getSubject(id);
+    if (subject && confirm(`حذف المادة «${subject.name}» وكل محاضراتها ودرجاتها؟ لا يمكن التراجع عن هذا الإجراء.`)) {
+      runMutation(() => deleteSubject(id), "تم حذف المادة وسجلاتها المرتبطة.", "");
+    }
+  } else if (action === "delete-grade" && confirm("حذف هذا التقييم؟")) {
+    runMutation(() => deleteGrade(id), "تم حذف التقييم.");
+  } else if (action === "dismiss-welcome") {
+    runMutation(() => setSetting("timoWelcomeDismissed", true), "تم إخفاء رسالة الترحيب.");
+  } else if (action === "export-legacy") downloadLegacyArchive();
+});
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (mutationInProgress) return;
+  clearFieldErrors();
+
+  const type = form.dataset.type;
+  const id = form.dataset.recordId || "";
+  const oldRecord = id ? getRecord(type, id) : undefined;
+  let record;
+  try {
+    if (id && !oldRecord) throw new Error("لم يتم العثور على السجل المطلوب تعديله.");
+    record = readFormRecord(new FormData(form), type, oldRecord);
+    if (type !== "subject" && !getSubject(form.dataset.subjectId)) {
+      throw formError("المادة المرتبطة غير موجودة.", "name");
+    }
+  } catch (error) {
+    showValidationError(error);
+    return;
+  }
+
+  const now = new Date().toISOString();
+  const finalRecord = { ...oldRecord, ...record, createdAt: oldRecord?.createdAt || now, updatedAt: now };
+  if (type !== "subject") finalRecord.subjectId = oldRecord?.subjectId || form.dataset.subjectId;
+  const attachmentFile = type === "lecture" ? form.elements.namedItem("attachment").files?.[0] : undefined;
+  const removeAttachment = type === "lecture" && Boolean(form.elements.namedItem("removeAttachment")?.checked);
+  const operations = {
+    subject: id ? () => updateSubject(finalRecord) : () => addSubject(finalRecord),
+    lecture: id
+      ? () => updateLecture(finalRecord, { file: attachmentFile, removeAttachment })
+      : () => addLecture(finalRecord, attachmentFile),
+    grade: id ? () => updateGrade(finalRecord) : () => addGrade(finalRecord)
+  };
+  const submitButton = document.querySelector("#save-record");
+  submitButton.disabled = true;
+  form.querySelectorAll("[data-action=close-dialog]").forEach((control) => { control.disabled = true; });
+  closeDialog();
+  await runMutation(
+    operations[type],
+    id ? "تم حفظ التعديلات." : "تمت إضافة السجل.",
+    type === "subject" && !id ? `#subject=${encodeURIComponent(finalRecord.id)}` : undefined
+  );
+  submitButton.disabled = false;
+  form.querySelectorAll("[data-action=close-dialog]").forEach((control) => { control.disabled = false; });
+});
+
+form.addEventListener("input", (event) => {
+  const error = form.querySelector(`[data-error-for="${event.target.name}"]`);
+  if (error) {
+    error.hidden = true;
+    error.textContent = "";
+    event.target.removeAttribute("aria-invalid");
+  }
+});
+
+form.addEventListener("change", (event) => {
+  if (event.target.name === "attachment") updateAttachmentControls();
+});
+
+window.addEventListener("pagehide", () => {
+  for (const url of openedFileUrls) URL.revokeObjectURL(url);
+  openedFileUrls.clear();
+});
+
+document.querySelector("#retry-load").addEventListener("click", startApplication);
+window.addEventListener("hashchange", renderApp);
+startApplication();

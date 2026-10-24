@@ -1,0 +1,414 @@
+const DATABASE_NAME = "StudyFlowDB";
+const DATABASE_VERSION = 4;
+
+const STORES = {
+  subjects: "subjects",
+  lectures: "lectures",
+  grades: "grades",
+  attachments: "attachments",
+  settings: "settings",
+  legacyRecords: "legacyRecords"
+};
+
+const STUDY_STATUSES = new Set(["notStarted", "inProgress", "needsReview", "mastered"]);
+const LECTURE_TYPES = new Set(["theory", "practical"]);
+let database;
+let openingDatabase;
+
+export class StorageError extends Error {
+  constructor(message, cause) {
+    super(message);
+    this.name = "StorageError";
+    this.cause = cause;
+  }
+}
+
+function storageError(action, cause) {
+  if (cause instanceof StorageError) return cause;
+  const detail = cause?.name === "QuotaExceededError"
+    ? "مساحة التخزين في المتصفح ممتلئة."
+    : "تعذّر إكمال العملية في قاعدة البيانات.";
+  return new StorageError(`${action} ${detail} لم يتم تأكيد أي تغيير في الواجهة.`, cause);
+}
+
+function createIndex(store, name, keyPath) {
+  if (!store.indexNames.contains(name)) store.createIndex(name, keyPath, { unique: false });
+}
+
+function createStore(db, transaction, name, options = { keyPath: "id" }) {
+  return db.objectStoreNames.contains(name)
+    ? transaction.objectStore(name)
+    : db.createObjectStore(name, options);
+}
+
+function archiveRecord(store, kind, id, record, reason) {
+  store.put({ id: `${kind}:${id}`, kind, record, reason, archivedAt: new Date().toISOString() });
+}
+
+function migrateVersionOne(request, transaction) {
+  const db = request.result;
+  const units = transaction.objectStore("units");
+  const lectures = transaction.objectStore(STORES.lectures);
+  const legacy = transaction.objectStore(STORES.legacyRecords);
+  const unitsById = new Map();
+
+  const unitCursor = units.openCursor();
+  unitCursor.onerror = () => transaction.abort();
+  unitCursor.onsuccess = () => {
+    const cursor = unitCursor.result;
+    if (cursor) {
+      unitsById.set(cursor.value.id, cursor.value);
+      archiveRecord(legacy, "unit", cursor.value.id, cursor.value, "Unit metadata was retained because study state and review date do not map to individual lectures.");
+      cursor.continue();
+      return;
+    }
+
+    const lectureCursor = lectures.openCursor();
+    lectureCursor.onerror = () => transaction.abort();
+    lectureCursor.onsuccess = () => {
+      const lecture = lectureCursor.result;
+      if (!lecture) {
+        db.deleteObjectStore("units");
+        return;
+      }
+
+      const oldRecord = lecture.value;
+      const unit = unitsById.get(oldRecord.unitId);
+      const subjectId = oldRecord.subjectId || unit?.subjectId;
+      const title = oldRecord.title || oldRecord.name;
+      const type = LECTURE_TYPES.has(oldRecord.type) ? oldRecord.type : null;
+      const status = STUDY_STATUSES.has(oldRecord.status)
+        ? oldRecord.status
+        : oldRecord.completed === true ? "mastered" : null;
+
+      if (subjectId && title && type && status) {
+        const now = new Date().toISOString();
+        lecture.update({
+          id: oldRecord.id,
+          subjectId,
+          title,
+          type,
+          status,
+          description: oldRecord.description || oldRecord.notes || "",
+          createdAt: oldRecord.createdAt || now,
+          updatedAt: oldRecord.updatedAt || now
+        });
+      } else {
+        const reason = !unit && !oldRecord.subjectId
+          ? "The lecture has no recoverable subject relationship."
+          : !type
+            ? "The old record did not identify a theory or practical lecture."
+            : "An incomplete lecture did not record enough information to infer a study state.";
+        archiveRecord(legacy, "lecture", oldRecord.id, oldRecord, reason);
+        lecture.delete();
+      }
+      lecture.continue();
+    };
+  };
+}
+
+export function openDatabase() {
+  if (database) return Promise.resolve(database);
+  if (openingDatabase) return openingDatabase;
+  if (!("indexedDB" in globalThis)) {
+    return Promise.reject(new StorageError("قاعدة بيانات المتصفح غير متاحة. افتح التطبيق في متصفح يدعم IndexedDB."));
+  }
+
+  openingDatabase = new Promise((resolve, reject) => {
+    let settled = false;
+    let request;
+    try {
+      request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
+    } catch (error) {
+      reject(storageError("تعذّر فتح قاعدة البيانات.", error));
+      return;
+    }
+
+    request.onupgradeneeded = (event) => {
+      const db = request.result;
+      const transaction = request.transaction;
+      const hadUnits = db.objectStoreNames.contains("units");
+      createStore(db, transaction, STORES.subjects);
+      const lectures = createStore(db, transaction, STORES.lectures);
+      const grades = createStore(db, transaction, STORES.grades);
+      const attachments = createStore(db, transaction, STORES.attachments, { keyPath: "lectureId" });
+      createStore(db, transaction, STORES.settings);
+      const legacyRecords = createStore(db, transaction, STORES.legacyRecords);
+      createIndex(lectures, "subjectId", "subjectId");
+      createIndex(lectures, "type", "type");
+      createIndex(lectures, "status", "status");
+      if (event.oldVersion < 3 && lectures.indexNames.contains("unitId")) {
+        lectures.deleteIndex("unitId");
+      }
+      createIndex(grades, "subjectId", "subjectId");
+      createIndex(attachments, "id", "id");
+      createIndex(legacyRecords, "kind", "kind");
+      if (event.oldVersion < 2 && hadUnits) migrateVersionOne(request, transaction);
+    };
+
+    request.onblocked = () => {
+      settled = true;
+      reject(new StorageError("تحديث قاعدة البيانات متوقف. أغلق علامات StudyFlow الأخرى ثم أعد المحاولة."));
+    };
+    request.onerror = () => {
+      settled = true;
+      reject(storageError("تعذّر فتح قاعدة البيانات.", request.error));
+    };
+    request.onsuccess = () => {
+      const opened = request.result;
+      if (settled) {
+        opened.close();
+        return;
+      }
+      database = opened;
+      opened.onversionchange = () => {
+        opened.close();
+        if (database === opened) database = undefined;
+        openingDatabase = undefined;
+      };
+      settled = true;
+      resolve(opened);
+    };
+  }).finally(() => {
+    openingDatabase = undefined;
+  });
+
+  return openingDatabase;
+}
+
+function transact(storeNames, mode, action, operation) {
+  return openDatabase().then((db) => new Promise((resolve, reject) => {
+    let transaction;
+    let result;
+    try {
+      transaction = db.transaction(storeNames, mode);
+      transaction.oncomplete = () => resolve(result);
+      transaction.onabort = () => reject(storageError(action, transaction.error));
+      transaction.onerror = () => reject(storageError(action, transaction.error));
+      operation(transaction, (value) => { result = value; });
+    } catch (error) {
+      if (transaction) {
+        try { transaction.abort(); } catch { /* The transaction may already be inactive. */ }
+      }
+      reject(storageError(action, error));
+    }
+  }));
+}
+
+function getAll(storeName, indexName, key) {
+  return transact([storeName], "readonly", "تعذّر تحميل البيانات.", (transaction, setResult) => {
+    const store = transaction.objectStore(storeName);
+    const request = indexName ? store.index(indexName).getAll(key) : store.getAll();
+    request.onsuccess = () => setResult(request.result);
+  });
+}
+
+function getById(storeName, id) {
+  return transact([storeName], "readonly", "تعذّر تحميل السجل.", (transaction, setResult) => {
+    const request = transaction.objectStore(storeName).get(id);
+    request.onsuccess = () => setResult(request.result);
+  });
+}
+
+function add(storeName, record, action) {
+  if (!record?.id || typeof record.id !== "string") {
+    return Promise.reject(new StorageError("تعذّرت إضافة السجل: المعرّف غير صالح."));
+  }
+  return transact([storeName], "readwrite", action, (transaction, setResult) => {
+    const request = transaction.objectStore(storeName).add(record);
+    request.onsuccess = () => setResult(request.result);
+  });
+}
+
+function update(storeName, record, action) {
+  if (!record?.id || typeof record.id !== "string") {
+    return Promise.reject(new StorageError("تعذّر تحديث السجل: المعرّف غير صالح."));
+  }
+  return transact([storeName], "readwrite", action, (transaction, setResult) => {
+    const store = transaction.objectStore(storeName);
+    const lookup = store.get(record.id);
+    lookup.onsuccess = () => {
+      if (!lookup.result) {
+        transaction.abort();
+        return;
+      }
+      const request = store.put(record);
+      request.onsuccess = () => setResult(request.result);
+    };
+  });
+}
+
+function remove(storeName, id, action) {
+  if (typeof id !== "string" || !id) {
+    return Promise.reject(new StorageError("تعذّر حذف السجل: المعرّف غير صالح."));
+  }
+  return transact([storeName], "readwrite", action, (transaction) => {
+    transaction.objectStore(storeName).delete(id);
+  });
+}
+
+function validateLecture(record) {
+  if (!record?.id || typeof record.id !== "string" || !record.subjectId
+    || !LECTURE_TYPES.has(record.type) || !STUDY_STATUSES.has(record.status)
+    || typeof record.title !== "string" || !record.title.trim()) {
+    return Promise.reject(new StorageError("بيانات المحاضرة غير صالحة. راجع الاسم والنوع والحالة."));
+  }
+  return null;
+}
+
+export const getSubjects = () => getAll(STORES.subjects);
+export const getSubject = (id) => getById(STORES.subjects, id);
+export const addSubject = (record) => add(STORES.subjects, record, "تعذّرت إضافة المادة.");
+export const updateSubject = (record) => update(STORES.subjects, record, "تعذّر تحديث المادة.");
+
+export function deleteSubject(id) {
+  if (typeof id !== "string" || !id) {
+    return Promise.reject(new StorageError("تعذّر حذف المادة: المعرّف غير صالح."));
+  }
+  return transact(
+    [STORES.subjects, STORES.lectures, STORES.grades, STORES.attachments],
+    "readwrite",
+    "تعذّر حذف المادة وسجلاتها المرتبطة.",
+    (transaction) => {
+      for (const storeName of [STORES.lectures, STORES.grades]) {
+        const cursorRequest = transaction.objectStore(storeName).index("subjectId").openCursor(id);
+        cursorRequest.onsuccess = () => {
+          if (cursorRequest.result) {
+            if (storeName === STORES.lectures) {
+              transaction.objectStore(STORES.attachments).delete(cursorRequest.result.value.id);
+            }
+            cursorRequest.result.delete();
+            cursorRequest.result.continue();
+          }
+        };
+      }
+      transaction.objectStore(STORES.subjects).delete(id);
+    }
+  );
+}
+
+export const getLectures = () => getAll(STORES.lectures);
+export const getLecturesForSubject = (subjectId) => getAll(STORES.lectures, "subjectId", subjectId);
+export const getLecture = (id) => getById(STORES.lectures, id);
+
+function validateAttachment(file) {
+  if (file === undefined || file === null) return null;
+  if (!(file instanceof Blob) || typeof file.name !== "string" || !file.name.trim()) {
+    return Promise.reject(new StorageError("الملف المحدد غير صالح. اختر ملفاً آخر."));
+  }
+  return null;
+}
+
+function makeAttachment(lectureId, file) {
+  return {
+    id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    lectureId,
+    fileName: file.name,
+    mimeType: file.type || "application/octet-stream",
+    size: file.size,
+    blob: file
+  };
+}
+
+export function getLectureAttachments() {
+  return transact([STORES.attachments], "readonly", "تعذّر تحميل مرفقات المحاضرات.", (transaction, setResult) => {
+    const records = [];
+    const request = transaction.objectStore(STORES.attachments).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) {
+        setResult(records);
+        return;
+      }
+      const { blob, ...metadata } = cursor.value;
+      records.push(metadata);
+      cursor.continue();
+    };
+  });
+}
+
+export const getLectureAttachment = (lectureId) => getById(STORES.attachments, lectureId);
+
+export function addLecture(record, file) {
+  const lectureError = validateLecture(record);
+  if (lectureError) return lectureError;
+  const attachmentError = validateAttachment(file);
+  if (attachmentError) return attachmentError;
+  return transact(
+    [STORES.lectures, STORES.attachments],
+    "readwrite",
+    "تعذّرت إضافة المحاضرة والملف المرفق.",
+    (transaction, setResult) => {
+      const request = transaction.objectStore(STORES.lectures).add(record);
+      request.onsuccess = () => {
+        if (file) transaction.objectStore(STORES.attachments).add(makeAttachment(record.id, file));
+        setResult(request.result);
+      };
+    }
+  );
+}
+
+export function updateLecture(record, options = {}) {
+  const lectureError = validateLecture(record);
+  if (lectureError) return lectureError;
+  const attachmentError = validateAttachment(options.file);
+  if (attachmentError) return attachmentError;
+  return transact(
+    [STORES.lectures, STORES.attachments],
+    "readwrite",
+    "تعذّر تحديث المحاضرة والملف المرفق.",
+    (transaction, setResult) => {
+      const lectures = transaction.objectStore(STORES.lectures);
+      const lookup = lectures.get(record.id);
+      lookup.onsuccess = () => {
+        if (!lookup.result) {
+          transaction.abort();
+          return;
+        }
+        const attachments = transaction.objectStore(STORES.attachments);
+        if (options.file) attachments.put(makeAttachment(record.id, options.file));
+        else if (options.removeAttachment) attachments.delete(record.id);
+        const updateRequest = lectures.put(record);
+        updateRequest.onsuccess = () => setResult(updateRequest.result);
+      };
+    }
+  );
+}
+
+export function deleteLecture(id) {
+  if (typeof id !== "string" || !id) {
+    return Promise.reject(new StorageError("تعذّر حذف المحاضرة: المعرّف غير صالح."));
+  }
+  return transact(
+    [STORES.lectures, STORES.attachments],
+    "readwrite",
+    "تعذّر حذف المحاضرة وملفها المرفق.",
+    (transaction) => {
+      transaction.objectStore(STORES.lectures).delete(id);
+      transaction.objectStore(STORES.attachments).delete(id);
+    }
+  );
+}
+
+export const getGrades = () => getAll(STORES.grades);
+export const getGradesForSubject = (subjectId) => getAll(STORES.grades, "subjectId", subjectId);
+export const getGrade = (id) => getById(STORES.grades, id);
+export const addGrade = (record) => add(STORES.grades, record, "تعذّرت إضافة الدرجة.");
+export const updateGrade = (record) => update(STORES.grades, record, "تعذّر تحديث الدرجة.");
+export const deleteGrade = (id) => remove(STORES.grades, id, "تعذّر حذف الدرجة.");
+
+export const getLegacyRecords = () => getAll(STORES.legacyRecords);
+
+export function getSetting(id) {
+  return getById(STORES.settings, id).then((setting) => setting?.value);
+}
+
+export function setSetting(id, value) {
+  if (typeof id !== "string" || !id) {
+    return Promise.reject(new StorageError("تعذّر تحديث الإعداد: المعرّف غير صالح."));
+  }
+  return transact([STORES.settings], "readwrite", "تعذّر حفظ الإعداد.", (transaction, setResult) => {
+    const request = transaction.objectStore(STORES.settings).put({ id, value });
+    request.onsuccess = () => setResult(request.result);
+  });
+}
