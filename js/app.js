@@ -215,12 +215,25 @@ function renderGrades(subjectId) {
 function renderSubjectDetails(subject) {
   const lectures = getSubjectLectures(subject.id, state.lectures);
   const progress = getSubjectProgress(subject.id, state.lectures);
+  const totalMaximum = progress.total || 1;
   return `<section class="page-view details-view" aria-labelledby="detail-title">
     <a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a>
     <header class="detail-heading"><div class="detail-title-group"><span class="detail-icon">${iconBook()}</span><div><p class="eyebrow">تفاصيل المادة</p><h1 id="detail-title">${escapeHTML(subject.name)}</h1>${subject.description ? `<p class="section-description">${escapeHTML(subject.description)}</p>` : ""}</div></div><div class="subject-detail-actions">${subject.code ? `<span class="subject-code">${escapeHTML(subject.code)}</span>` : ""}<button class="text-button" type="button" data-action="edit-subject" data-id="${escapeHTML(subject.id)}">تعديل المادة</button><button class="text-button danger-text" type="button" data-action="delete-subject" data-id="${escapeHTML(subject.id)}">حذف المادة</button></div></header>
     <div class="detail-primary-action"><button class="button button-primary" type="button" data-action="add-lecture" data-type="theory" data-subject-id="${escapeHTML(subject.id)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button></div>
-    <section class="subject-overview" aria-label="ملخص تقدم المادة"><div class="overview-stat"><span>إجمالي المحاضرات</span><strong>${numberText(progress.total)}</strong></div><div class="overview-stat"><span>محاضرات نظرية</span><strong>${numberText(progress.theory)}</strong></div><div class="overview-stat"><span>محاضرات عملية</span><strong>${numberText(progress.practical)}</strong></div><div class="overview-progress"><span>محاضرات متقنة</span><strong>${numberText(Math.trunc(progress.mastered))}</strong></div></section>
-    <section class="status-counts" aria-label="عدد المحاضرات في كل حالة">${LECTURE_STATUSES.map((status) => `<div class="status-count ${status.color}"><span class="status-dot ${status.color}" aria-hidden="true"></span><span>${status.label}</span><strong>${numberText(progress.counts[status.id] || 0)}</strong></div>`).join("")}</section>
+    <section class="subject-overview" aria-label="ملخص تقدم المادة">
+      <article class="overview-stat overview-stat-total"><span>إجمالي المحاضرات</span><strong>${numberText(progress.total)}</strong><progress class="progress" value="${progress.total}" max="${totalMaximum}" aria-label="إجمالي المحاضرات: ${numberText(progress.total)} من ${numberText(progress.total)}"></progress></article>
+      <article class="overview-stat overview-stat-theory"><span>محاضرات نظرية</span><strong>${numberText(progress.theory)}</strong><progress class="progress" value="${progress.theory}" max="${totalMaximum}" aria-label="المحاضرات النظرية: ${numberText(progress.theory)} من ${numberText(progress.total)}"></progress></article>
+      <article class="overview-stat overview-stat-practical"><span>محاضرات عملية</span><strong>${numberText(progress.practical)}</strong><progress class="progress" value="${progress.practical}" max="${totalMaximum}" aria-label="المحاضرات العملية: ${numberText(progress.practical)} من ${numberText(progress.total)}"></progress></article>
+      <article class="overview-stat overview-stat-mastered"><span>محاضرات متقنة</span><strong>${numberText(progress.mastered)}</strong><progress class="progress" value="${progress.mastered}" max="${totalMaximum}" aria-label="المحاضرات المتقنة: ${numberText(progress.mastered)} من ${numberText(progress.total)}"></progress></article>
+    </section>
+    <section class="status-counts" aria-label="عدد المحاضرات في كل حالة">${LECTURE_STATUSES.map((status) => {
+      const count = progress.counts[status.id] || 0;
+      return `<article class="status-count ${status.color}">
+        <span class="status-count-label">${status.label}</span>
+        <strong>${numberText(count)}</strong>
+        <progress class="progress" value="${count}" max="${totalMaximum}" aria-label="${status.label}: ${numberText(count)} من ${numberText(progress.total)}"></progress>
+      </article>`;
+    }).join("")}</section>
     ${renderLectureSection(subject.id, "theory")}
     ${renderLectureSection(subject.id, "practical")}
     ${renderGrades(subject.id)}
