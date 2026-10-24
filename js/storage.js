@@ -1,11 +1,12 @@
 const DATABASE_NAME = "StudyFlowDB";
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 5;
 
 const STORES = {
   subjects: "subjects",
   lectures: "lectures",
   grades: "grades",
   attachments: "attachments",
+  subjectCourseAttachments: "subjectCourseAttachments",
   settings: "settings",
   legacyRecords: "legacyRecords"
 };
@@ -132,6 +133,7 @@ export function openDatabase() {
       const lectures = createStore(db, transaction, STORES.lectures);
       const grades = createStore(db, transaction, STORES.grades);
       const attachments = createStore(db, transaction, STORES.attachments, { keyPath: "lectureId" });
+      createStore(db, transaction, STORES.subjectCourseAttachments, { keyPath: "subjectId" });
       createStore(db, transaction, STORES.settings);
       const legacyRecords = createStore(db, transaction, STORES.legacyRecords);
       createIndex(lectures, "subjectId", "subjectId");
@@ -266,7 +268,7 @@ export function deleteSubject(id) {
     return Promise.reject(new StorageError("تعذّر حذف المادة: المعرّف غير صالح."));
   }
   return transact(
-    [STORES.subjects, STORES.lectures, STORES.grades, STORES.attachments],
+    [STORES.subjects, STORES.lectures, STORES.grades, STORES.attachments, STORES.subjectCourseAttachments],
     "readwrite",
     "تعذّر حذف المادة وسجلاتها المرتبطة.",
     (transaction) => {
@@ -283,6 +285,7 @@ export function deleteSubject(id) {
         };
       }
       transaction.objectStore(STORES.subjects).delete(id);
+      transaction.objectStore(STORES.subjectCourseAttachments).delete(id);
     }
   );
 }
@@ -299,15 +302,18 @@ function validateAttachment(file) {
   return null;
 }
 
-function makeAttachment(lectureId, file) {
+function makeAttachmentRecord(file) {
   return {
     id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-    lectureId,
     fileName: file.name,
     mimeType: file.type || "application/octet-stream",
     size: file.size,
     blob: file
   };
+}
+
+function makeAttachment(lectureId, file) {
+  return { ...makeAttachmentRecord(file), lectureId };
 }
 
 export function getLectureAttachments() {
@@ -328,6 +334,51 @@ export function getLectureAttachments() {
 }
 
 export const getLectureAttachment = (lectureId) => getById(STORES.attachments, lectureId);
+
+export function getSubjectCourseAttachments() {
+  return transact([STORES.subjectCourseAttachments], "readonly", "تعذّر تحميل ملفات الدورات.", (transaction, setResult) => {
+    const records = [];
+    const request = transaction.objectStore(STORES.subjectCourseAttachments).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) {
+        setResult(records);
+        return;
+      }
+      const { blob, ...metadata } = cursor.value;
+      records.push(metadata);
+      cursor.continue();
+    };
+  });
+}
+
+export const getSubjectCourseAttachment = (subjectId) => getById(STORES.subjectCourseAttachments, subjectId);
+
+export function setSubjectCourseAttachment(subjectId, file) {
+  if (typeof subjectId !== "string" || !subjectId) {
+    return Promise.reject(new StorageError("تعذّر حفظ ملف الدورات: معرّف المادة غير صالح."));
+  }
+  const attachmentError = validateAttachment(file);
+  if (attachmentError) return attachmentError;
+  return transact(
+    [STORES.subjects, STORES.subjectCourseAttachments],
+    "readwrite",
+    "تعذّر حفظ ملف الدورات للمادة.",
+    (transaction, setResult) => {
+      const subjects = transaction.objectStore(STORES.subjects);
+      const lookup = subjects.get(subjectId);
+      lookup.onsuccess = () => {
+        if (!lookup.result) {
+          transaction.abort();
+          return;
+        }
+        const attachment = { ...makeAttachmentRecord(file), subjectId };
+        transaction.objectStore(STORES.subjectCourseAttachments).put(attachment);
+        setResult(subjectId);
+      };
+    }
+  );
+}
 
 export function addLecture(record, file) {
   const lectureError = validateLecture(record);

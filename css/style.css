@@ -13,22 +13,18 @@
   --navy: #17385e;
   --blue: #245b91;
   --blue-soft: #e9f2fb;
-  --status-not-started-color: #94a3b8;
-  --status-not-started-background: #f1f5f9;
-  --status-not-started-text: #334155;
-  --status-not-started-track: #e2e8f0;
+  --status-not-started-color: #475569;
+  --status-not-started-background: #e2e8f0;
+  --status-not-started-text: #1e293b;
   --status-in-progress-color: #3b82f6;
   --status-in-progress-background: #dbeafe;
   --status-in-progress-text: #1d4ed8;
-  --status-in-progress-track: #bfdbfe;
   --status-needs-review-color: #f59e0b;
   --status-needs-review-background: #fef3c7;
   --status-needs-review-text: #92400e;
-  --status-needs-review-track: #fde68a;
   --status-mastered-color: #22c55e;
   --status-mastered-background: #dcfce7;
-  --status-mastered-text: #166534;
-  --status-mastered-track: #bbf7d0;
+  --status-mastered-text: #14532d;
   --neutral: #687586;
   --neutral-soft: #eef1f4;
   --amber: #9a5c08;
@@ -194,22 +190,18 @@ h1, h2, h3, strong { overflow-wrap: anywhere; }
 .detail-heading .section-description { font-size: 0.77rem; }
 .subject-code { padding: 0.35rem 0.65rem; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-secondary); direction: ltr; font-size: 0.68rem; white-space: nowrap; }
 .subject-detail-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.2rem 0.5rem; }
-.detail-primary-action { margin-bottom: 1rem; }
+.detail-primary-action { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
 .status-dot { display: inline-block; width: 0.58rem; height: 0.58rem; flex: 0 0 auto; border: 1px solid currentColor; border-radius: 50%; }
-.status-not-started { --status-color: var(--status-not-started-color); --status-soft: var(--status-not-started-background); --status-text: var(--status-not-started-text); --status-track: var(--status-not-started-track); color: var(--status-not-started-text); }
-.status-in-progress { --status-color: var(--status-in-progress-color); --status-soft: var(--status-in-progress-background); --status-text: var(--status-in-progress-text); --status-track: var(--status-in-progress-track); color: var(--status-in-progress-text); }
-.status-needs-review { --status-color: var(--status-needs-review-color); --status-soft: var(--status-needs-review-background); --status-text: var(--status-needs-review-text); --status-track: var(--status-needs-review-track); color: var(--status-needs-review-text); }
-.status-mastered { --status-color: var(--status-mastered-color); --status-soft: var(--status-mastered-background); --status-text: var(--status-mastered-text); --status-track: var(--status-mastered-track); color: var(--status-mastered-text); }
+.status-not-started { --status-color: var(--status-not-started-color); --status-soft: var(--status-not-started-background); --status-text: var(--status-not-started-text); --status-track: #cbd5e1; color: var(--status-not-started-text); }
+.status-in-progress { --status-color: var(--status-in-progress-color); --status-soft: var(--status-in-progress-background); --status-text: var(--status-in-progress-text); --status-track: #bfdbfe; color: var(--status-in-progress-text); }
+.status-needs-review { --status-color: var(--status-needs-review-color); --status-soft: var(--status-needs-review-background); --status-text: var(--status-needs-review-text); --status-track: #fde68a; color: var(--status-needs-review-text); }
+.status-mastered { --status-color: var(--status-mastered-color); --status-soft: var(--status-mastered-background); --status-text: var(--status-mastered-text); --status-track: #bbf7d0; color: var(--status-mastered-text); }
 .status-dot { background: var(--status-color); color: var(--status-color); }
 
 .subject-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
-.overview-stat { --progress-color: var(--blue); --progress-track: var(--blue-soft); display: grid; min-width: 0; align-content: center; gap: 0.5rem; padding: 0.85rem 0.95rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); }
+.overview-stat { display: grid; min-width: 0; align-content: center; gap: 0.5rem; padding: 0.85rem 0.95rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); }
 .overview-stat > span { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; }
 .overview-stat > strong { color: var(--navy); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-.overview-stat .progress { height: 0.45rem; }
-.overview-stat-theory { --progress-color: #3b82f6; --progress-track: #dbeafe; }
-.overview-stat-practical { --progress-color: #6366f1; --progress-track: #e0e7ff; }
-.overview-stat-mastered { --progress-color: var(--status-mastered-color); --progress-track: var(--status-mastered-track); }
 .status-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 0.65rem; margin-bottom: 1.5rem; }
 .status-count { display: grid; min-width: 0; min-height: 6rem; align-content: start; gap: 0.5rem; padding: 0.75rem 0.85rem; border: 1px solid var(--status-color); border-inline-start-width: 3px; border-radius: var(--radius-md); background: var(--status-soft); color: var(--status-text); }
 .status-count-label { min-width: 0; color: var(--status-text); font-size: 0.88rem; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; }
@@ -220,6 +212,10 @@ h1, h2, h3, strong { overflow-wrap: anywhere; }
 .status-count .progress::-moz-progress-bar { background: var(--status-color); }
 
 .lecture-section, .grades-section { margin-top: 1.7rem; }
+.subject-grades-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.subject-grade-field { display: grid; gap: 0.45rem; padding: 0.85rem 0.95rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text-secondary); font-size: 0.85rem; font-weight: 650; }
+.subject-grade-input { width: 100%; min-width: 0; padding: 0.6rem 0.7rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; }
+.subject-grade-input:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
 .compact-heading { align-items: center; margin-bottom: 0.75rem; }
 .compact-heading h2 { font-size: 1.05rem; }
 .compact-heading .section-description { font-size: 0.72rem; }

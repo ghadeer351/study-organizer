@@ -11,8 +11,11 @@ import {
   getLectures,
   getLegacyRecords,
   getSetting,
+  getSubjectCourseAttachment,
+  getSubjectCourseAttachments,
   getSubjects,
   openDatabase,
+  setSubjectCourseAttachment,
   setSetting,
   updateGrade,
   updateLecture,
@@ -35,6 +38,7 @@ const state = {
   lectures: [],
   grades: [],
   attachments: [],
+  subjectCourseAttachments: [],
   legacyRecords: [],
   welcomeDismissed: false
 };
@@ -205,33 +209,35 @@ function renderLectureSection(subjectId, type) {
 }
 
 function renderGrades(subjectId) {
-  const grades = state.grades.filter((grade) => grade.subjectId === subjectId);
-  const rows = grades.map((grade) => `<tr><th scope="row">${escapeHTML(grade.name)}</th><td>${numberText(grade.score)}</td><td>${numberText(grade.maxScore)}</td><td>${percentText(grade.weight)}</td><td class="grade-actions"><button class="text-button" type="button" data-action="edit-grade" data-id="${escapeHTML(grade.id)}">تعديل</button><button class="text-button danger-text" type="button" data-action="delete-grade" data-id="${escapeHTML(grade.id)}">حذف</button></td></tr>`).join("");
-  return `<section class="grades-section" aria-labelledby="grades-heading"><div class="section-heading compact-heading"><div><h2 id="grades-heading">درجات المادة</h2><p class="section-description">درجات مكونات التقييم المسجلة.</p></div><button class="button button-small button-secondary" type="button" data-action="add-grade" data-subject-id="${escapeHTML(subjectId)}">إضافة تقييم</button></div>
-    ${grades.length ? `<div class="grade-table-wrap"><table class="grade-table"><caption class="visually-hidden">درجات المادة</caption><thead><tr><th scope="col">التقييم</th><th scope="col">الدرجة</th><th scope="col">الدرجة القصوى</th><th scope="col">الوزن</th><th scope="col">الإجراءات</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="inline-empty">لا توجد درجات مسجلة لهذه المادة.</div>'}
+  const subject = getSubject(subjectId);
+  const gradeField = (type, label) => `<label class="subject-grade-field"><span>${label}</span><input class="subject-grade-input" type="number" min="0" step="any" inputmode="decimal" value="${subject[type] ?? ""}" data-subject-grade="${type}" data-subject-id="${escapeHTML(subjectId)}" aria-label="درجة ${label}"></label>`;
+  return `<section class="grades-section" aria-labelledby="grades-heading"><div class="section-heading compact-heading"><div><h2 id="grades-heading">درجات المادة</h2><p class="section-description">أدخل درجتي النظري والعملي.</p></div></div>
+    <div class="subject-grades-grid">${gradeField("theoryGrade", "النظري")}${gradeField("practicalGrade", "العملي")}</div>
   </section>`;
 }
 
 function renderSubjectDetails(subject) {
-  const lectures = getSubjectLectures(subject.id, state.lectures);
   const progress = getSubjectProgress(subject.id, state.lectures);
-  const totalMaximum = progress.total || 1;
+  const courseAttachment = state.subjectCourseAttachments.find((item) => item.subjectId === subject.id);
   return `<section class="page-view details-view" aria-labelledby="detail-title">
     <a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a>
     <header class="detail-heading"><div class="detail-title-group"><span class="detail-icon">${iconBook()}</span><div><p class="eyebrow">تفاصيل المادة</p><h1 id="detail-title">${escapeHTML(subject.name)}</h1>${subject.description ? `<p class="section-description">${escapeHTML(subject.description)}</p>` : ""}</div></div><div class="subject-detail-actions">${subject.code ? `<span class="subject-code">${escapeHTML(subject.code)}</span>` : ""}<button class="text-button" type="button" data-action="edit-subject" data-id="${escapeHTML(subject.id)}">تعديل المادة</button><button class="text-button danger-text" type="button" data-action="delete-subject" data-id="${escapeHTML(subject.id)}">حذف المادة</button></div></header>
-    <div class="detail-primary-action"><button class="button button-primary" type="button" data-action="add-lecture" data-type="theory" data-subject-id="${escapeHTML(subject.id)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button></div>
+    <div class="detail-primary-action">
+      <button class="button button-primary" type="button" data-action="add-lecture" data-type="theory" data-subject-id="${escapeHTML(subject.id)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button>
+      ${courseAttachment ? `<button class="button button-secondary" type="button" data-action="open-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">فتح ملف الدورات</button><button class="button button-secondary" type="button" data-action="choose-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">تغيير ملف الدورات</button>` : `<button class="button button-secondary" type="button" data-action="choose-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">إرفاق ملف الدورات</button>`}
+      <input class="visually-hidden" type="file" data-subject-course-file="${escapeHTML(subject.id)}" aria-label="اختيار ملف دورات ${escapeHTML(subject.name)}">
+    </div>
     <section class="subject-overview" aria-label="ملخص تقدم المادة">
-      <article class="overview-stat overview-stat-total"><span>إجمالي المحاضرات</span><strong>${numberText(progress.total)}</strong><progress class="progress" value="${progress.total}" max="${totalMaximum}" aria-label="إجمالي المحاضرات: ${numberText(progress.total)} من ${numberText(progress.total)}"></progress></article>
-      <article class="overview-stat overview-stat-theory"><span>محاضرات نظرية</span><strong>${numberText(progress.theory)}</strong><progress class="progress" value="${progress.theory}" max="${totalMaximum}" aria-label="المحاضرات النظرية: ${numberText(progress.theory)} من ${numberText(progress.total)}"></progress></article>
-      <article class="overview-stat overview-stat-practical"><span>محاضرات عملية</span><strong>${numberText(progress.practical)}</strong><progress class="progress" value="${progress.practical}" max="${totalMaximum}" aria-label="المحاضرات العملية: ${numberText(progress.practical)} من ${numberText(progress.total)}"></progress></article>
-      <article class="overview-stat overview-stat-mastered"><span>محاضرات متقنة</span><strong>${numberText(progress.mastered)}</strong><progress class="progress" value="${progress.mastered}" max="${totalMaximum}" aria-label="المحاضرات المتقنة: ${numberText(progress.mastered)} من ${numberText(progress.total)}"></progress></article>
+      <article class="overview-stat overview-stat-total"><span>إجمالي المحاضرات</span><strong>${numberText(progress.total)}</strong></article>
+      <article class="overview-stat overview-stat-theory"><span>محاضرات نظرية</span><strong>${numberText(progress.theory)}</strong></article>
+      <article class="overview-stat overview-stat-practical"><span>محاضرات عملية</span><strong>${numberText(progress.practical)}</strong></article>
     </section>
     <section class="status-counts" aria-label="عدد المحاضرات في كل حالة">${LECTURE_STATUSES.map((status) => {
       const count = progress.counts[status.id] || 0;
       return `<article class="status-count ${status.color}">
         <span class="status-count-label">${status.label}</span>
         <strong>${numberText(count)}</strong>
-        <progress class="progress" value="${count}" max="${totalMaximum}" aria-label="${status.label}: ${numberText(count)} من ${numberText(progress.total)}"></progress>
+        <progress class="progress" value="${count}" max="${progress.total || 1}" aria-label="${status.label}: ${numberText(count)} من ${numberText(progress.total)}"></progress>
       </article>`;
     }).join("")}</section>
     ${renderLectureSection(subject.id, "theory")}
@@ -250,9 +256,9 @@ function renderApp() {
 
 async function loadData() {
   await openDatabase();
-  const [subjects, lectures, grades, legacyRecords, welcomeDismissed, attachments] = await Promise.all([
+  const [subjects, lectures, grades, legacyRecords, welcomeDismissed, attachments, subjectCourseAttachments] = await Promise.all([
     getSubjects(), getLectures(), getGrades(), getLegacyRecords(), getSetting("timoWelcomeDismissed"),
-    getLectureAttachments()
+    getLectureAttachments(), getSubjectCourseAttachments()
   ]);
   state.subjects = subjects;
   state.lectures = lectures;
@@ -260,6 +266,7 @@ async function loadData() {
   state.legacyRecords = legacyRecords;
   state.welcomeDismissed = welcomeDismissed === true;
   state.attachments = attachments;
+  state.subjectCourseAttachments = subjectCourseAttachments;
 }
 
 function showNotice(message, isError = false) {
@@ -416,18 +423,36 @@ function downloadLegacyArchive() {
 }
 
 async function openLectureFile(lectureId) {
+  await openStoredFile(
+    () => getLectureAttachment(lectureId),
+    "جارٍ فتح ملف المحاضرة",
+    "لم يتم العثور على ملف هذه المحاضرة في قاعدة البيانات.",
+    "تعذّر فتح ملف المحاضرة من التخزين المحلي."
+  );
+}
+
+async function openSubjectCourseFile(subjectId) {
+  await openStoredFile(
+    () => getSubjectCourseAttachment(subjectId),
+    "جارٍ فتح ملف الدورات",
+    "لم يتم العثور على ملف الدورات لهذه المادة في قاعدة البيانات.",
+    "تعذّر فتح ملف الدورات من التخزين المحلي."
+  );
+}
+
+async function openStoredFile(loadAttachment, title, missingMessage, errorMessage) {
   const fileWindow = window.open("about:blank", "_blank");
   if (!fileWindow) {
     showNotice("تعذّر فتح نافذة الملف. اسمح بالنوافذ المنبثقة لهذا التطبيق ثم أعد المحاولة.", true);
     return;
   }
   fileWindow.opener = null;
-  fileWindow.document.title = "جارٍ فتح ملف المحاضرة";
+  fileWindow.document.title = title;
   fileWindow.document.body.textContent = "جارٍ تحميل الملف من التخزين المحلي…";
   let url;
   try {
-    const attachment = await getLectureAttachment(lectureId);
-    if (!attachment?.blob) throw new Error("لم يتم العثور على ملف هذه المحاضرة في قاعدة البيانات.");
+    const attachment = await loadAttachment();
+    if (!attachment?.blob) throw new Error(missingMessage);
     url = URL.createObjectURL(attachment.blob);
     openedFileUrls.add(url);
     fileWindow.location.replace(url);
@@ -443,7 +468,7 @@ async function openLectureFile(lectureId) {
       openedFileUrls.delete(url);
       URL.revokeObjectURL(url);
     }
-    showNotice(error.message || "تعذّر فتح ملف المحاضرة من التخزين المحلي.", true);
+    showNotice(error.message || errorMessage, true);
   }
 }
 
@@ -510,6 +535,8 @@ document.addEventListener("click", (event) => {
   }
   if (action === "close-dialog") closeDialog();
   else if (action === "choose-attachment") form.elements.namedItem("attachment")?.click();
+  else if (action === "choose-subject-course-file") pageContent.querySelector(`[data-subject-course-file="${CSS.escape(subjectId)}"]`)?.click();
+  else if (action === "open-subject-course-file") openSubjectCourseFile(subjectId);
   else if (action === "clear-selected-attachment") {
     form.elements.namedItem("attachment").value = "";
     updateAttachmentControls();
@@ -607,6 +634,43 @@ form.addEventListener("input", (event) => {
 
 form.addEventListener("change", (event) => {
   if (event.target.name === "attachment") updateAttachmentControls();
+});
+
+pageContent.addEventListener("change", (event) => {
+  const gradeInput = event.target.closest("[data-subject-grade]");
+  if (gradeInput instanceof HTMLInputElement) {
+    const { subjectGrade, subjectId } = gradeInput.dataset;
+    if (!subjectId || !["theoryGrade", "practicalGrade"].includes(subjectGrade)) {
+      showNotice("تعذّر تحديد حقل الدرجة أو المادة.", true);
+      return;
+    }
+    const grade = gradeInput.value.trim();
+    if (grade && (!Number.isFinite(Number(grade)) || Number(grade) < 0)) {
+      showNotice("أدخل درجة صحيحة تساوي صفراً أو أكثر.", true);
+      return;
+    }
+    const subject = getSubject(subjectId);
+    if (!subject) {
+      showNotice("لم يتم العثور على المادة المرتبطة بالدرجة.", true);
+      return;
+    }
+    const updatedSubject = { ...subject, updatedAt: new Date().toISOString() };
+    if (grade) updatedSubject[subjectGrade] = Number(grade);
+    else delete updatedSubject[subjectGrade];
+    runMutation(() => updateSubject(updatedSubject), "تم حفظ الدرجة.");
+    return;
+  }
+
+  const input = event.target.closest("[data-subject-course-file]");
+  if (!input || !(input instanceof HTMLInputElement)) return;
+  const file = input.files?.[0];
+  if (!file) return;
+  const subjectId = input.dataset.subjectCourseFile;
+  input.value = "";
+  runMutation(
+    () => setSubjectCourseAttachment(subjectId, file),
+    "تم حفظ ملف الدورات لهذه المادة."
+  );
 });
 
 window.addEventListener("pagehide", () => {
