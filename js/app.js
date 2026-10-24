@@ -48,15 +48,6 @@ const form = document.querySelector("#record-form");
 let mutationInProgress = false;
 let noticeTimer;
 const openedFileUrls = new Set();
-const inlineFileTypes = new Set([
-  "application/pdf",
-  "text/plain",
-  "text/csv",
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "image/webp"
-]);
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -115,7 +106,7 @@ function renderTimoWelcome() {
   if (state.welcomeDismissed) return "";
   return `<aside class="timo-welcome" aria-label="مرحباً من تيمو">
     <div class="timo-mascot" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M15 27c0-10 7-17 17-17s17 7 17 17v17a8 8 0 0 1-8 8H23a8 8 0 0 1-8-8V27Z"></path><path d="M24 30h.1M40 30h.1M25 40c4 4 10 4 14 0M32 10V5m0 0h8"></path></svg></div>
-    <div class="timo-copy"><strong>Hi, I'm Timo!</strong><span>Developed by Hadir.</span><p>أهلاً فيك! خلّينا ننظّم رحلتك الدراسية خطوة بخطوة.</p></div>
+    <div class="timo-copy"><strong>Hi, I'm Timo!</strong><span>Developed by Ghadeer.</span><p>أهلاً فيك! خلّينا ننظّم رحلتك الدراسية خطوة بخطوة.</p></div>
     <button class="icon-button timo-dismiss" type="button" data-action="dismiss-welcome" aria-label="إخفاء رسالة الترحيب">×</button>
   </aside>`;
 }
@@ -166,22 +157,29 @@ function renderDashboard() {
   </section>`;
 }
 
-function renderStatusLegend() {
-  return `<ul class="status-legend" aria-label="دليل حالات الدراسة">${LECTURE_STATUSES.map((status) => `<li><span class="status-dot ${status.color}" aria-hidden="true"></span><span>${status.label}</span></li>`).join("")}</ul>`;
-}
-
 function renderLectureCard(lecture) {
   const status = LECTURE_STATUSES.find((item) => item.id === lecture.status) || LECTURE_STATUSES[0];
   const next = getNextLectureStatus(status.id);
-  const type = LECTURE_TYPES.find((item) => item.id === lecture.type);
-  const typeLabel = type?.label || "غير محدد";
+  const statusLabel = {
+    notStarted: "لم أبدأ",
+    inProgress: "قيد الدراسة",
+    needsReview: "مراجعة",
+    mastered: "متقن"
+  }[status.id] || status.label;
   const attachment = state.attachments.find((item) => item.lectureId === lecture.id);
   return `<article class="lecture-card ${status.color}" data-lecture-id="${escapeHTML(lecture.id)}">
-    <div class="lecture-card-top"><span class="lecture-type"><span class="type-icon">${iconLecture(lecture.type)}</span>محاضرة ${typeLabel}</span>
-      <div class="lecture-card-actions"><button class="text-button" type="button" data-action="edit-lecture" data-id="${escapeHTML(lecture.id)}" aria-label="تعديل ${escapeHTML(lecture.title)}">تعديل</button><button class="text-button danger-text" type="button" data-action="delete-lecture" data-id="${escapeHTML(lecture.id)}" aria-label="حذف ${escapeHTML(lecture.title)}">حذف</button></div></div>
-    <div class="lecture-card-main"><h3>${escapeHTML(lecture.title)}</h3>
-      <button class="status-cycle ${status.color}" type="button" data-action="cycle-status" data-id="${escapeHTML(lecture.id)}" title="انقر للتغيير إلى: ${next.label}" aria-label="الحالة الحالية: ${status.label}. انقر للتغيير إلى: ${next.label}">${statusIcon(status.id)}<span>${status.label}</span></button>
-      ${attachment ? `<div class="lecture-attachment"><span class="attachment-file-name" title="${escapeHTML(attachment.fileName)}">${escapeHTML(attachment.fileName)}</span><button class="text-button attachment-open" type="button" data-action="open-lecture-file" data-id="${escapeHTML(lecture.id)}">فتح المحاضرة</button></div>` : ""}
+    <div class="lecture-card-heading"><h3>${escapeHTML(lecture.title)}</h3>
+      <details class="lecture-menu"><summary aria-label="خيارات المحاضرة ${escapeHTML(lecture.title)}"><span aria-hidden="true">⋮</span></summary>
+        <div class="lecture-menu-items">
+          ${attachment ? `<span class="lecture-menu-file-name" title="${escapeHTML(attachment.fileName)}">${escapeHTML(attachment.fileName)}</span><button type="button" data-action="open-lecture-file" data-id="${escapeHTML(lecture.id)}">فتح الملف</button><button type="button" data-action="download-lecture-file" data-id="${escapeHTML(lecture.id)}">تنزيل الملف</button>` : ""}
+          <button type="button" data-action="edit-lecture" data-id="${escapeHTML(lecture.id)}">تعديل</button>
+          <button class="danger-text" type="button" data-action="delete-lecture" data-id="${escapeHTML(lecture.id)}">حذف</button>
+        </div>
+      </details>
+    </div>
+    <div class="lecture-card-meta">
+      <button class="status-cycle ${status.color}" type="button" data-action="cycle-status" data-id="${escapeHTML(lecture.id)}" title="الحالة الحالية: ${status.label}. انقر للتغيير إلى: ${next.label}" aria-label="الحالة الحالية: ${status.label}. انقر للتغيير إلى: ${next.label}">${statusIcon(status.id)}<span>${statusLabel}</span></button>
+      ${attachment ? `<span class="lecture-file-indicator" title="${escapeHTML(attachment.fileName)}" aria-label="ملف مرفق: ${escapeHTML(attachment.fileName)}">ملف مرفق</span>` : ""}
     </div>
   </article>`;
 }
@@ -212,7 +210,7 @@ function renderSubjectDetails(subject) {
   return `<section class="page-view details-view" aria-labelledby="detail-title">
     <a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a>
     <header class="detail-heading"><div class="detail-title-group"><span class="detail-icon">${iconBook()}</span><div><p class="eyebrow">تفاصيل المادة</p><h1 id="detail-title">${escapeHTML(subject.name)}</h1>${subject.description ? `<p class="section-description">${escapeHTML(subject.description)}</p>` : ""}</div></div><div class="subject-detail-actions">${subject.code ? `<span class="subject-code">${escapeHTML(subject.code)}</span>` : ""}<button class="text-button" type="button" data-action="edit-subject" data-id="${escapeHTML(subject.id)}">تعديل المادة</button><button class="text-button danger-text" type="button" data-action="delete-subject" data-id="${escapeHTML(subject.id)}">حذف المادة</button></div></header>
-    <div class="detail-legend-row">${renderStatusLegend()}<button class="button button-primary" type="button" data-action="add-lecture" data-type="theory" data-subject-id="${escapeHTML(subject.id)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button></div>
+    <div class="detail-primary-action"><button class="button button-primary" type="button" data-action="add-lecture" data-type="theory" data-subject-id="${escapeHTML(subject.id)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button></div>
     <section class="subject-overview" aria-label="ملخص تقدم المادة"><div class="overview-stat"><span>إجمالي المحاضرات</span><strong>${numberText(progress.total)}</strong></div><div class="overview-stat"><span>محاضرات نظرية</span><strong>${numberText(progress.theory)}</strong></div><div class="overview-stat"><span>محاضرات عملية</span><strong>${numberText(progress.practical)}</strong></div><div class="overview-progress"><span>محاضرات متقنة</span><strong>${numberText(Math.trunc(progress.mastered))}</strong></div></section>
     <section class="status-counts" aria-label="عدد المحاضرات في كل حالة">${LECTURE_STATUSES.map((status) => `<div class="status-count ${status.color}"><span class="status-dot ${status.color}" aria-hidden="true"></span><span>${status.label}</span><strong>${numberText(progress.counts[status.id] || 0)}</strong></div>`).join("")}</section>
     ${renderLectureSection(subject.id, "theory")}
@@ -294,7 +292,7 @@ function attachmentField(lecture) {
       <button class="text-button" type="button" data-action="clear-selected-attachment" hidden>إزالة الملف المحدد</button>
     </div>
     ${current ? `<label class="attachment-remove"><input type="checkbox" name="removeAttachment"> إزالة الملف المرفق الحالي</label>` : ""}
-    <span class="attachment-help">يمكنك المتابعة دون إرفاق ملف. تُحفظ الملفات في هذا المتصفح فقط.</span>
+    <span class="attachment-help">تُحفظ الملفات في هذا المتصفح فقط. نزّل الملف وافتحه من مستكشف الملفات لاستخدام تطبيق Windows الافتراضي.</span>
   </div>`;
 }
 
@@ -408,8 +406,7 @@ async function openLectureFile(lectureId) {
   try {
     const attachment = await getLectureAttachment(lectureId);
     if (!attachment?.blob) throw new Error("لم يتم العثور على ملف هذه المحاضرة في قاعدة البيانات.");
-    const mimeType = inlineFileTypes.has(attachment.mimeType) ? attachment.mimeType : "application/octet-stream";
-    url = URL.createObjectURL(attachment.blob.slice(0, attachment.blob.size, mimeType));
+    url = URL.createObjectURL(attachment.blob);
     openedFileUrls.add(url);
     fileWindow.location.replace(url);
     const cleanupTimer = setInterval(() => {
@@ -425,6 +422,33 @@ async function openLectureFile(lectureId) {
       URL.revokeObjectURL(url);
     }
     showNotice(error.message || "تعذّر فتح ملف المحاضرة من التخزين المحلي.", true);
+  }
+}
+
+async function downloadLectureFile(lectureId) {
+  let url;
+  try {
+    const attachment = await getLectureAttachment(lectureId);
+    if (!attachment?.blob) throw new Error("لم يتم العثور على ملف هذه المحاضرة في قاعدة البيانات.");
+    url = URL.createObjectURL(attachment.blob);
+    openedFileUrls.add(url);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = attachment.fileName;
+    anchor.hidden = true;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => {
+      openedFileUrls.delete(url);
+      URL.revokeObjectURL(url);
+    }, 60000);
+  } catch (error) {
+    if (url) {
+      openedFileUrls.delete(url);
+      URL.revokeObjectURL(url);
+    }
+    showNotice(error.message || "تعذّر تنزيل ملف المحاضرة من التخزين المحلي.", true);
   }
 }
 
@@ -459,6 +483,9 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const { action, id, type, subjectId } = button.dataset;
+  if (action === "edit-lecture" || action === "delete-lecture" || action === "open-lecture-file" || action === "download-lecture-file") {
+    button.closest(".lecture-menu")?.removeAttribute("open");
+  }
   if (action === "close-dialog") closeDialog();
   else if (action === "choose-attachment") form.elements.namedItem("attachment")?.click();
   else if (action === "clear-selected-attachment") {
@@ -466,6 +493,7 @@ document.addEventListener("click", (event) => {
     updateAttachmentControls();
   }
   else if (action === "open-lecture-file") openLectureFile(id);
+  else if (action === "download-lecture-file") downloadLectureFile(id);
   else if (action === "add-subject") openRecordDialog("subject");
   else if (action === "edit-subject") {
     const subject = getRecord("subject", id);
