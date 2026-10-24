@@ -25,10 +25,18 @@ export function getSubjectProgress(subjectId, lectures) {
   const subjectLectures = getSubjectLectures(subjectId, lectures);
   const mastered = subjectLectures.filter((lecture) => lecture.status === "mastered").length;
   const total = subjectLectures.length;
+  const theoryLectures = subjectLectures.filter((lecture) => lecture.type === "theory");
+  const practicalLectures = subjectLectures.filter((lecture) => lecture.type === "practical");
+  const theoryMastered = theoryLectures.filter((lecture) => lecture.status === "mastered").length;
+  const practicalMastered = practicalLectures.filter((lecture) => lecture.status === "mastered").length;
   return {
     total,
-    theory: subjectLectures.filter((lecture) => lecture.type === "theory").length,
-    practical: subjectLectures.filter((lecture) => lecture.type === "practical").length,
+    theory: theoryLectures.length,
+    theoryMastered,
+    theoryPercent: theoryLectures.length ? Math.round((theoryMastered / theoryLectures.length) * 100) : 0,
+    practical: practicalLectures.length,
+    practicalMastered,
+    practicalPercent: practicalLectures.length ? Math.round((practicalMastered / practicalLectures.length) * 100) : 0,
     mastered,
     percent: total ? Math.round((mastered / total) * 100) : 0,
     counts: getLectureCounts(subjectLectures)

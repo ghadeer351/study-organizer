@@ -133,9 +133,10 @@ function renderSubjectCard(subject) {
   return `<a class="subject-card" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
     <span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
     <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong><span class="subject-description">${escapeHTML(subject.description || subject.code || "مادة دراسية")}</span></span>
-    <span class="subject-progress-line"><span>محاضرات متقنة</span><strong>${numberText(progress.mastered)} / ${numberText(progress.total)}</strong></span>
-    <progress class="progress progress-mastered" value="${progress.mastered}" max="${progress.total || 1}" aria-label="أتقنت ${progress.mastered} من ${progress.total} محاضرات">${progress.percent}%</progress>
-    <span class="subject-card-footer"><span>نسبة المحاضرات المتقنة</span><strong>${percentText(progress.percent)}</strong></span>
+    <div class="subject-progress-list">
+      <div class="subject-progress-item"><span class="subject-progress-line"><span>النظري</span><strong>${numberText(progress.theoryMastered)} / ${numberText(progress.theory)}</strong></span><progress class="progress progress-theory" value="${progress.theoryMastered}" max="${progress.theory || 1}" aria-label="المحاضرات النظرية المتقنة: ${numberText(progress.theoryMastered)} من ${numberText(progress.theory)}">${progress.theoryPercent}%</progress></div>
+      <div class="subject-progress-item"><span class="subject-progress-line"><span>العملي</span><strong>${numberText(progress.practicalMastered)} / ${numberText(progress.practical)}</strong></span><progress class="progress progress-practical" value="${progress.practicalMastered}" max="${progress.practical || 1}" aria-label="المحاضرات العملية المتقنة: ${numberText(progress.practicalMastered)} من ${numberText(progress.practical)}">${progress.practicalPercent}%</progress></div>
+    </div>
   </a>`;
 }
 
@@ -200,9 +201,11 @@ function renderLectureSection(subjectId, type) {
   const typeInfo = LECTURE_TYPES.find((item) => item.id === type);
   const lectures = getSubjectLectures(subjectId, state.lectures)
     .filter((lecture) => lecture.type === type);
+  const mastered = lectures.filter((lecture) => lecture.status === "mastered").length;
+  const percent = lectures.length ? Math.round((mastered / lectures.length) * 100) : 0;
   const cards = lectures.map(renderLectureCard).join("");
   return `<section class="lecture-section lecture-section-${type}" aria-labelledby="${type}-heading">
-    <div class="section-heading compact-heading"><div class="lecture-section-title"><span class="section-type-icon">${iconLecture(type)}</span><div><h2 id="${type}-heading">محاضرات ${typeInfo.label}</h2><p class="section-description">${numberText(lectures.length)} محاضرات</p></div></div>
+    <div class="section-heading compact-heading"><div class="lecture-section-title"><span class="section-type-icon">${iconLecture(type)}</span><div class="lecture-section-copy"><h2 id="${type}-heading">محاضرات ${typeInfo.label}</h2><p class="section-description">${numberText(lectures.length)} محاضرات</p><div class="lecture-section-progress"><span>متقن ${numberText(mastered)} من ${numberText(lectures.length)}</span><progress class="progress ${type === "theory" ? "progress-theory" : "progress-practical"}" value="${mastered}" max="${lectures.length || 1}" aria-label="المحاضرات ${typeInfo.label} المتقنة: ${numberText(mastered)} من ${numberText(lectures.length)}">${percent}%</progress></div></div></div>
       <button class="button button-small button-secondary" type="button" data-action="add-lecture" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة</button></div>
     ${lectures.length ? `<div class="lecture-grid">${cards}</div>` : `<div class="category-empty"><p>لا توجد محاضرات ${typeInfo.label} بعد.</p><button class="text-button" type="button" data-action="add-lecture" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة ${typeInfo.label}</button></div>`}
   </section>`;
@@ -237,7 +240,6 @@ function renderSubjectDetails(subject) {
       return `<article class="status-count ${status.color}">
         <span class="status-count-label">${status.label}</span>
         <strong>${numberText(count)}</strong>
-        <progress class="progress" value="${count}" max="${progress.total || 1}" aria-label="${status.label}: ${numberText(count)} من ${numberText(progress.total)}"></progress>
       </article>`;
     }).join("")}</section>
     ${renderLectureSection(subject.id, "theory")}
