@@ -222,6 +222,15 @@ function renderGrades(subjectId) {
 function renderSubjectDetails(subject) {
   const progress = getSubjectProgress(subject.id, state.lectures);
   const courseAttachment = state.subjectCourseAttachments.find((item) => item.subjectId === subject.id);
+  const overviewStat = (label, percent, total, type, typeLabel) => {
+    const completed = type === "total" ? progress.mastered : type === "theory" ? progress.theoryMastered : progress.practicalMastered;
+    const isComplete = percent === 100;
+    return `<article class="overview-stat overview-stat-${type} ${isComplete ? "is-complete" : ""}">
+      <span>${label}</span>
+      <strong>${numberText(completed)} / ${numberText(total)}</strong>
+      <progress class="progress progress-mastered overview-stat-progress" value="${percent}" max="100" aria-label="${typeLabel}: ${numberText(completed)} من ${numberText(total)} محاضرة، النسبة ${percent}%">${percent}%</progress>
+    </article>`;
+  };
   return `<section class="page-view details-view" aria-labelledby="detail-title">
     <a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a>
     <header class="detail-heading"><div class="detail-title-group"><span class="detail-icon">${iconBook()}</span><div><p class="eyebrow">تفاصيل المادة</p><h1 id="detail-title">${escapeHTML(subject.name)}</h1>${subject.description ? `<p class="section-description">${escapeHTML(subject.description)}</p>` : ""}</div></div><div class="subject-detail-actions">${subject.code ? `<span class="subject-code">${escapeHTML(subject.code)}</span>` : ""}<button class="text-button" type="button" data-action="edit-subject" data-id="${escapeHTML(subject.id)}">تعديل المادة</button><button class="text-button danger-text" type="button" data-action="delete-subject" data-id="${escapeHTML(subject.id)}">حذف المادة</button></div></header>
@@ -231,9 +240,9 @@ function renderSubjectDetails(subject) {
       <input class="visually-hidden" type="file" data-subject-course-file="${escapeHTML(subject.id)}" aria-label="اختيار ملف دورات ${escapeHTML(subject.name)}">
     </div>
     <section class="subject-overview" aria-label="ملخص تقدم المادة">
-      <article class="overview-stat overview-stat-total"><span>إجمالي المحاضرات</span><strong>${numberText(progress.total)}</strong></article>
-      <article class="overview-stat overview-stat-theory"><span>محاضرات نظرية</span><strong>${numberText(progress.theory)}</strong></article>
-      <article class="overview-stat overview-stat-practical"><span>محاضرات عملية</span><strong>${numberText(progress.practical)}</strong></article>
+      ${overviewStat("إجمالي المحاضرات", progress.total ? Math.round((progress.mastered / progress.total) * 100) : 0, progress.total, "total", "إجمالي المحاضرات")}
+      ${overviewStat("محاضرات نظرية", progress.theory ? Math.round((progress.theoryMastered / progress.theory) * 100) : 0, progress.theory, "theory", "محاضرات نظرية")}
+      ${overviewStat("محاضرات عملية", progress.practical ? Math.round((progress.practicalMastered / progress.practical) * 100) : 0, progress.practical, "practical", "محاضرات عملية")}
     </section>
     <section class="status-counts" aria-label="عدد المحاضرات في كل حالة">${LECTURE_STATUSES.map((status) => {
       const count = progress.counts[status.id] || 0;

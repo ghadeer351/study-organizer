@@ -202,9 +202,11 @@ h1, h2, h3, strong { overflow-wrap: anywhere; }
 .status-dot { background: var(--status-color); color: var(--status-color); }
 
 .subject-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
-.overview-stat { display: grid; min-width: 0; align-content: center; gap: 0.5rem; padding: 0.85rem 0.95rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); }
+.overview-stat { display: grid; min-width: 0; align-content: center; gap: 0.55rem; padding: 0.85rem 0.95rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); transition: background-color 220ms ease, border-color 220ms ease, transform 220ms ease; }
+.overview-stat.is-complete { border-color: #bfe8c8; background: #ebf9ef; }
 .overview-stat > span { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; }
 .overview-stat > strong { color: var(--navy); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.overview-stat-progress { margin-top: 0.1rem; }
 .status-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 0.65rem; margin-bottom: 1.5rem; }
 .status-count { display: flex; min-width: 0; min-height: 4.5rem; align-items: center; justify-content: space-between; gap: 0.65rem; padding: 0.7rem 0.85rem; border: 1px solid var(--border-subtle); border-inline-start: 2px solid var(--status-color); border-radius: var(--radius-md); background: var(--surface); color: var(--text-secondary); }
 .status-count-label { min-width: 0; color: var(--text-muted); font-size: 0.88rem; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
@@ -224,11 +226,11 @@ h1, h2, h3, strong { overflow-wrap: anywhere; }
 .lecture-section-practical .section-type-icon { background: var(--amber-soft); color: var(--amber); }
 .section-type-icon svg { width: 1.1rem; height: 1.1rem; }
 .lecture-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
-.lecture-card { --status-color: var(--neutral); --status-soft: var(--neutral-soft); position: relative; display: grid; min-width: 0; gap: 0.5rem; padding: 0.75rem 0.8rem; border: 1px solid var(--border); border-inline-start: 3px solid var(--status-color); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-card); }
+.lecture-card { --status-color: var(--neutral); --status-soft: var(--neutral-soft); position: relative; display: grid; min-width: 0; gap: 0.5rem; padding: 0.75rem 0.8rem; border: 1px solid var(--border); border-inline-start: 3px solid var(--status-color); border-radius: var(--radius-sm); background: var(--status-soft); box-shadow: var(--shadow-card); transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease; }
 .lecture-card.status-not-started { --status-color: var(--status-not-started-color); --status-soft: var(--status-not-started-background); }
 .lecture-card.status-in-progress { --status-color: var(--status-in-progress-color); --status-soft: var(--status-in-progress-background); }
 .lecture-card.status-needs-review { --status-color: var(--status-needs-review-color); --status-soft: var(--status-needs-review-background); }
-.lecture-card.status-mastered { --status-color: var(--status-mastered-color); --status-soft: var(--status-mastered-background); }
+.lecture-card.status-mastered { --status-color: var(--status-mastered-color); --status-soft: #dff7e5; }
 .lecture-card-top, .lecture-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .lecture-type { display: inline-flex; align-items: center; gap: 0.32rem; color: var(--text-muted); font-size: 0.64rem; }
 .type-icon { display: inline-flex; color: var(--blue); }
