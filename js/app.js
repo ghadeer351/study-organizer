@@ -140,6 +140,10 @@ function renderLegacyNotice() {
   return `<aside class="legacy-notice" role="note"><div><strong>احتفظنا ببعض البيانات القديمة بأمان.</strong><p>تعذّر تصنيف ${numberText(state.legacyRecords.length)} سجل قديم كمحاضرات نظرية/عملية أو تعيين حالة دراسة موثوقة. صدّر الأرشيف لمراجعته واستعادته يدوياً.</p></div><button class="button button-secondary button-small" type="button" data-action="export-legacy">تصدير الأرشيف</button></aside>`;
 }
 
+function renderPageFooter() {
+  return `<footer class="dashboard-footer"><span>StudyFlow</span><span>بياناتك محفوظة محلياً في هذا المتصفح ولا تتم مزامنتها مع أجهزة أخرى.</span></footer>`;
+}
+
 function renderDashboard() {
   const empty = state.subjects.length === 0;
   const cards = state.subjects.map(renderSubjectCard).join("");
@@ -153,7 +157,7 @@ function renderDashboard() {
       <div class="subjects-grid" id="subject-list">${cards}</div>
       ${empty ? `<div class="empty-state"><span class="empty-icon" aria-hidden="true">${iconBook()}</span><h3>لا توجد مواد دراسية بعد</h3><p>أضف أول مادة لتبدأ تنظيم محاضراتك. لا نضيف بيانات تجريبية.</p></div>` : ""}
     </section>
-    <footer class="dashboard-footer"><span>StudyFlow</span><span>بياناتك محفوظة محلياً في هذا المتصفح ولا تتم مزامنتها مع أجهزة أخرى.</span></footer>
+    ${renderPageFooter()}
   </section>`;
 }
 
@@ -181,6 +185,10 @@ function renderLectureCard(lecture) {
       <button class="status-cycle ${status.color}" type="button" data-action="cycle-status" data-id="${escapeHTML(lecture.id)}" title="الحالة الحالية: ${status.label}. انقر للتغيير إلى: ${next.label}" aria-label="الحالة الحالية: ${status.label}. انقر للتغيير إلى: ${next.label}">${statusIcon(status.id)}<span>${statusLabel}</span></button>
       ${attachment ? `<span class="lecture-file-indicator" title="${escapeHTML(attachment.fileName)}" aria-label="ملف مرفق: ${escapeHTML(attachment.fileName)}">ملف مرفق</span>` : ""}
     </div>
+    <button class="lecture-file-action" type="button" data-action="${attachment ? "open-lecture-file" : "edit-lecture"}" data-id="${escapeHTML(lecture.id)}" aria-label="${attachment ? "فتح ملف المحاضرة" : "إرفاق ملف للمحاضرة"}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M8 13h8M8 17h8"></path></svg>
+      <span>${attachment ? "فتح الملف" : "إرفاق ملف"}</span>
+    </button>
   </article>`;
 }
 
@@ -216,6 +224,7 @@ function renderSubjectDetails(subject) {
     ${renderLectureSection(subject.id, "theory")}
     ${renderLectureSection(subject.id, "practical")}
     ${renderGrades(subject.id)}
+    ${renderPageFooter()}
   </section>`;
 }
 

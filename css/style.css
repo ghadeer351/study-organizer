@@ -339,7 +339,7 @@ h1, h2, h3, strong { overflow-wrap: anywhere; }
   .subject-card { grid-template-columns: 2.2rem minmax(0, 1fr); gap: 0.65rem 0.7rem; padding: 0.9rem; }
   .subject-card-icon { width: 2.2rem; height: 2.2rem; }
   .subject-name { font-size: 0.84rem; }
-  .dashboard-footer { flex-direction: column; gap: 0.3rem; margin-top: 1.5rem; font-size: 0.62rem; }
+  .dashboard-footer { align-items: flex-start; flex-direction: column; gap: 0.65rem; margin-top: 1.5rem; font-size: 0.8rem; }
   .timo-welcome { align-items: flex-start; gap: 0.6rem; padding: 0.7rem; }
   .timo-mascot { width: 2.45rem; height: 2.45rem; }
   .timo-mascot svg { width: 2rem; height: 2rem; }
@@ -373,17 +373,24 @@ h1, h2, h3, strong { overflow-wrap: anywhere; }
 }
 
 :root {
-  --page: #f6f8fa;
-  --border: #cbd5e1;
-  --border-subtle: #e2e8f0;
-  --text-secondary: #3f4f63;
-  --text-muted: #526174;
-  --font: "Tajawal", "Cairo", "Segoe UI", Tahoma, Arial, sans-serif;
-  --shadow-card: none;
+  --page: #eff5ff;
+  --sidebar: #f8fbff;
+  --surface: #ffffff;
+  --surface-raised: #f5f8ff;
+  --surface-hover: #eaf2ff;
+  --border: #d5e2f2;
+  --border-subtle: #e5edf7;
+  --text: #172b4d;
+  --text-secondary: #465b78;
+  --text-muted: #657b98;
+  --navy: #173f73;
+  --blue: #2563eb;
+  --blue-soft: #e8f0ff;
+  --shadow-card: 0 8px 24px rgb(34 76 132 / 7%);
 }
 
 body { font-size: 1rem; }
-.main-content { background: #fff; }
+.main-content { background: transparent; }
 .page-heading h1, .detail-heading h1 { font-size: clamp(1.75rem, 2.4vw, 1.9rem); line-height: 1.35; }
 .section-heading h2, .compact-heading h2 { font-size: 1.25rem; line-height: 1.45; }
 .eyebrow { font-size: 0.875rem; }
@@ -395,9 +402,9 @@ body { font-size: 1rem; }
 .subject-progress-line strong, .subject-card-footer strong, .dashboard-footer { font-size: 0.875rem; }
 .summary-value { font-size: 1.6rem; }
 .subject-name, .lecture-card h3 { font-size: 1.1rem; line-height: 1.5; }
-.subject-card, .summary-card, .lecture-card { box-shadow: none; }
-.subject-card { transition: border-color var(--transition), background-color var(--transition); }
-.subject-card:hover { transform: none; }
+.subject-card, .summary-card, .lecture-card { box-shadow: var(--shadow-card); }
+.subject-card { transition: border-color var(--transition), background-color var(--transition), transform var(--transition), box-shadow var(--transition); }
+.subject-card:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgb(34 76 132 / 12%); }
 .subject-card-arrow { display: none; }
 .summary-icon, .heading-mark { display: none; }
 .summary-card { min-height: 0; padding: 1rem; }
@@ -411,6 +418,44 @@ body { font-size: 1rem; }
 .status-count strong { font-size: 1rem; }
 .lecture-card { padding: 1rem; border-radius: var(--radius-sm); }
 .lecture-card-actions { gap: 0.35rem; }
+.lecture-card { border-color: var(--border); }
+.lecture-file-action {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid #c9dcff;
+  border-radius: 0.55rem;
+  background: #f2f7ff;
+  color: var(--navy);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  transition: background-color var(--transition), border-color var(--transition), transform var(--transition);
+}
+.lecture-file-action:hover { transform: translateY(-1px); border-color: #8eb5ff; background: #e7f0ff; }
+.lecture-file-action svg { width: 1rem; height: 1rem; flex: 0 0 auto; }
+.top-contact-links { display: flex; justify-content: flex-start; gap: 0.55rem; margin-bottom: 1rem; direction: ltr; }
+.social-link {
+  display: inline-flex;
+  min-height: 2.35rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--navy);
+  font-size: 0.85rem;
+  font-weight: 700;
+  transition: background-color var(--transition), border-color var(--transition), color var(--transition);
+}
+.social-link:hover { border-color: #a8c6f5; background: var(--blue-soft); color: var(--blue); }
+.social-link svg { width: 1rem; height: 1rem; flex: 0 0 auto; }
+.social-link-telegram svg { fill: currentColor; stroke: none; }
 .button, .text-button, .icon-button { font-size: 1rem; }
 .button-small { min-height: 2.5rem; padding: 0.45rem 0.8rem; font-size: 0.9rem; }
 .text-button { min-height: 2rem; font-size: 0.875rem; }
