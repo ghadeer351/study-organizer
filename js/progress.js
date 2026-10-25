@@ -1,8 +1,7 @@
 export const LECTURE_STATUSES = [
   { id: "notStarted", label: "لم أبدأ", color: "status-not-started" },
-  { id: "inProgress", label: "قيد الدراسة", color: "status-in-progress" },
   { id: "needsReview", label: "تحتاج مراجعة", color: "status-needs-review" },
-  { id: "mastered", label: "متقن وجاهز للامتحان", color: "status-mastered" }
+  { id: "mastered", label: "متقن", color: "status-mastered" }
 ];
 
 export const LECTURE_TYPES = [
@@ -11,7 +10,15 @@ export const LECTURE_TYPES = [
 ];
 
 export function getSubjectLectures(subjectId, lectures) {
-  return lectures.filter((lecture) => lecture.subjectId === subjectId);
+  const subjectLectures = lectures
+    .map((lecture, index) => ({ lecture, index }))
+    .filter(({ lecture }) => lecture.subjectId === subjectId);
+  const hasCreationTimes = subjectLectures.every(({ lecture }) => Number.isFinite(Date.parse(lecture.createdAt)));
+  if (hasCreationTimes) {
+    subjectLectures.sort((left, right) => Date.parse(left.lecture.createdAt) - Date.parse(right.lecture.createdAt)
+      || left.index - right.index);
+  }
+  return subjectLectures.map(({ lecture }) => lecture);
 }
 
 export function getLectureCounts(lectures) {

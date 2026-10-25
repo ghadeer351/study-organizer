@@ -1,5 +1,5 @@
 const DATABASE_NAME = "StudyFlowDB";
-const DATABASE_VERSION = 5;
+const DATABASE_VERSION = 6;
 
 const STORES = {
   subjects: "subjects",
@@ -11,7 +11,8 @@ const STORES = {
   legacyRecords: "legacyRecords"
 };
 
-const STUDY_STATUSES = new Set(["notStarted", "inProgress", "needsReview", "mastered"]);
+const LECTURE_STATUSES = new Set(["notStarted", "needsReview", "mastered"]);
+const LEGACY_IN_PROGRESS_STATUS = "inProgress";
 const LECTURE_TYPES = new Set(["theory", "practical"]);
 let database;
 let openingDatabase;
@@ -78,8 +79,10 @@ function migrateVersionOne(request, transaction) {
       const subjectId = oldRecord.subjectId || unit?.subjectId;
       const title = oldRecord.title || oldRecord.name;
       const type = LECTURE_TYPES.has(oldRecord.type) ? oldRecord.type : null;
-      const status = STUDY_STATUSES.has(oldRecord.status)
-        ? oldRecord.status
+      const status = oldRecord.status === LEGACY_IN_PROGRESS_STATUS
+        ? "notStarted"
+        : LECTURE_STATUSES.has(oldRecord.status)
+          ? oldRecord.status
         : oldRecord.completed === true ? "mastered" : null;
 
       if (subjectId && title && type && status) {
@@ -105,6 +108,19 @@ function migrateVersionOne(request, transaction) {
       }
       lecture.continue();
     };
+  };
+}
+
+function migrateInProgressLectures(lectures, transaction) {
+  const request = lectures.openCursor();
+  request.onerror = () => transaction.abort();
+  request.onsuccess = () => {
+    const cursor = request.result;
+    if (!cursor) return;
+    if (cursor.value.status === LEGACY_IN_PROGRESS_STATUS) {
+      cursor.update({ ...cursor.value, status: "notStarted" });
+    }
+    cursor.continue();
   };
 }
 
@@ -146,6 +162,7 @@ export function openDatabase() {
       createIndex(attachments, "id", "id");
       createIndex(legacyRecords, "kind", "kind");
       if (event.oldVersion < 2 && hadUnits) migrateVersionOne(request, transaction);
+      if (event.oldVersion < 6) migrateInProgressLectures(lectures, transaction);
     };
 
     request.onblocked = () => {
@@ -251,7 +268,7 @@ function remove(storeName, id, action) {
 
 function validateLecture(record) {
   if (!record?.id || typeof record.id !== "string" || !record.subjectId
-    || !LECTURE_TYPES.has(record.type) || !STUDY_STATUSES.has(record.status)
+    || !LECTURE_TYPES.has(record.type) || !LECTURE_STATUSES.has(record.status)
     || typeof record.title !== "string" || !record.title.trim()) {
     return Promise.reject(new StorageError("بيانات المحاضرة غير صالحة. راجع الاسم والنوع والحالة."));
   }

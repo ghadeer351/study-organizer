@@ -32,7 +32,7 @@ export function readFormRecord(data, type, existingRecord) {
   const name = value(data, "name");
   const id = existingRecord?.id || makeId();
   const nameLabel = type === "lecture" ? "عنوان المحاضرة" : type === "subject" ? "اسم المادة" : "اسم التقييم";
-  validateText(name, nameLabel, type === "lecture" ? 120 : 100);
+  validateText(name, nameLabel, type === "lecture" ? 120 : 100, type !== "lecture" || Boolean(existingRecord));
 
   if (type === "subject") {
     const description = value(data, "description");

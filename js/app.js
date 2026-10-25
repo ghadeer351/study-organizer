@@ -52,6 +52,8 @@ const form = document.querySelector("#record-form");
 let mutationInProgress = false;
 let noticeTimer;
 const openedFileUrls = new Set();
+const exportedPdfUrls = new Map();
+let pdfExportInProgress = false;
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -72,6 +74,28 @@ function makeId() {
   const bytes = new Uint8Array(16);
   globalThis.crypto.getRandomValues(bytes);
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function defaultLectureTitle(subjectId, type) {
+  const prefix = type === "theory" ? "محاضرة نظرية" : "محاضرة عملية";
+  const existingTitles = getSubjectLectures(subjectId, state.lectures)
+    .filter((lecture) => lecture.type === type)
+    .map((lecture) => lecture.title.trim());
+  const numberPattern = new RegExp(`^${prefix} ([0-9٠-٩]+)$`);
+  const toAsciiDigits = (value) => value.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const highestNumber = existingTitles.reduce((highest, title) => {
+    const match = title.match(numberPattern);
+    return match ? Math.max(highest, Number(toAsciiDigits(match[1]))) : highest;
+  }, 0);
+  let nextNumber = highestNumber + 1;
+  while (existingTitles.includes(`${prefix} ${nextNumber}`)) nextNumber += 1;
+  return `${prefix} ${nextNumber}`;
+}
+
+function nextLectureCreatedAt(subjectId) {
+  const latest = getSubjectLectures(subjectId, state.lectures)
+    .reduce((time, lecture) => Math.max(time, Date.parse(lecture.createdAt) || 0), 0);
+  return new Date(Math.max(Date.now(), latest + 1)).toISOString();
 }
 
 function getSubject(id) {
@@ -96,7 +120,6 @@ function iconLecture(type) {
 }
 
 function statusIcon(statusId) {
-  if (statusId === "inProgress") return iconBook();
   if (statusId === "needsReview") {
     return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"></path><path d="M19 12a7 7 0 1 1-2-5l3 5"></path></svg>';
   }
@@ -123,19 +146,24 @@ function renderSummary() {
   return `<section class="summary-grid" aria-label="ملخص الرحلة الدراسية">
     <article class="summary-card"><span class="summary-icon icon-blue" aria-hidden="true">${iconBook()}</span><p class="summary-label">المواد الدراسية</p><p class="summary-value">${numberText(state.subjects.length)} <span>مواد</span></p><p class="summary-caption">موادك المسجلة في StudyFlow</p></article>
     <article class="summary-card"><span class="summary-icon icon-neutral" aria-hidden="true">${iconLecture("theory")}</span><p class="summary-label">إجمالي المحاضرات</p><p class="summary-value">${numberText(progress.total)} <span>محاضرة</span></p><p class="summary-caption">${numberText(theoryCount)} نظرية · ${numberText(practicalCount)} عملية</p></article>
-    <article class="summary-card"><span class="summary-icon icon-green" aria-hidden="true">✓</span><p class="summary-label">نسبة المحاضرات المتقنة</p><p class="summary-value">${percentText(progress.percent)}</p><progress class="progress progress-mastered summary-progress" value="${progress.mastered}" max="${progress.total || 1}" aria-label="أتقنت ${progress.mastered} من ${progress.total} محاضرة">${progress.percent}%</progress><p class="summary-caption">${numberText(progress.mastered)} من ${numberText(progress.total)} جاهزة للامتحان</p></article>
+    <article class="summary-card summary-card-mastered ${progress.total > 0 && progress.mastered === progress.total ? "has-progress" : ""}"><span class="summary-icon icon-green" aria-hidden="true">✓</span><p class="summary-label">نسبة المحاضرات المتقنة</p><p class="summary-value">${percentText(progress.percent)}</p><progress class="progress progress-mastered summary-progress" value="${progress.mastered}" max="${progress.total || 1}" aria-label="أتقنت ${progress.mastered} من ${progress.total} محاضرة">${progress.percent}%</progress><p class="summary-caption">${numberText(progress.mastered)} من ${numberText(progress.total)} جاهزة للامتحان</p></article>
     <article class="summary-card"><span class="summary-icon icon-amber" aria-hidden="true">◷</span><p class="summary-label">تحتاج مراجعة</p><p class="summary-value">${numberText(counts.needsReview || 0)} <span>محاضرة</span></p><p class="summary-caption">من مجموع موادك الدراسية</p></article>
   </section>`;
 }
 
 function renderSubjectCard(subject) {
   const progress = getSubjectProgress(subject.id, state.lectures);
-  return `<a class="subject-card" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
+  const isComplete = progress.total > 0 && progress.mastered === progress.total;
+  const subjectProgress = (label, mastered, total, type) => `<div class="subject-progress-item">
+    <span class="subject-progress-line"><span>${label}</span><strong>${numberText(mastered)} / ${numberText(total)}</strong></span>
+    <progress class="progress progress-${type}" value="${mastered}" max="${total || 1}" aria-label="${label}: ${numberText(mastered)} من ${numberText(total)}"></progress>
+  </div>`;
+  return `<a class="subject-card ${isComplete ? "is-complete" : ""}" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
     <span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
-    <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong><span class="subject-description">${escapeHTML(subject.description || subject.code || "مادة دراسية")}</span></span>
-    <div class="subject-progress-list">
-      <div class="subject-progress-item"><span class="subject-progress-line"><span>النظري</span><strong>${numberText(progress.theoryMastered)} / ${numberText(progress.theory)}</strong></span><progress class="progress progress-theory" value="${progress.theoryMastered}" max="${progress.theory || 1}" aria-label="المحاضرات النظرية المتقنة: ${numberText(progress.theoryMastered)} من ${numberText(progress.theory)}">${progress.theoryPercent}%</progress></div>
-      <div class="subject-progress-item"><span class="subject-progress-line"><span>العملي</span><strong>${numberText(progress.practicalMastered)} / ${numberText(progress.practical)}</strong></span><progress class="progress progress-practical" value="${progress.practicalMastered}" max="${progress.practical || 1}" aria-label="المحاضرات العملية المتقنة: ${numberText(progress.practicalMastered)} من ${numberText(progress.practical)}">${progress.practicalPercent}%</progress></div>
+    <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong><span class="subject-description">${escapeHTML(subject.description || subject.code || "مادة دراسية")}</span><span class="subject-mastery-label ${isComplete ? "is-complete" : ""}">${isComplete ? "✓ مكتملة — جميع المحاضرات متقنة" : progress.total ? "قيد الإنجاز" : "لا توجد محاضرات"}</span></span>
+    <div class="subject-progress-list" aria-label="تقدم محاضرات المادة">
+      ${subjectProgress("النظري", progress.theoryMastered, progress.theory, "theory")}
+      ${subjectProgress("العملي", progress.practicalMastered, progress.practical, "practical")}
     </div>
   </a>`;
 }
@@ -169,12 +197,7 @@ function renderDashboard() {
 function renderLectureCard(lecture) {
   const status = LECTURE_STATUSES.find((item) => item.id === lecture.status) || LECTURE_STATUSES[0];
   const next = getNextLectureStatus(status.id);
-  const statusLabel = {
-    notStarted: "لم أبدأ",
-    inProgress: "قيد الدراسة",
-    needsReview: "مراجعة",
-    mastered: "متقن"
-  }[status.id] || status.label;
+  const statusLabel = status.label;
   const attachment = state.attachments.find((item) => item.lectureId === lecture.id);
   return `<article class="lecture-card ${status.color}" data-lecture-id="${escapeHTML(lecture.id)}">
     <div class="lecture-card-heading"><h3>${escapeHTML(lecture.title)}</h3>
@@ -199,32 +222,49 @@ function renderLectureCard(lecture) {
 
 function renderLectureSection(subjectId, type) {
   const typeInfo = LECTURE_TYPES.find((item) => item.id === type);
-  const lectures = getSubjectLectures(subjectId, state.lectures)
-    .filter((lecture) => lecture.type === type);
+  const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === type);
   const mastered = lectures.filter((lecture) => lecture.status === "mastered").length;
-  const percent = lectures.length ? Math.round((mastered / lectures.length) * 100) : 0;
   const cards = lectures.map(renderLectureCard).join("");
   return `<section class="lecture-section lecture-section-${type}" aria-labelledby="${type}-heading">
-    <div class="section-heading compact-heading"><div class="lecture-section-title"><span class="section-type-icon">${iconLecture(type)}</span><div class="lecture-section-copy"><h2 id="${type}-heading">محاضرات ${typeInfo.label}</h2><p class="section-description">${numberText(lectures.length)} محاضرات</p><div class="lecture-section-progress"><span>متقن ${numberText(mastered)} من ${numberText(lectures.length)}</span><progress class="progress ${type === "theory" ? "progress-theory" : "progress-practical"}" value="${mastered}" max="${lectures.length || 1}" aria-label="المحاضرات ${typeInfo.label} المتقنة: ${numberText(mastered)} من ${numberText(lectures.length)}">${percent}%</progress></div></div></div>
+    <div class="section-heading compact-heading"><div class="lecture-section-title"><span class="section-type-icon">${iconLecture(type)}</span><div class="lecture-section-copy"><h2 id="${type}-heading">محاضرات ${typeInfo.label}</h2><p class="section-description">${numberText(lectures.length)} محاضرات</p>${type === "practical" ? `<div class="lecture-section-progress"><span>متقن ${numberText(mastered)} من ${numberText(lectures.length)}</span><progress class="progress progress-mastered" value="${mastered}" max="${lectures.length || 1}" aria-label="المحاضرات ${typeInfo.label} المتقنة: ${numberText(mastered)} من ${numberText(lectures.length)}">${Math.round((mastered / (lectures.length || 1)) * 100)}%</progress></div>` : ""}</div></div>
       <button class="button button-small button-secondary" type="button" data-action="add-lecture" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة</button></div>
     ${lectures.length ? `<div class="lecture-grid">${cards}</div>` : `<div class="category-empty"><p>لا توجد محاضرات ${typeInfo.label} بعد.</p><button class="text-button" type="button" data-action="add-lecture" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة ${typeInfo.label}</button></div>`}
   </section>`;
 }
 
-function renderGrades(subjectId) {
-  const subject = getSubject(subjectId);
-  const gradeField = (type, label) => `<label class="subject-grade-field"><span>${label}</span><input class="subject-grade-input" type="number" min="0" step="any" inputmode="decimal" value="${subject[type] ?? ""}" data-subject-grade="${type}" data-subject-id="${escapeHTML(subjectId)}" aria-label="درجة ${label}"></label>`;
-  return `<section class="grades-section" aria-labelledby="grades-heading"><div class="section-heading compact-heading"><div><h2 id="grades-heading">درجات المادة</h2><p class="section-description">أدخل درجتي النظري والعملي.</p></div></div>
-    <div class="subject-grades-grid">${gradeField("theoryGrade", "النظري")}${gradeField("practicalGrade", "العملي")}</div>
+function renderPdfExportType(subjectId, type) {
+  const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === type);
+  const attachments = lectures.filter((lecture) => state.attachments.some((item) => item.lectureId === lecture.id));
+  const label = type === "theory" ? "نظرية" : "عملية";
+  const exportedUrl = exportedPdfUrls.get(`${subjectId}:${type}`);
+  const fileName = safePdfFileName(getSubject(subjectId)?.name || "StudyFlow", type);
+  return `<article class="pdf-export-card">
+    <h3>المحاضرات ${label}</h3>
+    <p class="pdf-export-count">${numberText(lectures.length)} محاضرة · ${numberText(attachments.length)} مرفق</p>
+    <p class="pdf-export-summary" data-export-summary="${type}" data-subject-id="${escapeHTML(subjectId)}" role="status">${attachments.length ? "جارٍ التحقق من صيغة المرفقات…" : "لا توجد ملفات مرفقة لهذه المحاضرات."}</p>
+    <button class="button button-secondary" type="button" data-action="export-lecture-pdfs" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}">دمج المحاضرات ${label} PDF</button>
+    <progress class="pdf-export-progress" data-export-progress="${type}" max="100" value="0" aria-label="تقدم تجهيز ملف PDF" hidden></progress>
+    <p class="pdf-export-status" data-export-status="${type}" role="status" aria-live="polite"></p>
+    <a class="button button-secondary pdf-export-download" data-export-download="${type}"${exportedUrl ? ` href="${escapeHTML(exportedUrl)}" download="${escapeHTML(fileName)}"` : " hidden"}>تحميل PDF لرفعه إلى ChatGPT</a>
+    <ul class="pdf-export-excluded" data-export-excluded="${type}" hidden></ul>
+  </article>`;
+}
+
+function renderPdfExportSection(subjectId) {
+  return `<section class="pdf-export-section" aria-labelledby="pdf-export-heading">
+    <div class="section-heading compact-heading"><div><h2 id="pdf-export-heading">تصدير المحاضرات PDF</h2><p class="section-description">تُدمج ملفات PDF محلياً على جهازك. الملفات غير المدعومة تبقى متاحة للتنزيل منفردة.</p></div></div>
+    <p class="pdf-export-chatgpt-note">بعد التنزيل، أرفق الملف يدوياً في تبويب ChatGPT المفتوح؛ لا يستطيع الموقع رفعه نيابةً عنك.</p>
+    <div class="pdf-export-grid">${renderPdfExportType(subjectId, "theory")}${renderPdfExportType(subjectId, "practical")}</div>
   </section>`;
 }
 
 function renderSubjectDetails(subject) {
   const progress = getSubjectProgress(subject.id, state.lectures);
   const courseAttachment = state.subjectCourseAttachments.find((item) => item.subjectId === subject.id);
+  const subjectGrade = (type, label, value) => `<label class="subject-grade-badge"><span>${label}</span><input class="subject-grade-input" type="number" min="0" step="any" inputmode="decimal" value="${value ?? ""}" placeholder="—" data-subject-grade="${type}" data-subject-id="${escapeHTML(subject.id)}" aria-label="درجة ${label}"></label>`;
   const overviewStat = (label, percent, total, type, typeLabel) => {
     const completed = type === "total" ? progress.mastered : type === "theory" ? progress.theoryMastered : progress.practicalMastered;
-    const isComplete = percent === 100;
+    const isComplete = total > 0 && completed === total;
     return `<article class="overview-stat overview-stat-${type} ${isComplete ? "is-complete" : ""}">
       <span>${label}</span>
       <strong>${numberText(completed)} / ${numberText(total)}</strong>
@@ -233,7 +273,7 @@ function renderSubjectDetails(subject) {
   };
   return `<section class="page-view details-view" aria-labelledby="detail-title">
     <a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a>
-    <header class="detail-heading"><div class="detail-title-group"><span class="detail-icon">${iconBook()}</span><div><p class="eyebrow">تفاصيل المادة</p><h1 id="detail-title">${escapeHTML(subject.name)}</h1>${subject.description ? `<p class="section-description">${escapeHTML(subject.description)}</p>` : ""}</div></div><div class="subject-detail-actions">${subject.code ? `<span class="subject-code">${escapeHTML(subject.code)}</span>` : ""}<button class="text-button" type="button" data-action="edit-subject" data-id="${escapeHTML(subject.id)}">تعديل المادة</button><button class="text-button danger-text" type="button" data-action="delete-subject" data-id="${escapeHTML(subject.id)}">حذف المادة</button></div></header>
+    <header class="detail-heading"><div class="detail-title-group"><span class="detail-icon">${iconBook()}</span><div class="detail-title-copy"><p class="eyebrow">تفاصيل المادة</p><div class="detail-title-row"><h1 id="detail-title">${escapeHTML(subject.name)}</h1><div class="subject-grade-badges" aria-label="علامات المادة">${subjectGrade("theoryGrade", "نظري", subject.theoryGrade)}${subjectGrade("practicalGrade", "عملي", subject.practicalGrade)}</div></div>${subject.description ? `<p class="section-description">${escapeHTML(subject.description)}</p>` : ""}</div></div><div class="subject-detail-actions">${subject.code ? `<span class="subject-code">${escapeHTML(subject.code)}</span>` : ""}<button class="text-button" type="button" data-action="edit-subject" data-id="${escapeHTML(subject.id)}">تعديل المادة</button><button class="text-button danger-text" type="button" data-action="delete-subject" data-id="${escapeHTML(subject.id)}">حذف المادة</button></div></header>
     <div class="detail-primary-action">
       <button class="button button-primary" type="button" data-action="add-lecture" data-type="theory" data-subject-id="${escapeHTML(subject.id)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button>
       ${courseAttachment ? `<button class="button button-secondary" type="button" data-action="open-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">فتح ملف الدورات</button><button class="button button-secondary" type="button" data-action="choose-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">تغيير ملف الدورات</button>` : `<button class="button button-secondary" type="button" data-action="choose-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">إرفاق ملف الدورات</button>`}
@@ -253,7 +293,7 @@ function renderSubjectDetails(subject) {
     }).join("")}</section>
     ${renderLectureSection(subject.id, "theory")}
     ${renderLectureSection(subject.id, "practical")}
-    ${renderGrades(subject.id)}
+    ${renderPdfExportSection(subject.id)}
     ${renderPageFooter()}
   </section>`;
 }
@@ -262,6 +302,7 @@ function renderApp() {
   const subject = getSubject(getCurrentSubjectId());
   pageContent.innerHTML = subject ? renderSubjectDetails(subject) : renderDashboard();
   updateNavigation(Boolean(subject));
+  if (subject) refreshPdfExportSummaries(subject.id);
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
 }
 
@@ -286,6 +327,41 @@ function showNotice(message, isError = false) {
   notice.classList.toggle("notice-error", isError);
   notice.hidden = false;
   noticeTimer = setTimeout(() => { notice.hidden = true; }, 6000);
+}
+
+async function hasPdfSignature(blob) {
+  if (!(blob instanceof Blob) || blob.size < 5) return false;
+  const header = new TextDecoder().decode(await blob.slice(0, 1024).arrayBuffer());
+  return header.includes("%PDF-");
+}
+
+async function refreshPdfExportSummaries(subjectId) {
+  const types = ["theory", "practical"];
+  try {
+    const summaries = await Promise.all(types.map(async (type) => {
+      const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === type);
+      const attached = lectures.filter((lecture) => state.attachments.some((item) => item.lectureId === lecture.id));
+      const pdfCount = (await Promise.all(attached.map(async (lecture) => {
+        const attachment = await getLectureAttachment(lecture.id);
+        return attachment?.blob ? hasPdfSignature(attachment.blob) : false;
+      }))).filter(Boolean).length;
+      return { type, lectures, attached, pdfCount };
+    }));
+    for (const { type, lectures, attached, pdfCount } of summaries) {
+      const summary = [...pageContent.querySelectorAll("[data-export-summary]")]
+        .find((element) => element.dataset.exportSummary === type && element.dataset.subjectId === subjectId);
+      if (!summary || getCurrentSubjectId() !== subjectId) continue;
+      summary.textContent = attached.length
+        ? `${numberText(pdfCount)} مرفق PDF صالح حسب محتوى الملف من ${numberText(attached.length)} مرفق · ${numberText(lectures.length)} محاضرة`
+        : "لا توجد ملفات مرفقة لهذه المحاضرات.";
+    }
+  } catch (error) {
+    const summaries = pageContent.querySelectorAll("[data-export-summary]");
+    summaries.forEach((summary) => {
+      if (summary.dataset.subjectId === subjectId) summary.textContent = "تعذّر التحقق من نوع المرفقات.";
+    });
+    showNotice(error.message || "تعذّر التحقق من ملفات PDF المحفوظة.", true);
+  }
 }
 
 async function startApplication() {
@@ -349,7 +425,11 @@ function openRecordDialog(type, record = {}, subjectId = "", defaultLectureType 
       field("description", "وصف المادة (اختياري)", record.description, { maxLength: 300, multiline: true }) +
       field("code", "رمز المادة (اختياري)", record.code, { maxLength: 30 });
   } else if (type === "lecture") {
-    fields = field("name", "عنوان المحاضرة", record.title, { required: true, maxLength: 120 }) +
+    fields = field("name", isEdit ? "عنوان المحاضرة" : "عنوان المحاضرة (اختياري)", record.title, {
+      required: isEdit,
+      maxLength: 120,
+      placeholder: isEdit ? "" : "اتركه فارغاً لإنشاء عنوان تلقائي"
+    }) +
       field("type", "نوع المحاضرة", record.type || defaultLectureType, { select: [["theory", "نظرية"], ["practical", "عملية"]] }) +
       field("status", "حالة الدراسة", record.status || "notStarted", { select: LECTURE_STATUSES.map((status) => [status.id, status.label]) }) +
       attachmentField(record);
@@ -510,6 +590,145 @@ async function downloadLectureFile(lectureId) {
   }
 }
 
+function renderExcludedPdfFiles(type, excluded) {
+  const list = pageContent.querySelector(`[data-export-excluded="${type}"]`);
+  if (!list) return;
+  list.replaceChildren();
+  list.hidden = excluded.length === 0;
+  if (!excluded.length) return;
+  const heading = document.createElement("li");
+  heading.className = "pdf-export-excluded-heading";
+  heading.textContent = "لم تُضمّن هذه الملفات؛ نزّلها منفرداً إذا لزم:";
+  list.append(heading);
+  for (const item of excluded) {
+    const row = document.createElement("li");
+    const description = document.createElement("span");
+    description.textContent = `${item.fileName}: ${item.reason}`;
+    const download = document.createElement("button");
+    download.className = "text-button";
+    download.type = "button";
+    download.dataset.action = "download-lecture-file";
+    download.dataset.id = item.lectureId;
+    download.textContent = "تنزيل";
+    row.append(description, download);
+    list.append(row);
+  }
+}
+
+function safePdfFileName(subjectName, type) {
+  const safeName = subjectName
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "")
+    .trim()
+    .replace(/[. ]+$/g, "")
+    .replace(/\s+/g, "_") || "StudyFlow";
+  return `${safeName}_محاضرات_${type === "theory" ? "نظرية" : "عملية"}.pdf`;
+}
+
+async function exportSubjectLecturesPdf(subjectId, type) {
+  if (pdfExportInProgress) return;
+  const subject = getSubject(subjectId);
+  if (!subject || !["theory", "practical"].includes(type)) {
+    showNotice("تعذّر تحديد المادة أو نوع المحاضرات المراد تصديرها.", true);
+    return;
+  }
+
+  const button = pageContent.querySelector(`[data-action="export-lecture-pdfs"][data-type="${type}"][data-subject-id="${CSS.escape(subjectId)}"]`);
+  const progress = [...pageContent.querySelectorAll("[data-export-progress]")].find((item) => item.dataset.exportProgress === type);
+  const status = [...pageContent.querySelectorAll("[data-export-status]")].find((item) => item.dataset.exportStatus === type);
+  if (!button || !progress || !status) {
+    showNotice("تعذّر العثور على عناصر تصدير هذا النوع من المحاضرات.", true);
+    return;
+  }
+
+  const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === type);
+  const attachments = lectures
+    .map((lecture) => ({ lecture, metadata: state.attachments.find((item) => item.lectureId === lecture.id) }))
+    .filter((item) => item.metadata);
+  if (!attachments.length) {
+    renderExcludedPdfFiles(type, []);
+    status.textContent = "لا توجد مرفقات لهذه المحاضرات.";
+    showNotice("لا توجد مرفقات لمحاضرات هذا النوع في المادة المحددة.", true);
+    return;
+  }
+
+  pdfExportInProgress = true;
+  pageContent.querySelectorAll('[data-action="export-lecture-pdfs"]').forEach((control) => { control.disabled = true; });
+  progress.hidden = false;
+  progress.max = attachments.length;
+  progress.value = 0;
+  status.textContent = "جارٍ فحص الملفات وتجهيز PDF محلياً…";
+  const excluded = [];
+  let merged;
+  let includedCount = 0;
+
+  try {
+    const { PDFDocument } = globalThis.PDFLib || {};
+    if (!PDFDocument) throw new Error("مكتبة إنشاء ملفات PDF غير متاحة. أعد تحميل الصفحة وحاول مرة أخرى.");
+    merged = await PDFDocument.create();
+
+    for (let index = 0; index < attachments.length; index += 1) {
+      const { lecture, metadata } = attachments[index];
+      const attachment = await getLectureAttachment(lecture.id);
+      if (!attachment?.blob) {
+        excluded.push({ lectureId: lecture.id, fileName: metadata.fileName, reason: "تعذّر العثور على الملف المحفوظ." });
+      } else if (!(await hasPdfSignature(attachment.blob))) {
+        excluded.push({ lectureId: lecture.id, fileName: attachment.fileName, reason: "الملف ليس PDF؛ لم يتم تحويله أو تضمينه." });
+      } else {
+        try {
+          const source = await PDFDocument.load(await attachment.blob.arrayBuffer());
+          if (!source.getPageCount()) throw new Error("لا يحتوي الملف على صفحات.");
+          const pages = await merged.copyPages(source, source.getPageIndices());
+          pages.forEach((page) => merged.addPage(page));
+          includedCount += 1;
+        } catch {
+          excluded.push({ lectureId: lecture.id, fileName: attachment.fileName, reason: "تعذّرت قراءة هذا الملف كملف PDF صالح." });
+        }
+      }
+      progress.value = index + 1;
+      status.textContent = `تم فحص ${numberText(index + 1)} من ${numberText(attachments.length)} مرفق.`;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+
+    renderExcludedPdfFiles(type, excluded);
+    if (!includedCount) {
+      status.textContent = "لم يتم إنشاء ملف: لا توجد مرفقات PDF صالحة للدمج.";
+      showNotice("لم نعثر على أي مرفق PDF صالح للدمج. الملفات الأخرى متاحة للتنزيل منفردة أدناه.", true);
+      return;
+    }
+
+    const fileName = safePdfFileName(subject.name, type);
+    const bytes = await merged.save();
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    const key = `${subjectId}:${type}`;
+    const previousUrl = exportedPdfUrls.get(key);
+    if (previousUrl) {
+      openedFileUrls.delete(previousUrl);
+      URL.revokeObjectURL(previousUrl);
+    }
+    exportedPdfUrls.set(key, url);
+    openedFileUrls.add(url);
+    const download = [...pageContent.querySelectorAll("[data-export-download]")]
+      .find((item) => item.dataset.exportDownload === type);
+    download.href = url;
+    download.download = fileName;
+    download.hidden = false;
+    download.click();
+
+    status.textContent = excluded.length
+      ? `تم دمج ${numberText(includedCount)} ملف PDF وتنزيله. لم تُضمّن ${numberText(excluded.length)} ملفات؛ راجع القائمة أدناه.`
+      : `تم دمج ${numberText(includedCount)} ملف PDF وتنزيله بنجاح.`;
+    showNotice(`تم تنزيل «${fileName}». أرفقه يدوياً في تبويب ChatGPT. ${excluded.length ? `يوجد ${numberText(excluded.length)} مرفقات لم تُضمّن؛ راجع القائمة.` : ""}`);
+  } catch (error) {
+    renderExcludedPdfFiles(type, excluded);
+    status.textContent = error.message || "تعذّر إنشاء ملف PDF.";
+    showNotice(error.message || "تعذّر إنشاء ملف PDF من المرفقات المحلية.", true);
+  } finally {
+    progress.hidden = true;
+    pdfExportInProgress = false;
+    pageContent.querySelectorAll('[data-action="export-lecture-pdfs"]').forEach((control) => { control.disabled = false; });
+  }
+}
+
 function updateAttachmentControls() {
   const input = form.elements.namedItem("attachment");
   if (!(input instanceof HTMLInputElement)) return;
@@ -554,6 +773,7 @@ document.addEventListener("click", (event) => {
   }
   else if (action === "open-lecture-file") openLectureFile(id);
   else if (action === "download-lecture-file") downloadLectureFile(id);
+  else if (action === "export-lecture-pdfs") exportSubjectLecturesPdf(subjectId, type);
   else if (action === "add-subject") openRecordDialog("subject");
   else if (action === "edit-subject") {
     const subject = getRecord("subject", id);
@@ -612,6 +832,10 @@ form.addEventListener("submit", async (event) => {
   const now = new Date().toISOString();
   const finalRecord = { ...oldRecord, ...record, createdAt: oldRecord?.createdAt || now, updatedAt: now };
   if (type !== "subject") finalRecord.subjectId = oldRecord?.subjectId || form.dataset.subjectId;
+  if (type === "lecture" && !oldRecord) {
+    finalRecord.title = record.title || defaultLectureTitle(finalRecord.subjectId, finalRecord.type);
+    finalRecord.createdAt = nextLectureCreatedAt(finalRecord.subjectId);
+  }
   const attachmentFile = type === "lecture" ? form.elements.namedItem("attachment").files?.[0] : undefined;
   const removeAttachment = type === "lecture" && Boolean(form.elements.namedItem("removeAttachment")?.checked);
   const operations = {
@@ -687,6 +911,7 @@ pageContent.addEventListener("change", (event) => {
 window.addEventListener("pagehide", () => {
   for (const url of openedFileUrls) URL.revokeObjectURL(url);
   openedFileUrls.clear();
+  exportedPdfUrls.clear();
 });
 
 document.querySelector("#retry-load").addEventListener("click", startApplication);
