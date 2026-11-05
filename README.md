@@ -1,0 +1,48 @@
+# StudyFlow — Personal Study Organizer
+
+StudyFlow is a browser-based study organizer for managing academic subjects, lectures, grades, and study progress. The interface is primarily in Arabic and uses a right-to-left layout.
+
+## Features
+
+- Organize a personal list of academic subjects
+- Add and manage theory and practical lectures
+- Track lecture study status and subject progress
+- Record and update grades
+- Attach files to lectures and subject/course records
+- View overall and per-subject progress summaries
+- Export supported records to PDF
+- Store data locally in the browser using IndexedDB
+- Responsive dashboard with subject navigation and forms
+
+## Tech Stack
+
+- HTML5
+- CSS3
+- Vanilla JavaScript using ES modules
+- IndexedDB for browser-side data storage
+- PDF-Lib for PDF export
+- Web App Manifest and service-worker-related assets
+
+## Getting Started
+
+1. Clone or download this repository.
+2. Open the project through a local development server (recommended because the app uses JavaScript modules and browser APIs).
+3. Open the app's `index.html` through that server.
+4. Add your subjects, lectures, grades, and related files.
+
+> Note: StudyFlow stores its data in the browser on the device where it is used. It does not currently provide account-based cloud synchronization. Clearing browser storage or changing browsers/devices may make locally stored data unavailable, so export or back up important information.
+
+## Project Structure
+
+- `index.html` — application shell and main interface
+- `css/` — stylesheets
+- `js/app.js` — application UI and interaction logic
+- `js/storage.js` — local database operations
+- `js/progress.js` — progress calculations and lecture status helpers
+- `js/navigation.js` — in-app navigation
+- `js/validation.js` — form validation
+- `js/vendor/pdf-lib.min.js` — PDF generation library
+
+## Author
+
+**Ghadeer Debo** — [GitHub](https://github.com/ghadeer351)
