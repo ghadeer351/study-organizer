@@ -61,6 +61,27 @@ function escapeHTML(value = "") {
   })[character]);
 }
 
+const LECTURE_SECTIONS = [
+  { id: "doctor-theory", source: "doctor", type: "theory", label: "محاضرات نظرية - الدكتور", shortLabel: "نظرية الدكتور", color: "blue" },
+  { id: "doctor-practical", source: "doctor", type: "practical", label: "محاضرات عملية - الدكتور", shortLabel: "عملية الدكتور", color: "green" },
+  { id: "library-theory", source: "library", type: "theory", label: "محاضرات نظرية - المكتبات", shortLabel: "نظرية المكتبات", color: "purple" },
+  { id: "library-practical", source: "library", type: "practical", label: "محاضرات عملية - المكتبات", shortLabel: "عملية المكتبات", color: "orange" }
+];
+
+function lectureSource(lecture) {
+  return lecture.source === "library" ? "library" : "doctor";
+}
+
+function getSectionSettings(subject) {
+  return {
+    "doctor-theory": true,
+    "doctor-practical": true,
+    "library-theory": false,
+    "library-practical": false,
+    ...(subject.lectureSections || {})
+  };
+}
+
 function numberText(value) {
   return Number(value).toLocaleString("ar");
 }
@@ -76,10 +97,10 @@ function makeId() {
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function defaultLectureTitle(subjectId, type) {
+function defaultLectureTitle(subjectId, type, source = "doctor") {
   const prefix = type === "theory" ? "محاضرة نظرية" : "محاضرة عملية";
   const existingTitles = getSubjectLectures(subjectId, state.lectures)
-    .filter((lecture) => lecture.type === type)
+    .filter((lecture) => lecture.type === type && lectureSource(lecture) === source)
     .map((lecture) => lecture.title.trim());
   const numberPattern = new RegExp(`^${prefix} ([0-9٠-٩]+)$`);
   const toAsciiDigits = (value) => value.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
@@ -199,7 +220,8 @@ function renderLectureCard(lecture) {
   const next = getNextLectureStatus(status.id);
   const statusLabel = status.label;
   const attachment = state.attachments.find((item) => item.lectureId === lecture.id);
-  return `<article class="lecture-card ${status.color}" data-lecture-id="${escapeHTML(lecture.id)}">
+  const source = lectureSource(lecture);
+  return `<article class="lecture-card ${status.color} lecture-card-${source}-${lecture.type}" data-lecture-id="${escapeHTML(lecture.id)}">
     <div class="lecture-card-heading"><h3>${escapeHTML(lecture.title)}</h3>
       <details class="lecture-menu"><summary aria-label="خيارات المحاضرة ${escapeHTML(lecture.title)}"><span aria-hidden="true">⋮</span></summary>
         <div class="lecture-menu-items">
@@ -220,15 +242,14 @@ function renderLectureCard(lecture) {
   </article>`;
 }
 
-function renderLectureSection(subjectId, type) {
-  const typeInfo = LECTURE_TYPES.find((item) => item.id === type);
-  const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === type);
+function renderLectureSection(subjectId, section) {
+  const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === section.type && lectureSource(lecture) === section.source);
   const mastered = lectures.filter((lecture) => lecture.status === "mastered").length;
   const cards = lectures.map(renderLectureCard).join("");
-  return `<section class="lecture-section lecture-section-${type}" aria-labelledby="${type}-heading">
-    <div class="section-heading compact-heading"><div class="lecture-section-title"><span class="section-type-icon">${iconLecture(type)}</span><div class="lecture-section-copy"><h2 id="${type}-heading">محاضرات ${typeInfo.label}</h2><p class="section-description">${numberText(lectures.length)} محاضرات</p>${type === "practical" ? `<div class="lecture-section-progress"><span>متقن ${numberText(mastered)} من ${numberText(lectures.length)}</span><progress class="progress progress-mastered" value="${mastered}" max="${lectures.length || 1}" aria-label="المحاضرات ${typeInfo.label} المتقنة: ${numberText(mastered)} من ${numberText(lectures.length)}">${Math.round((mastered / (lectures.length || 1)) * 100)}%</progress></div>` : ""}</div></div>
-      <button class="button button-small button-secondary" type="button" data-action="add-lecture" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة</button></div>
-    ${lectures.length ? `<div class="lecture-grid">${cards}</div>` : `<div class="category-empty"><p>لا توجد محاضرات ${typeInfo.label} بعد.</p><button class="text-button" type="button" data-action="add-lecture" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة ${typeInfo.label}</button></div>`}
+  return `<section class="lecture-section lecture-section-${section.id} section-accent-${section.color}" aria-labelledby="${section.id}-heading">
+    <div class="section-heading compact-heading lecture-section-heading"><button class="lecture-section-toggle" type="button" data-action="toggle-lecture-section" data-section-id="${section.id}" aria-expanded="false"><span class="section-type-icon">${iconLecture(section.type)}</span><span class="lecture-section-copy"><h2 id="${section.id}-heading">${section.label}</h2><span class="section-description">${numberText(lectures.length)} محاضرات</span></span><span class="lecture-section-chevron" aria-hidden="true">⌄</span></button>
+      <button class="button button-small button-secondary" type="button" data-action="add-lecture" data-type="${section.type}" data-source="${section.source}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة</button></div>
+    <div class="lecture-section-content" hidden>${lectures.length ? `<div class="lecture-grid">${cards}</div>` : `<div class="category-empty"><p>لا توجد محاضرات في هذا القسم بعد.</p><button class="text-button" type="button" data-action="add-lecture" data-type="${section.type}" data-source="${section.source}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة</button>`}</div></div>
   </section>`;
 }
 
@@ -236,31 +257,26 @@ function renderPdfExportType(subjectId, type) {
   const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === type);
   const attachments = lectures.filter((lecture) => state.attachments.some((item) => item.lectureId === lecture.id));
   const label = type === "theory" ? "نظرية" : "عملية";
-  const exportedUrl = exportedPdfUrls.get(`${subjectId}:${type}`);
-  const fileName = safePdfFileName(getSubject(subjectId)?.name || "StudyFlow", type);
-  return `<article class="pdf-export-card">
-    <h3>المحاضرات ${label}</h3>
-    <p class="pdf-export-count">${numberText(lectures.length)} محاضرة · ${numberText(attachments.length)} مرفق</p>
-    <p class="pdf-export-summary" data-export-summary="${type}" data-subject-id="${escapeHTML(subjectId)}" role="status">${attachments.length ? "جارٍ التحقق من صيغة المرفقات…" : "لا توجد ملفات مرفقة لهذه المحاضرات."}</p>
+  return `<div class="pdf-export-action">
     <button class="button button-secondary" type="button" data-action="export-lecture-pdfs" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}">دمج المحاضرات ${label} PDF</button>
     <progress class="pdf-export-progress" data-export-progress="${type}" max="100" value="0" aria-label="تقدم تجهيز ملف PDF" hidden></progress>
     <p class="pdf-export-status" data-export-status="${type}" role="status" aria-live="polite"></p>
-    <a class="button button-secondary pdf-export-download" data-export-download="${type}"${exportedUrl ? ` href="${escapeHTML(exportedUrl)}" download="${escapeHTML(fileName)}"` : " hidden"}>تحميل PDF لرفعه إلى ChatGPT</a>
+    <a class="pdf-export-download" data-export-download="${type}" hidden></a>
     <ul class="pdf-export-excluded" data-export-excluded="${type}" hidden></ul>
-  </article>`;
+  </div>`;
 }
 
 function renderPdfExportSection(subjectId) {
   return `<section class="pdf-export-section" aria-labelledby="pdf-export-heading">
-    <div class="section-heading compact-heading"><div><h2 id="pdf-export-heading">تصدير المحاضرات PDF</h2><p class="section-description">تُدمج ملفات PDF محلياً على جهازك. الملفات غير المدعومة تبقى متاحة للتنزيل منفردة.</p></div></div>
-    <p class="pdf-export-chatgpt-note">بعد التنزيل، أرفق الملف يدوياً في تبويب ChatGPT المفتوح؛ لا يستطيع الموقع رفعه نيابةً عنك.</p>
-    <div class="pdf-export-grid">${renderPdfExportType(subjectId, "theory")}${renderPdfExportType(subjectId, "practical")}</div>
+    <h2 id="pdf-export-heading">دمج المحاضرات PDF</h2>
+    <div class="pdf-export-actions">${renderPdfExportType(subjectId, "theory")}${renderPdfExportType(subjectId, "practical")}</div>
   </section>`;
 }
 
 function renderSubjectDetails(subject) {
   const progress = getSubjectProgress(subject.id, state.lectures);
   const courseAttachment = state.subjectCourseAttachments.find((item) => item.subjectId === subject.id);
+  const sectionSettings = getSectionSettings(subject);
   const subjectGrade = (type, label, value) => `<label class="subject-grade-badge"><span>${label}</span><input class="subject-grade-input" type="number" min="0" step="any" inputmode="decimal" value="${value ?? ""}" placeholder="—" data-subject-grade="${type}" data-subject-id="${escapeHTML(subject.id)}" aria-label="درجة ${label}"></label>`;
   const overviewStat = (label, percent, total, type, typeLabel) => {
     const completed = type === "total" ? progress.mastered : type === "theory" ? progress.theoryMastered : progress.practicalMastered;
@@ -274,8 +290,9 @@ function renderSubjectDetails(subject) {
   return `<section class="page-view details-view" aria-labelledby="detail-title">
     <a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a>
     <header class="detail-heading"><div class="detail-title-group"><span class="detail-icon">${iconBook()}</span><div class="detail-title-copy"><p class="eyebrow">تفاصيل المادة</p><div class="detail-title-row"><h1 id="detail-title">${escapeHTML(subject.name)}</h1><div class="subject-grade-badges" aria-label="علامات المادة">${subjectGrade("theoryGrade", "نظري", subject.theoryGrade)}${subjectGrade("practicalGrade", "عملي", subject.practicalGrade)}</div></div>${subject.description ? `<p class="section-description">${escapeHTML(subject.description)}</p>` : ""}</div></div><div class="subject-detail-actions">${subject.code ? `<span class="subject-code">${escapeHTML(subject.code)}</span>` : ""}<button class="text-button" type="button" data-action="edit-subject" data-id="${escapeHTML(subject.id)}">تعديل المادة</button><button class="text-button danger-text" type="button" data-action="delete-subject" data-id="${escapeHTML(subject.id)}">حذف المادة</button></div></header>
+    <div class="lecture-section-toggles" aria-label="أقسام المحاضرات">${LECTURE_SECTIONS.map((section) => `<button class="lecture-section-toggle-chip section-chip-${section.color} ${sectionSettings[section.id] ? "is-enabled" : ""}" type="button" data-action="toggle-lecture-section-enabled" data-section-id="${section.id}" aria-pressed="${sectionSettings[section.id]}"><span>${iconLecture(section.type)}</span>${section.shortLabel}<b>${sectionSettings[section.id] ? "مفعّل" : "معطّل"}</b></button>`).join("")}</div>
     <div class="detail-primary-action">
-      <button class="button button-primary" type="button" data-action="add-lecture" data-type="theory" data-subject-id="${escapeHTML(subject.id)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button>
+      <button class="button button-primary" type="button" data-action="add-lecture" data-type="theory" data-source="doctor" data-subject-id="${escapeHTML(subject.id)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button>
       ${courseAttachment ? `<button class="button button-secondary" type="button" data-action="open-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">فتح ملف الدورات</button><button class="button button-secondary" type="button" data-action="choose-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">تغيير ملف الدورات</button>` : `<button class="button button-secondary" type="button" data-action="choose-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">إرفاق ملف الدورات</button>`}
       <input class="visually-hidden" type="file" data-subject-course-file="${escapeHTML(subject.id)}" aria-label="اختيار ملف دورات ${escapeHTML(subject.name)}">
     </div>
@@ -291,8 +308,7 @@ function renderSubjectDetails(subject) {
         <strong>${numberText(count)}</strong>
       </article>`;
     }).join("")}</section>
-    ${renderLectureSection(subject.id, "theory")}
-    ${renderLectureSection(subject.id, "practical")}
+    ${LECTURE_SECTIONS.filter((section) => sectionSettings[section.id]).map((section) => renderLectureSection(subject.id, section)).join("")}
     ${renderPdfExportSection(subject.id)}
     ${renderPageFooter()}
   </section>`;
@@ -431,6 +447,7 @@ function openRecordDialog(type, record = {}, subjectId = "", defaultLectureType 
       placeholder: isEdit ? "" : "اتركه فارغاً لإنشاء عنوان تلقائي"
     }) +
       field("type", "نوع المحاضرة", record.type || defaultLectureType, { select: [["theory", "نظرية"], ["practical", "عملية"]] }) +
+      field("source", "المصدر", record.source || "doctor", { select: [["doctor", "الدكتور"], ["library", "المكتبات"]] }) +
       field("status", "حالة الدراسة", record.status || "notStarted", { select: LECTURE_STATUSES.map((status) => [status.id, status.label]) }) +
       attachmentField(record);
   } else {
@@ -759,7 +776,7 @@ document.addEventListener("click", (event) => {
   }
   const button = event.target.closest("[data-action]");
   if (!button) return;
-  const { action, id, type, subjectId } = button.dataset;
+  const { action, id, type, source, subjectId } = button.dataset;
   if (action === "edit-lecture" || action === "delete-lecture" || action === "open-lecture-file" || action === "download-lecture-file") {
     button.closest(".lecture-menu")?.removeAttribute("open");
   }
@@ -778,7 +795,25 @@ document.addEventListener("click", (event) => {
   else if (action === "edit-subject") {
     const subject = getRecord("subject", id);
     if (subject) openRecordDialog("subject", subject);
-  } else if (action === "add-lecture") openRecordDialog("lecture", {}, subjectId, type);
+  } else if (action === "add-lecture") {
+    openRecordDialog("lecture", { type, source }, subjectId, type);
+  }
+  else if (action === "toggle-lecture-section-enabled") {
+    const subject = getSubject(getCurrentSubjectId());
+    const sectionId = button.dataset.sectionId;
+    if (!subject || !LECTURE_SECTIONS.some((section) => section.id === sectionId)) return;
+    const settings = getSectionSettings(subject);
+    const updatedSubject = { ...subject, lectureSections: { ...settings, [sectionId]: !settings[sectionId] }, updatedAt: new Date().toISOString() };
+    runMutation(() => updateSubject(updatedSubject), "تم تحديث أقسام المحاضرات.");
+  }
+  else if (action === "toggle-lecture-section") {
+    const content = button.closest(".lecture-section")?.querySelector(".lecture-section-content");
+    if (!content) return;
+    const expanded = !content.hidden;
+    content.hidden = expanded;
+    button.setAttribute("aria-expanded", String(!expanded));
+    button.closest(".lecture-section")?.classList.toggle("is-expanded", !expanded);
+  }
   else if (action === "edit-lecture") {
     const lecture = getRecord("lecture", id);
     if (lecture) openRecordDialog("lecture", lecture);
@@ -832,9 +867,18 @@ form.addEventListener("submit", async (event) => {
   const now = new Date().toISOString();
   const finalRecord = { ...oldRecord, ...record, createdAt: oldRecord?.createdAt || now, updatedAt: now };
   if (type !== "subject") finalRecord.subjectId = oldRecord?.subjectId || form.dataset.subjectId;
+  if (type === "lecture") finalRecord.source = record.source || oldRecord?.source || "doctor";
   if (type === "lecture" && !oldRecord) {
-    finalRecord.title = record.title || defaultLectureTitle(finalRecord.subjectId, finalRecord.type);
+    finalRecord.title = record.title || defaultLectureTitle(finalRecord.subjectId, finalRecord.type, finalRecord.source);
     finalRecord.createdAt = nextLectureCreatedAt(finalRecord.subjectId);
+  }
+  if (type === "subject" && !oldRecord) {
+    finalRecord.lectureSections = {
+      "doctor-theory": true,
+      "doctor-practical": true,
+      "library-theory": false,
+      "library-practical": false
+    };
   }
   const attachmentFile = type === "lecture" ? form.elements.namedItem("attachment").files?.[0] : undefined;
   const removeAttachment = type === "lecture" && Boolean(form.elements.namedItem("removeAttachment")?.checked);

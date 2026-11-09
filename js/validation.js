@@ -44,12 +44,14 @@ export function readFormRecord(data, type, existingRecord) {
 
   if (type === "lecture") {
     const lectureType = value(data, "type");
+    const source = value(data, "source") || "doctor";
     const status = value(data, "status");
     const description = value(data, "description");
     if (!TYPE_IDS.has(lectureType)) invalid("اختر نوع المحاضرة.", "type");
+    if (!["doctor", "library"].includes(source)) invalid("اختر مصدراً صالحاً للمحاضرة.", "source");
     if (!STATUS_IDS.has(status)) invalid("اختر حالة دراسة صالحة.", "status");
     if (description.length > 500) invalid("يجب ألا تتجاوز الملاحظات ٥٠٠ حرف.", "description");
-    return { id, title: name, type: lectureType, status, description };
+    return { id, title: name, type: lectureType, source, status, description };
   }
 
   const scoreValue = value(data, "score");
