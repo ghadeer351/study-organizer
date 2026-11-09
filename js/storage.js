@@ -14,6 +14,7 @@ const STORES = {
 const LECTURE_STATUSES = new Set(["notStarted", "needsReview", "mastered"]);
 const LEGACY_IN_PROGRESS_STATUS = "inProgress";
 const LECTURE_TYPES = new Set(["theory", "practical"]);
+const LECTURE_SOURCES = new Set(["doctor", "library"]);
 let database;
 let openingDatabase;
 
@@ -269,6 +270,7 @@ function remove(storeName, id, action) {
 function validateLecture(record) {
   if (!record?.id || typeof record.id !== "string" || !record.subjectId
     || !LECTURE_TYPES.has(record.type) || !LECTURE_STATUSES.has(record.status)
+    || (record.source !== undefined && !LECTURE_SOURCES.has(record.source))
     || typeof record.title !== "string" || !record.title.trim()) {
     return Promise.reject(new StorageError("بيانات المحاضرة غير صالحة. راجع الاسم والنوع والحالة."));
   }
