@@ -5080,3 +5080,54 @@ html {
 .timo-chat-avatar.timo-logo-fallback { font-size:1.1rem; }
 .timo-page .chat-suggestions { margin-top:.1rem; padding-top:.2rem; }
 .timo-page .chat-suggestions button { border-color:#7dd3fc; background:#e0f2fe; color:#075985; }
+
+
+/* Strong visual separation for Timo and user messages */
+.timo-page .timo-chat-header-actions { display:flex; align-items:center; gap:.75rem; flex-wrap:wrap; }
+.timo-page .chat-status {
+  color:#14532d;
+  background:#dcfce7;
+  border:1px solid #4ade80;
+  padding:.42rem .8rem;
+  border-radius:999px;
+  font-weight:800;
+}
+.timo-page .chat-status span { color:#15803d; }
+.timo-page .timo-clear-chat {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:.4rem;
+  min-height:2.35rem;
+  padding:.45rem .85rem;
+  border:1px solid #fca5a5;
+  border-radius:.7rem;
+  background:#fff1f2;
+  color:#b91c1c;
+  font:inherit;
+  font-size:.82rem;
+  font-weight:800;
+  cursor:pointer;
+  transition:background .15s ease,border-color .15s ease;
+}
+.timo-page .timo-clear-chat:hover { background:#ffe4e6; border-color:#f87171; }
+.timo-page .chat-message-assistant .chat-bubble {
+  background:#e0e7ff;
+  border:2px solid #6366f1;
+  color:#1e1b4b;
+  box-shadow:0 3px 10px rgb(49 46 129 / 9%);
+}
+.timo-page .chat-message-assistant .chat-speaker { color:#3730a3; font-weight:900; }
+.timo-page .chat-message-user .chat-bubble {
+  background:#fff1d6;
+  border:2px solid #f59e0b;
+  color:#78350f;
+  box-shadow:0 3px 10px rgb(146 64 14 / 9%);
+}
+.timo-page .chat-message-user .chat-speaker { color:#b45309; font-weight:900; }
+.timo-page .chat-message-user { justify-content:flex-start; }
+.timo-page .chat-message-assistant { justify-content:flex-start; }
+@media (max-width:520px) {
+  .timo-page .timo-chat-header-actions { gap:.4rem; }
+  .timo-page .timo-clear-chat { padding:.4rem .6rem; font-size:.75rem; }
+}
