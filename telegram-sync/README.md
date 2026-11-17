@@ -5,9 +5,10 @@ This companion service is designed to run only on the user's laptop. It does not
 ## What this phase does
 
 - Signs in to the user's Telegram account through Telethon (the first run may ask for the phone number, login code, and 2FA password in the terminal).
-- Watches only numeric chat IDs explicitly listed in the local `.env` file.
+- Lists the groups and channels available to the signed-in Telegram account; the user selects exactly which ones StudyFlow may scan from Settings. Private one-to-one chats are excluded. `.env` chat IDs are optional initial selections only.
 - On the first activation, starts each configured group's cursor at message ID `0` and scans the full message history that the Telegram account can access, oldest to newest. This allows Timo to discover older lectures missing from StudyFlow.
 - After the initial backfill, the saved per-group cursor means later runs process only messages newer than the last successfully queued message.
+- Processes at most 150 messages per selected group in one cycle (configurable), keeping backfill incremental and the laptop responsive.
 - Checks for newer messages every 60 seconds (configurable) after the initial history backfill has been queued.
 - Downloads new message attachments up to the configured size limit.
 - Stores a durable local queue and per-group cursors in `telegram-sync/data/state.json`.
@@ -17,6 +18,13 @@ This companion service is designed to run only on the user's laptop. It does not
 - Confident matches (confidence >= 0.82) are added to the selected subject/section. The lecture's StudyFlow title is generated from the total existing lecture count in that subject; the detected Telegram lecture name is saved in the lecture notes.
 - Existing messages are protected by Telegram message identity; file duplicates are checked by SHA-256 where supported.
 - Uncertain items are moved to a local review queue rather than added automatically.
+
+## Read-only guarantee inside this application
+
+- The service uses a dedicated `ReadOnlyTelegramClient` subclass. Message sending, forwarding, editing, deleting, pinning, joining/leaving groups, changing permissions, and other common Telegram write methods raise `PermissionError`.
+- Raw Telegram write RPC requests are blocked as well, including message send/edit/delete requests. Telegram login-code authentication remains available for the initial sign-in.
+- Automated tests verify the client subclass, blocked method list, raw RPC guard, and that the service does not instantiate the unrestricted Telethon client.
+- This is an application-level guard, not a Telegram server-side read-only account permission. Keep the local session file private.
 
 ## Current limitations
 
@@ -53,7 +61,7 @@ cp .env.example .env
 Edit `.env` and set:
 
 - `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from the official Telegram developer page.
-- `TELEGRAM_CHAT_IDS` to the numeric IDs of the groups to watch.
+- Optionally set `TELEGRAM_CHAT_IDS` to initial numeric group IDs. You can instead leave it empty and choose groups in StudyFlow Settings after login.
 - `LOCAL_SYNC_TOKEN` to a long random secret.
 - `APP_ORIGINS` to the exact StudyFlow website origin (origin only, no path), for example `https://ghadeer351.github.io`.
 
@@ -67,15 +75,18 @@ On first launch, Telethon authenticates the account in the terminal. Complete th
 
 ## Connect StudyFlow
 
-1. Start the local Python service and confirm Telegram is connected.
+1. Start the local Python service and complete Telegram login in the terminal if this is the first run.
 2. Open StudyFlow in the browser and go to **Settings → مزامنة مجموعات تيليجرام**.
 3. Paste the same `LOCAL_SYNC_TOKEN` value from `.env` and save it. The token is stored in this browser's IndexedDB settings.
-4. Press **مزامنة الآن** once. Thereafter, while StudyFlow remains open, it checks the local queue every minute and imports up to 8 items per pass.
+4. Press **تحميل مجموعات تيليجرام**, select only the groups/channels you want, then press **حفظ المجموعات المختارة**.
+5. Press **مزامنة الآن**. The first scan reads the full accessible history of those selected groups. Later scans only process newer messages.
 
 ## Local API
 
 - `GET http://127.0.0.1:8765/health` — basic health check.
 - `GET /api/status` — authenticated service and queue status.
+- `GET /api/chats` — list accessible groups/channels and current selection.
+- `POST /api/chats/selection` — save the selected group IDs.
 - `GET /api/queue` — authenticated pending messages.
 - `GET /api/review` — items held for manual review.
 - `GET /api/queue/{id}/file` — download a queued attachment.
