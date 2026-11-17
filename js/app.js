@@ -271,7 +271,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
       : appointment.examOutcome === "failed" ? " exam-outcome-failed" : "";
     const outcomeLabel = appointment.examOutcome === "submitted"
       ? "قدّمتها"
-      : appointment.examOutcome === "failed" ? "راسب" : "";
+      : appointment.examOutcome === "failed" ? "رسبت" : "";
     return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}">
       <div class="appointment-row-main">
         <strong class="exam-subject-name"><span class="exam-card-icon" aria-hidden="true">${type === "theoryExam" ? "▣" : "⚒"}</span><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
@@ -358,7 +358,7 @@ function renderExamOutcomePicker(appointment) {
     { value: "failed", label: "رسبت" }
   ];
   return `<div class="exam-outcome-picker" role="radiogroup" aria-label="حالة ${appointmentKind(appointment)}">
-    ${choices.map((choice) => `<label class="exam-outcome-option outcome-${choice.value} ${appointment.examOutcome === choice.value ? "is-selected" : ""}">
+    ${choices.map((choice) => `<label class="exam-outcome-option outcome-${choice.value} ${appointment.examOutcome === choice.value ? "is-selected" : ""}" title="${choice.value === "submitted" ? "قدّمت الامتحان وأنتظر النتيجة" : "متأكد من الرسوب في الامتحان"}">
       <input type="radio" name="exam-outcome-${escapeHTML(appointment.id)}" value="${choice.value}" data-action="set-exam-outcome" data-id="${escapeHTML(appointment.id)}" data-status="${choice.value}" ${appointment.examOutcome === choice.value ? "checked" : ""}>
       <span class="exam-outcome-check" aria-hidden="true"></span><span>${choice.label}</span>
     </label>`).join("")}
