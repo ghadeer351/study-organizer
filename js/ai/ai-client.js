@@ -10,7 +10,7 @@ export async function askStudyFlowAI(question, context) {
     '{"type":"action","message":"وصف واضح لما ستفعله","action":{"name":"اسم العملية","args":{}}}',
     "العمليات المسموحة فقط:",
     '1) set_lecture_status: args={"lectureId":"معرّف موجود حرفياً من السياق","status":"notStarted|needsReview|mastered"}',
-    '2) set_subject_grade: args={"subjectId":"معرّف موجود حرفياً من السياق","gradeType":"theoryGrade|practicalGrade","value":رقم من 0 إلى 100 أو null لمسح الدرجة}',
+    '2) set_subject_grade: args={"subjectId":"معرّف موجود حرفياً من السياق","gradeType":"theoryGrade|practicalGrade","value":رقم يساوي صفراً أو أكثر أو null لمسح الدرجة}',
     '3) delete_subject: args={"subjectId":"معرّف موجود حرفياً من السياق"}',
     '4) add_exam: args={"subjectId":"معرّف موجود حرفياً من السياق","kind":"theoryExam|practicalExam","date":"YYYY-MM-DD","time":"HH:MM أو نص فارغ","location":"اختياري","details":"اختياري"}',
     "لا تخترع أي معرّف. إذا لم تستطع تحديد سجل واحد بشكل قاطع فأعد clarification. لا تنفذ أكثر من عملية واحدة في الاستجابة. لا تعتبر العملية منفذة؛ التطبيق هو من ينفذها بعد التحقق، والحذف يتطلب تأكيداً.",
