@@ -4070,3 +4070,228 @@ html {
   right: auto;
   transform: translateX(-50%);
 }
+
+
+/* Compact exam countdown and exam-day outcome controls. */
+.details-view .exam-countdown {
+  min-width: 0;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.18rem 0.32rem;
+  border-radius: 0.65rem;
+  gap: 0;
+}
+.exam-countdown-badge {
+  min-height: 1.72rem;
+  grid-template-columns: 2.25rem 1.1rem minmax(0, 1fr);
+  gap: 0.16rem;
+  padding: 0.16rem 0.12rem;
+}
+.exam-countdown-badge .exam-countdown-label {
+  font-size: 0.68rem;
+  font-weight: 850;
+}
+.exam-countdown-badge .exam-countdown-number {
+  font-size: 0.9rem;
+}
+.exam-countdown-badge .exam-countdown-unit {
+  font-size: 0.61rem;
+}
+.exam-countdown-badge.countdown-practical {
+  color: #6d28d9;
+}
+.exam-countdown-badge.exam-countdown-due,
+.exam-countdown-badge.exam-outcome-badge {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 9.5rem;
+  row-gap: 0.3rem;
+  padding: 0.3rem 0.22rem;
+}
+.exam-countdown-due-label {
+  color: #64748b;
+  font-size: 0.62rem;
+  font-weight: 750;
+}
+.exam-outcome-picker {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  width: 100%;
+}
+.exam-outcome-option {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  min-height: 1.55rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+  padding: 0.2rem 0.25rem;
+  border: 1px solid #d7e0ea;
+  border-radius: 0.42rem;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.64rem;
+  font-weight: 800;
+  line-height: 1.15;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.exam-outcome-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+.exam-outcome-check {
+  display: inline-grid;
+  width: 0.78rem;
+  height: 0.78rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1.4px solid currentColor;
+  border-radius: 0.2rem;
+  font-size: 0.62rem;
+  line-height: 1;
+}
+.exam-outcome-option input:checked + .exam-outcome-check::after {
+  content: "✓";
+  font-weight: 900;
+}
+.exam-outcome-option input:focus-visible + .exam-outcome-check {
+  outline: 2px solid #64748b;
+  outline-offset: 2px;
+}
+.exam-outcome-option.outcome-submitted.is-selected {
+  border-color: #86c99a;
+  background: #eaf8ee;
+  color: #166534;
+}
+.exam-outcome-option.outcome-failed.is-selected {
+  border-color: #f0a1a1;
+  background: #fff0f0;
+  color: #b91c1c;
+}
+.exam-countdown-badge.outcome-submitted { color: #166534; }
+.exam-countdown-badge.outcome-failed { color: #b91c1c; }
+@media (max-width: 560px) {
+  .details-view .exam-countdown {
+    min-width: 0;
+    margin-top: 0.1rem;
+  }
+  .exam-countdown-badge {
+    min-height: 1.65rem;
+  }
+}
+
+/* Practical exams use a distinct violet theme; green and red are reserved for outcomes. */
+.schedules-view .exam-group:last-child {
+  border-top-color: #7c3aed;
+  background: #fbfaff;
+}
+.schedules-view .exam-group:last-child h2 {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+.schedules-view .exam-group:last-child .exam-appointment-row:not(.exam-outcome-submitted):not(.exam-outcome-failed) {
+  border-inline-start-color: #7c3aed;
+  border-color: #e3dcf8;
+  background: #fdfcff;
+}
+.schedules-view .exam-group:last-child .exam-gap::before {
+  background: #c4b5fd;
+}
+.schedules-view .exam-group:last-child .exam-gap-content {
+  border-color: #ddd6fe;
+  background: #fcfbff;
+}
+.schedules-view .exam-group:last-child .exam-gap-content strong {
+  color: #6d28d9;
+}
+.exam-summary-card.summary-practical {
+  border-color: #ddd6fe;
+  border-inline-start-color: #7c3aed;
+  background: #faf8ff;
+}
+.summary-practical .exam-summary-icon {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+.appointment-practicalExam .exam-card-icon {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+.exam-countdown-badge.countdown-practical {
+  color: #6d28d9;
+}
+
+/* Exam outcome colors override the regular theory/practical category colors. */
+.schedules-view .exam-appointment-row.exam-outcome-submitted,
+.schedules-view .exam-appointment-row.exam-outcome-submitted.is-past {
+  border-color: #a7d9b4;
+  border-inline-start-color: #16a34a;
+  background: #f0fbf3;
+  border-style: solid;
+  opacity: 1;
+}
+.schedules-view .exam-appointment-row.exam-outcome-failed,
+.schedules-view .exam-appointment-row.exam-outcome-failed.is-past {
+  border-color: #f0b1b1;
+  border-inline-start-color: #dc2626;
+  background: #fff4f4;
+  border-style: solid;
+  opacity: 1;
+}
+.exam-appointment-row.exam-outcome-submitted .exam-card-icon {
+  background: #dcfce7;
+  color: #15803d;
+}
+.exam-appointment-row.exam-outcome-failed .exam-card-icon {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.exam-outcome-tag {
+  display: inline-flex;
+  min-height: 1.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.12rem 0.35rem;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 0.62rem;
+  font-weight: 850;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.exam-outcome-failed .exam-outcome-tag {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+/* Keep full subject words intact instead of breaking the last Arabic letter. */
+.schedules-view .exam-appointment-row .appointment-row-main > .exam-subject-name {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.schedules-view .exam-subject-label {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+@media (max-width: 760px) {
+  .schedules-view .exam-appointment-row .appointment-row-main > .exam-subject-name {
+    justify-content: flex-start;
+  }
+}
