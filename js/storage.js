@@ -1,5 +1,5 @@
 const DATABASE_NAME = "StudyFlowDB";
-const DATABASE_VERSION = 6;
+const DATABASE_VERSION = 8;
 
 const STORES = {
   subjects: "subjects",
@@ -7,8 +7,10 @@ const STORES = {
   grades: "grades",
   attachments: "attachments",
   subjectCourseAttachments: "subjectCourseAttachments",
+  subjectCourseFiles: "subjectCourseFiles",
   settings: "settings",
-  legacyRecords: "legacyRecords"
+  legacyRecords: "legacyRecords",
+  appointments: "appointments"
 };
 
 const LECTURE_STATUSES = new Set(["notStarted", "needsReview", "mastered"]);
@@ -125,6 +127,45 @@ function migrateInProgressLectures(lectures, transaction) {
   };
 }
 
+function defaultAppointments(subjectId) {
+  return [
+    { id: `${subjectId}:theoretical-exam`, subjectId, title: "موعد الامتحان النظري", date: "", details: "" },
+    { id: `${subjectId}:practical-exam`, subjectId, title: "موعد الامتحان العملي", date: "", details: "" }
+  ];
+}
+
+function migrateAppointments(subjects, appointments, transaction) {
+  const request = subjects.openCursor();
+  request.onerror = () => transaction.abort();
+  request.onsuccess = () => {
+    const cursor = request.result;
+    if (!cursor) return;
+    const subjectId = cursor.value.id;
+    for (const appointment of defaultAppointments(subjectId)) {
+      const lookup = appointments.get(appointment.id);
+      lookup.onsuccess = () => {
+        if (!lookup.result) appointments.add(appointment);
+      };
+    }
+
+    cursor.continue();
+  };
+}
+
+function migrateCourseFiles(legacyStore, filesStore, transaction) {
+  const request = legacyStore.openCursor();
+  request.onerror = () => transaction.abort();
+  request.onsuccess = () => {
+    const cursor = request.result;
+    if (!cursor) return;
+    const record = cursor.value;
+    if (record?.blob && record.subjectId) {
+      filesStore.add({ ...record, id: record.id || `${record.subjectId}:${Date.now()}` });
+    }
+    cursor.continue();
+  };
+}
+
 export function openDatabase() {
   if (database) return Promise.resolve(database);
   if (openingDatabase) return openingDatabase;
@@ -151,8 +192,10 @@ export function openDatabase() {
       const grades = createStore(db, transaction, STORES.grades);
       const attachments = createStore(db, transaction, STORES.attachments, { keyPath: "lectureId" });
       createStore(db, transaction, STORES.subjectCourseAttachments, { keyPath: "subjectId" });
+      const subjectCourseFiles = createStore(db, transaction, STORES.subjectCourseFiles);
       createStore(db, transaction, STORES.settings);
       const legacyRecords = createStore(db, transaction, STORES.legacyRecords);
+      const appointments = createStore(db, transaction, STORES.appointments);
       createIndex(lectures, "subjectId", "subjectId");
       createIndex(lectures, "type", "type");
       createIndex(lectures, "status", "status");
@@ -162,8 +205,12 @@ export function openDatabase() {
       createIndex(grades, "subjectId", "subjectId");
       createIndex(attachments, "id", "id");
       createIndex(legacyRecords, "kind", "kind");
+      createIndex(appointments, "subjectId", "subjectId");
+      createIndex(subjectCourseFiles, "subjectId", "subjectId");
       if (event.oldVersion < 2 && hadUnits) migrateVersionOne(request, transaction);
       if (event.oldVersion < 6) migrateInProgressLectures(lectures, transaction);
+      if (event.oldVersion < 7) migrateAppointments(transaction.objectStore(STORES.subjects), appointments, transaction);
+      if (event.oldVersion < 8) migrateCourseFiles(transaction.objectStore(STORES.subjectCourseAttachments), subjectCourseFiles, transaction);
     };
 
     request.onblocked = () => {
@@ -279,7 +326,18 @@ function validateLecture(record) {
 
 export const getSubjects = () => getAll(STORES.subjects);
 export const getSubject = (id) => getById(STORES.subjects, id);
-export const addSubject = (record) => add(STORES.subjects, record, "تعذّرت إضافة المادة.");
+export function addSubject(record) {
+  if (!record?.id || typeof record.id !== "string") {
+    return Promise.reject(new StorageError("تعذّرت إضافة المادة: المعرّف غير صالح."));
+  }
+  return transact([STORES.subjects, STORES.appointments], "readwrite", "تعذّرت إضافة المادة ومواعيدها.", (transaction, setResult) => {
+    transaction.objectStore(STORES.subjects).add(record);
+    for (const appointment of defaultAppointments(record.id)) {
+      transaction.objectStore(STORES.appointments).add(appointment);
+    }
+    setResult(record.id);
+  });
+}
 export const updateSubject = (record) => update(STORES.subjects, record, "تعذّر تحديث المادة.");
 
 export function deleteSubject(id) {
@@ -287,7 +345,7 @@ export function deleteSubject(id) {
     return Promise.reject(new StorageError("تعذّر حذف المادة: المعرّف غير صالح."));
   }
   return transact(
-    [STORES.subjects, STORES.lectures, STORES.grades, STORES.attachments, STORES.subjectCourseAttachments],
+    [STORES.subjects, STORES.lectures, STORES.grades, STORES.attachments, STORES.subjectCourseAttachments, STORES.subjectCourseFiles, STORES.appointments],
     "readwrite",
     "تعذّر حذف المادة وسجلاتها المرتبطة.",
     (transaction) => {
@@ -305,6 +363,20 @@ export function deleteSubject(id) {
       }
       transaction.objectStore(STORES.subjects).delete(id);
       transaction.objectStore(STORES.subjectCourseAttachments).delete(id);
+      const courseFileCursor = transaction.objectStore(STORES.subjectCourseFiles).index("subjectId").openCursor(id);
+      courseFileCursor.onsuccess = () => {
+        if (courseFileCursor.result) {
+          courseFileCursor.result.delete();
+          courseFileCursor.result.continue();
+        }
+      };
+      const appointmentCursor = transaction.objectStore(STORES.appointments).index("subjectId").openCursor(id);
+      appointmentCursor.onsuccess = () => {
+        if (appointmentCursor.result) {
+          appointmentCursor.result.delete();
+          appointmentCursor.result.continue();
+        }
+      };
     }
   );
 }
@@ -355,9 +427,9 @@ export function getLectureAttachments() {
 export const getLectureAttachment = (lectureId) => getById(STORES.attachments, lectureId);
 
 export function getSubjectCourseAttachments() {
-  return transact([STORES.subjectCourseAttachments], "readonly", "تعذّر تحميل ملفات الدورات.", (transaction, setResult) => {
+  return transact([STORES.subjectCourseFiles], "readonly", "تعذّر تحميل ملفات الدورات.", (transaction, setResult) => {
     const records = [];
-    const request = transaction.objectStore(STORES.subjectCourseAttachments).openCursor();
+    const request = transaction.objectStore(STORES.subjectCourseFiles).openCursor();
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) {
@@ -371,18 +443,30 @@ export function getSubjectCourseAttachments() {
   });
 }
 
-export const getSubjectCourseAttachment = (subjectId) => getById(STORES.subjectCourseAttachments, subjectId);
+export const getSubjectCourseAttachment = (subjectId) => getSubjectCourseFiles(subjectId);
 
-export function setSubjectCourseAttachment(subjectId, file) {
+export function getSubjectCourseFiles(subjectId) {
+  return transact([STORES.subjectCourseFiles], "readonly", "تعذّر تحميل ملفات الدورات.", (transaction, setResult) => {
+    const request = transaction.objectStore(STORES.subjectCourseFiles).index("subjectId").getAll(subjectId);
+    request.onsuccess = () => setResult(request.result);
+  });
+}
+
+export function setSubjectCourseAttachments(subjectId, files) {
   if (typeof subjectId !== "string" || !subjectId) {
     return Promise.reject(new StorageError("تعذّر حفظ ملف الدورات: معرّف المادة غير صالح."));
   }
-  const attachmentError = validateAttachment(file);
-  if (attachmentError) return attachmentError;
+  if (!Array.isArray(files) || !files.length) {
+    return Promise.reject(new StorageError("اختر ملفاً واحداً على الأقل."));
+  }
+  for (const file of files) {
+    const attachmentError = validateAttachment(file);
+    if (attachmentError) return attachmentError;
+  }
   return transact(
-    [STORES.subjects, STORES.subjectCourseAttachments],
+    [STORES.subjects, STORES.subjectCourseFiles],
     "readwrite",
-    "تعذّر حفظ ملف الدورات للمادة.",
+    "تعذّر حفظ ملفات الدورات للمادة.",
     (transaction, setResult) => {
       const subjects = transaction.objectStore(STORES.subjects);
       const lookup = subjects.get(subjectId);
@@ -391,13 +475,16 @@ export function setSubjectCourseAttachment(subjectId, file) {
           transaction.abort();
           return;
         }
-        const attachment = { ...makeAttachmentRecord(file), subjectId };
-        transaction.objectStore(STORES.subjectCourseAttachments).put(attachment);
+        const store = transaction.objectStore(STORES.subjectCourseFiles);
+        for (const file of files) store.add({ ...makeAttachmentRecord(file), subjectId });
         setResult(subjectId);
       };
     }
   );
 }
+
+export const setSubjectCourseAttachment = (subjectId, file) => setSubjectCourseAttachments(subjectId, [file]);
+export const deleteSubjectCourseFile = (id) => remove(STORES.subjectCourseFiles, id, "تعذّر حذف ملف الدورات.");
 
 export function addLecture(record, file) {
   const lectureError = validateLecture(record);
@@ -466,6 +553,28 @@ export const getGrade = (id) => getById(STORES.grades, id);
 export const addGrade = (record) => add(STORES.grades, record, "تعذّرت إضافة الدرجة.");
 export const updateGrade = (record) => update(STORES.grades, record, "تعذّر تحديث الدرجة.");
 export const deleteGrade = (id) => remove(STORES.grades, id, "تعذّر حذف الدرجة.");
+
+function validateAppointment(record) {
+  const isPersonalEvent = record?.kind === "personal";
+  if (!record?.id || typeof record.id !== "string" || (!isPersonalEvent && !record.subjectId)
+    || typeof record.title !== "string" || !record.title.trim()
+    || typeof record.date !== "string" || typeof record.details !== "string") {
+    return Promise.reject(new StorageError("بيانات الموعد غير صالحة. راجع الاسم والتاريخ والتفاصيل."));
+  }
+  return null;
+}
+
+export const getAppointments = () => getAll(STORES.appointments);
+export const getAppointmentsForSubject = (subjectId) => getAll(STORES.appointments, "subjectId", subjectId);
+export function addAppointment(record) {
+  const error = validateAppointment(record);
+  return error || add(STORES.appointments, record, "تعذّرت إضافة الموعد.");
+}
+export function updateAppointment(record) {
+  const error = validateAppointment(record);
+  return error || update(STORES.appointments, record, "تعذّر تحديث الموعد.");
+}
+export const deleteAppointment = (id) => remove(STORES.appointments, id, "تعذّر حذف الموعد.");
 
 export const getLegacyRecords = () => getAll(STORES.legacyRecords);
 

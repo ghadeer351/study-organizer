@@ -1,24 +1,29 @@
 import {
   addGrade,
   addLecture,
+  addAppointment,
   addSubject,
   deleteGrade,
   deleteLecture,
+  deleteSubjectCourseFile,
+  deleteAppointment,
   deleteSubject,
   getGrades,
   getLectureAttachment,
   getLectureAttachments,
   getLectures,
+  getAppointments,
   getLegacyRecords,
   getSetting,
-  getSubjectCourseAttachment,
+  getSubjectCourseFiles,
   getSubjectCourseAttachments,
   getSubjects,
   openDatabase,
-  setSubjectCourseAttachment,
+  setSubjectCourseAttachments,
   setSetting,
   updateGrade,
   updateLecture,
+  updateAppointment,
   updateSubject
 } from "./storage.js";
 import {
@@ -37,6 +42,7 @@ const state = {
   subjects: [],
   lectures: [],
   grades: [],
+  appointments: [],
   attachments: [],
   subjectCourseAttachments: [],
   legacyRecords: [],
@@ -62,10 +68,10 @@ function escapeHTML(value = "") {
 }
 
 const LECTURE_SECTIONS = [
-  { id: "doctor-theory", source: "doctor", type: "theory", label: "محاضرات نظرية - الدكتور", shortLabel: "نظرية الدكتور", color: "blue" },
-  { id: "doctor-practical", source: "doctor", type: "practical", label: "محاضرات عملية - الدكتور", shortLabel: "عملية الدكتور", color: "green" },
-  { id: "library-theory", source: "library", type: "theory", label: "محاضرات نظرية - المكتبات", shortLabel: "نظرية المكتبات", color: "purple" },
-  { id: "library-practical", source: "library", type: "practical", label: "محاضرات عملية - المكتبات", shortLabel: "عملية المكتبات", color: "orange" }
+  { id: "doctor-theory", source: "doctor", type: "theory", label: "محاضرات نظرية", shortLabel: "محاضرات نظرية", color: "blue" },
+  { id: "doctor-practical", source: "doctor", type: "practical", label: "محاضرات عملية", shortLabel: "محاضرات عملية", color: "green" },
+  { id: "library-theory", source: "library", type: "theory", label: "نظري مكتبات", shortLabel: "نظري مكتبات", color: "purple" },
+  { id: "library-practical", source: "library", type: "practical", label: "عملي مكتبات", shortLabel: "عملي مكتبات", color: "orange" }
 ];
 
 function lectureSource(lecture) {
@@ -76,8 +82,8 @@ function getSectionSettings(subject) {
   return {
     "doctor-theory": true,
     "doctor-practical": true,
-    "library-theory": false,
-    "library-practical": false,
+    "library-theory": true,
+    "library-practical": true,
     ...(subject.lectureSections || {})
   };
 }
@@ -127,11 +133,28 @@ function getRecord(type, id) {
   if (type === "subject") return state.subjects.find((record) => record.id === id);
   if (type === "lecture") return state.lectures.find((record) => record.id === id);
   if (type === "grade") return state.grades.find((record) => record.id === id);
+  if (type === "appointment") return state.appointments.find((record) => record.id === id);
   return undefined;
 }
 
 function iconBook() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z"></path><path d="M4 6h12"></path></svg>';
+}
+
+function iconEdit() {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16.5-.8 4.3 4.3-.8L19 8.5 15.5 5 4 16.5Z"></path><path d="m13.5 7 3.5 3.5"></path></svg>';
+}
+
+function iconTrash() {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"></path></svg>';
+}
+
+function iconArrow() {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13"></path><path d="m13 6 6 6-6 6"></path></svg>';
+}
+
+function iconCalendar() {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"></rect><path d="M8 3v4m8-4v4M4 10h16"></path></svg>';
 }
 
 function iconLecture(type) {
@@ -172,21 +195,162 @@ function renderSummary() {
   </section>`;
 }
 
-function renderSubjectCard(subject) {
+function renderSubjectCard(subject, index = 0) {
   const progress = getSubjectProgress(subject.id, state.lectures);
   const isComplete = progress.total > 0 && progress.mastered === progress.total;
   const subjectProgress = (label, mastered, total, type) => `<div class="subject-progress-item">
     <span class="subject-progress-line"><span>${label}</span><strong>${numberText(mastered)} / ${numberText(total)}</strong></span>
     <progress class="progress progress-${type}" value="${mastered}" max="${total || 1}" aria-label="${label}: ${numberText(mastered)} من ${numberText(total)}"></progress>
   </div>`;
-  return `<a class="subject-card ${isComplete ? "is-complete" : ""}" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
-    <span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
-    <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong><span class="subject-description">${escapeHTML(subject.description || subject.code || "مادة دراسية")}</span><span class="subject-mastery-label ${isComplete ? "is-complete" : ""}">${isComplete ? "✓ مكتملة — جميع المحاضرات متقنة" : progress.total ? "قيد الإنجاز" : "لا توجد محاضرات"}</span></span>
+  const appointmentCount = state.appointments.filter((appointment) => appointment.subjectId === subject.id && appointment.date && appointment.date >= new Date().toISOString().slice(0, 10)).length;
+  return `<article class="subject-card ${isComplete ? "is-complete" : ""}">
+    <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
+    <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
+    <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
     <div class="subject-progress-list" aria-label="تقدم محاضرات المادة">
       ${subjectProgress("النظري", progress.theoryMastered, progress.theory, "theory")}
       ${subjectProgress("العملي", progress.practicalMastered, progress.practical, "practical")}
     </div>
-  </a>`;
+    </a><a class="subject-schedule-link" href="#schedule=${encodeURIComponent(subject.id)}">المواعيد${appointmentCount ? ` (${numberText(appointmentCount)})` : ""}</a>
+  </article>`;
+}
+
+function formatAppointmentDate(date) {
+  if (!date) return "لم يُحدد التاريخ";
+  const [year, month, day] = date.split("-").map(Number);
+  return Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)
+    ? new Intl.DateTimeFormat("ar", { day: "numeric", month: "numeric", year: "numeric" }).format(new Date(year, month - 1, day))
+    : "تاريخ غير صالح";
+}
+
+function appointmentType(appointment) {
+  if (appointment?.kind === "theoryExam" || appointment?.id?.endsWith(":theoretical-exam")) return "theoryExam";
+  if (appointment?.kind === "practicalExam" || appointment?.id?.endsWith(":practical-exam")) return "practicalExam";
+  return "personal";
+}
+
+function isUpcomingDate(date) {
+  return Boolean(date) && date >= new Date().toISOString().slice(0, 10);
+}
+
+function formatAppointmentTime(time) {
+  if (!time) return "";
+  const [hours, minutes] = time.split(":").map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return "";
+  return new Intl.DateTimeFormat("ar", { hour: "numeric", minute: "2-digit" })
+    .format(new Date(2000, 0, 1, hours, minutes));
+}
+
+function appointmentDateTimeKey(appointment) {
+  return `${appointment.date || "9999-99-99"}T${appointment.time || "99:99"}`;
+}
+
+function appointmentTitle(appointment) {
+  if (appointmentType(appointment) === "theoryExam") return "الامتحان النظري";
+  if (appointmentType(appointment) === "practicalExam") return "الامتحان العملي";
+  return appointment.title;
+}
+
+function appointmentKind(appointment) {
+  if (appointmentType(appointment) === "theoryExam") return "نظري";
+  if (appointmentType(appointment) === "practicalExam") return "عملي";
+  return "حدث شخصي";
+}
+
+function sortAppointments(appointments) {
+  return [...appointments].sort((left, right) => (left.date ? 0 : 1) - (right.date ? 0 : 1)
+    || appointmentDateTimeKey(left).localeCompare(appointmentDateTimeKey(right)));
+}
+
+function renderAppointmentRow(appointment, subject = null, showSubject = false, rowClass = "") {
+  const type = appointmentType(appointment);
+  if (subject && type !== "personal") {
+    const past = !isUpcomingDate(appointment.date);
+    return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}">
+      <div class="appointment-row-main">
+        <strong class="exam-subject-name"><span class="exam-card-icon" aria-hidden="true">${type === "theoryExam" ? "▣" : "⚒"}</span>${escapeHTML(subject.name)}</strong>
+        <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatAppointmentDate(appointment.date)}</span>
+        <span class="appointment-time">🕒 ${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
+        ${(appointment.details || appointment.location) ? `<button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div>` : ""}
+      </div>
+      <div class="appointment-actions" aria-label="إجراءات الامتحان">
+        <button class="icon-button" type="button" data-action="view-subject" data-id="${escapeHTML(subject.id)}" aria-label="الانتقال إلى المادة" title="الانتقال إلى المادة">${iconArrow()}</button>
+        <button class="icon-button" type="button" data-action="edit-appointment" data-id="${escapeHTML(appointment.id)}" aria-label="تعديل الامتحان" title="تعديل الامتحان">${iconEdit()}</button>
+        <button class="icon-button danger-text" type="button" data-action="delete-appointment" data-id="${escapeHTML(appointment.id)}" aria-label="حذف الامتحان" title="حذف الامتحان">${iconTrash()}</button>
+      </div>
+    </li>`;
+  }
+
+  return `<li class="appointment-row appointment-${type}"><span class="appointment-icon" aria-hidden="true">${type === "personal" ? "◆" : type === "theoryExam" ? "▤" : "⚗"}</span><div class="appointment-row-main"><div class="appointment-row-title"><strong>${escapeHTML(appointmentTitle(appointment))}</strong><span class="appointment-kind">${appointmentKind(appointment)}</span></div>${showSubject && subject ? `<span class="appointment-subject">${escapeHTML(subject.name)}</span>` : ""}<span class="appointment-date">${formatAppointmentDate(appointment.date)}${formatAppointmentTime(appointment.time) ? ` · ${formatAppointmentTime(appointment.time)}` : ""}</span>${appointment.details ? `<p>${escapeHTML(appointment.details)}</p>` : ""}</div><div class="appointment-actions">${subject && type !== "personal" ? `<button class="button button-small button-secondary" type="button" data-action="view-subject" data-id="${escapeHTML(subject.id)}">عرض المادة</button>` : ""}<button class="icon-button" type="button" data-action="edit-appointment" data-id="${escapeHTML(appointment.id)}" aria-label="تعديل الحدث" title="تعديل الحدث">${iconEdit()}</button><button class="icon-button danger-text" type="button" data-action="delete-appointment" data-id="${escapeHTML(appointment.id)}" aria-label="حذف الحدث" title="حذف الحدث">${iconTrash()}</button></div></li>`;
+}
+
+function remainingDaysLabel(date) {
+  const days = dateDifference(new Date().toISOString().slice(0, 10), date);
+  return days === 0 ? "اليوم" : days === 1 ? "غداً" : `${numberText(days)} يوم متبقٍ`;
+}
+
+function renderExamSummaryCard(label, appointment, icon, tone) {
+  if (!appointment) {
+    return `<article class="exam-summary-card ${tone}"><span class="exam-summary-icon" aria-hidden="true">${icon}</span><div><span>${label}</span><strong>لا توجد امتحانات قادمة</strong></div></article>`;
+  }
+  const subject = getSubject(appointment.subjectId);
+  return `<article class="exam-summary-card ${tone}"><span class="exam-summary-icon" aria-hidden="true">${icon}</span><div><span>${label}</span><p class="exam-summary-content"><strong>${escapeHTML(subject?.name || "مادة غير معروفة")}</strong><small><span class="exam-date-icon">${iconCalendar()}</span>${formatAppointmentDate(appointment.date)}</small></p></div></article>`;
+}
+
+function dateDifference(left, right) {
+  const [ly, lm, ld] = left.split("-").map(Number);
+  const [ry, rm, rd] = right.split("-").map(Number);
+  return Math.round((Date.UTC(ry, rm - 1, rd) - Date.UTC(ly, lm - 1, ld)) / 86400000);
+}
+
+function renderScheduleSection(subject, expanded) {
+  const appointments = sortAppointments(state.appointments.filter((appointment) => appointment.subjectId === subject.id));
+  return `<section class="schedule-subject ${expanded ? "is-expanded" : ""}"><button class="schedule-subject-heading" type="button" data-action="toggle-schedule-subject" aria-expanded="${expanded}"><span><strong>${escapeHTML(subject.name)}</strong><small>${numberText(appointments.filter((appointment) => appointment.date).length)} مواعيد قادمة</small></span><span class="schedule-chevron" aria-hidden="true">⌄</span></button><div class="schedule-subject-content"${expanded ? "" : " hidden"}>${appointments.length ? `<ul class="appointment-list">${appointments.map(renderAppointmentRow).join("")}</ul>` : `<div class="inline-empty">لا توجد مواعيد بعد.</div>`}<button class="button button-small button-secondary" type="button" data-action="add-appointment" data-subject-id="${escapeHTML(subject.id)}">+ إضافة موعد</button></div></section>`;
+}
+
+function sortSubjectsByNextAppointment(subjects) {
+  const today = new Date().toISOString().slice(0, 10);
+  const nextDate = (subject) => {
+    const dates = state.appointments
+      .filter((appointment) => appointment.subjectId === subject.id && appointment.date)
+      .map((appointment) => appointment.date)
+      .sort();
+    return dates.find((date) => date >= today) || dates[0] || "";
+  };
+  return [...subjects].sort((left, right) => {
+    const leftDate = nextDate(left);
+    const rightDate = nextDate(right);
+    return (leftDate ? 0 : 1) - (rightDate ? 0 : 1) || leftDate.localeCompare(rightDate);
+  });
+}
+
+function renderSchedules(subjectId = null) {
+  const selectedSubject = subjectId ? getSubject(subjectId) : null;
+  const visible = selectedSubject ? state.appointments.filter((item) => item.subjectId === selectedSubject.id) : state.appointments;
+  const exams = visible.filter((item) => appointmentType(item) !== "personal" && item.date);
+  const upcomingExams = exams.filter((item) => isUpcomingDate(item.date));
+  const examList = (type) => {
+    const list = sortAppointments(exams.filter((item) => appointmentType(item) === type));
+    if (!list.length) return `<div class="exam-empty"><span class="exam-empty-icon" aria-hidden="true">${type === "theoryExam" ? iconBook() : iconLecture("practical")}</span><strong>لا توجد امتحانات مجدولة</strong></div>`;
+    return `<ul class="appointment-list">${list.map((item, index) => {
+      const subject = getSubject(item.subjectId);
+      const next = list[index + 1];
+      const gap = next ? dateDifference(item.date, next.date) : null;
+      return `${renderAppointmentRow(item, subject, true, "exam-list-item")}${gap === null ? "" : `<div class="exam-gap">${gap === 0 ? "نفس اليوم" : `${numberText(gap)} ${gap === 1 ? "يوم فاصل" : "أيام فاصلة"}`}</div>`}`;
+    }).join("")}</ul>`;
+  };
+  const orderedExams = sortAppointments(upcomingExams);
+  const nearest = orderedExams[0];
+  const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");
+  const nextPractical = orderedExams.find((item) => appointmentType(item) === "practicalExam");
+  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div></section>`;
+}
+
+function renderExamCountdown(subjectId) {
+  const exams = sortAppointments(state.appointments.filter((item) => item.subjectId === subjectId && appointmentType(item) !== "personal" && isUpcomingDate(item.date)));
+  if (!exams.length) return "";
+  const byType = ["theoryExam", "practicalExam"].map((type) => exams.find((item) => appointmentType(item) === type)).filter(Boolean);
+  return `<aside class="exam-countdown" aria-label="مواعيد امتحانات المادة">${byType.map((item) => `<span class="countdown-${appointmentType(item)}"><strong>${appointmentKind(item)}</strong> ${remainingDaysLabel(item.date)}</span>`).join("")}<a class="text-button" href="#schedules">عرض الامتحانات ←</a></aside>`;
 }
 
 function renderLegacyNotice() {
@@ -200,7 +364,7 @@ function renderPageFooter() {
 
 function renderDashboard() {
   const empty = state.subjects.length === 0;
-  const cards = state.subjects.map(renderSubjectCard).join("");
+  const cards = state.subjects.map((subject, index) => renderSubjectCard(subject, index)).join("");
   return `<section class="page-view dashboard-view" id="dashboard" aria-labelledby="page-title">
     ${renderTimoWelcome()}
     <header class="page-heading"><div><p class="eyebrow">مساحة الدراسة الشخصية</p><h1 id="page-title">رحلتي الدراسية</h1><p class="page-subtitle">تابع تقدمك وأنجز موادك خطوة بخطوة.</p></div><span class="heading-mark" aria-hidden="true">${iconBook()}</span></header>
@@ -248,7 +412,7 @@ function renderLectureSection(subjectId, section) {
   const cards = lectures.map(renderLectureCard).join("");
   return `<section class="lecture-section lecture-section-${section.id} section-accent-${section.color}" aria-labelledby="${section.id}-heading">
     <div class="section-heading compact-heading lecture-section-heading"><button class="lecture-section-toggle" type="button" data-action="toggle-lecture-section" data-section-id="${section.id}" aria-expanded="false"><span class="section-type-icon">${iconLecture(section.type)}</span><span class="lecture-section-copy"><h2 id="${section.id}-heading">${section.label}</h2><span class="section-description">${numberText(lectures.length)} محاضرات</span></span><span class="lecture-section-chevron" aria-hidden="true">⌄</span></button>
-      <button class="button button-small button-secondary" type="button" data-action="add-lecture" data-type="${section.type}" data-source="${section.source}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة</button></div>
+      <button class="button button-small button-secondary" type="button" data-action="add-lecture" data-type="${section.type}" data-source="${section.source}" data-subject-id="${escapeHTML(subjectId)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button></div>
     <div class="lecture-section-content" hidden>${lectures.length ? `<div class="lecture-grid">${cards}</div>` : `<div class="category-empty"><p>لا توجد محاضرات في هذا القسم بعد.</p><button class="text-button" type="button" data-action="add-lecture" data-type="${section.type}" data-source="${section.source}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة</button>`}</div></div>
   </section>`;
 }
@@ -273,11 +437,20 @@ function renderPdfExportSection(subjectId) {
   </section>`;
 }
 
+function renderSubjectCourseFiles(subject, files) {
+  return `<section class="subject-course-files" aria-labelledby="course-files-heading">
+    <div class="subject-course-files-heading"><div><p class="eyebrow">ملفات المادة</p><h2 id="course-files-heading">ملفات الدورات</h2><p class="section-description">أرفق أكثر من ملف واحتفظ بها في مكان واحد.</p></div><button class="button button-secondary button-small" type="button" data-action="choose-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">إضافة ملفات</button></div>
+    <input class="visually-hidden" type="file" multiple data-subject-course-file="${escapeHTML(subject.id)}" aria-label="اختيار ملفات دورات ${escapeHTML(subject.name)}">
+    ${files.length ? `<ul class="subject-course-file-list">${files.map((file) => `<li><span class="subject-course-file-name">${escapeHTML(file.fileName)}</span><span class="subject-course-file-actions"><button class="text-button" type="button" data-action="open-subject-course-file" data-id="${escapeHTML(file.id)}" data-subject-id="${escapeHTML(subject.id)}">فتح</button><button class="text-button" type="button" data-action="download-subject-course-file" data-id="${escapeHTML(file.id)}" data-subject-id="${escapeHTML(subject.id)}">تنزيل</button><button class="text-button danger-text" type="button" data-action="delete-subject-course-file" data-id="${escapeHTML(file.id)}">حذف</button></span></li>`).join("")}</ul>` : `<div class="inline-empty">لا توجد ملفات دورات مرفقة.</div>`}
+  </section>`;
+}
+
 function renderSubjectDetails(subject) {
   const progress = getSubjectProgress(subject.id, state.lectures);
-  const courseAttachment = state.subjectCourseAttachments.find((item) => item.subjectId === subject.id);
+  const courseAttachments = state.subjectCourseAttachments.filter((item) => item.subjectId === subject.id);
   const sectionSettings = getSectionSettings(subject);
   const subjectGrade = (type, label, value) => `<label class="subject-grade-badge"><span>${label}</span><input class="subject-grade-input" type="number" min="0" step="any" inputmode="decimal" value="${value ?? ""}" placeholder="—" data-subject-grade="${type}" data-subject-id="${escapeHTML(subject.id)}" aria-label="درجة ${label}"></label>`;
+  const sectionPicker = ["doctor", "library"].map((source) => `<div class="lecture-section-picker-group"><strong>${source === "doctor" ? "الدكتور" : "المكتبات"}</strong>${LECTURE_SECTIONS.filter((section) => section.source === source).map((section) => `<label><input type="checkbox" data-action="toggle-lecture-section-enabled" data-section-id="${section.id}"${sectionSettings[section.id] ? " checked" : ""}>${section.label}</label>`).join("")}</div>`).join("");
   const overviewStat = (label, percent, total, type, typeLabel) => {
     const completed = type === "total" ? progress.mastered : type === "theory" ? progress.theoryMastered : progress.practicalMastered;
     const isComplete = total > 0 && completed === total;
@@ -289,48 +462,50 @@ function renderSubjectDetails(subject) {
   };
   return `<section class="page-view details-view" aria-labelledby="detail-title">
     <a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a>
-    <header class="detail-heading"><div class="detail-title-group"><span class="detail-icon">${iconBook()}</span><div class="detail-title-copy"><p class="eyebrow">تفاصيل المادة</p><div class="detail-title-row"><h1 id="detail-title">${escapeHTML(subject.name)}</h1><div class="subject-grade-badges" aria-label="علامات المادة">${subjectGrade("theoryGrade", "نظري", subject.theoryGrade)}${subjectGrade("practicalGrade", "عملي", subject.practicalGrade)}</div></div>${subject.description ? `<p class="section-description">${escapeHTML(subject.description)}</p>` : ""}</div></div><div class="subject-detail-actions">${subject.code ? `<span class="subject-code">${escapeHTML(subject.code)}</span>` : ""}<button class="text-button" type="button" data-action="edit-subject" data-id="${escapeHTML(subject.id)}">تعديل المادة</button><button class="text-button danger-text" type="button" data-action="delete-subject" data-id="${escapeHTML(subject.id)}">حذف المادة</button></div></header>
-    <div class="lecture-section-toggles" aria-label="أقسام المحاضرات">${LECTURE_SECTIONS.map((section) => `<button class="lecture-section-toggle-chip section-chip-${section.color} ${sectionSettings[section.id] ? "is-enabled" : ""}" type="button" data-action="toggle-lecture-section-enabled" data-section-id="${section.id}" aria-pressed="${sectionSettings[section.id]}"><span>${iconLecture(section.type)}</span>${section.shortLabel}<b>${sectionSettings[section.id] ? "مفعّل" : "معطّل"}</b></button>`).join("")}</div>
+    <header class="detail-heading"><div class="detail-title-group"><span class="detail-icon">${iconBook()}</span><div class="detail-title-copy"><div class="detail-title-row"><h1 id="detail-title">${escapeHTML(subject.name)}</h1></div>${subject.description ? `<p class="section-description">${escapeHTML(subject.description)}</p>` : ""}</div></div><div class="subject-detail-actions"><details class="lecture-section-picker"><summary>أقسام المحاضرات</summary><div class="lecture-section-picker-menu">${sectionPicker}</div></details>${subject.code ? `<span class="subject-code">${escapeHTML(subject.code)}</span>` : ""}<button class="icon-button" type="button" data-action="edit-subject" data-id="${escapeHTML(subject.id)}" aria-label="تعديل المادة" title="تعديل المادة">${iconEdit()}</button><button class="icon-button danger-text" type="button" data-action="delete-subject" data-id="${escapeHTML(subject.id)}" aria-label="حذف المادة" title="حذف المادة">${iconTrash()}</button></div></header>
+    ${renderExamCountdown(subject.id)}
     <div class="detail-primary-action">
       <button class="button button-primary" type="button" data-action="add-lecture" data-type="theory" data-source="doctor" data-subject-id="${escapeHTML(subject.id)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button>
-      ${courseAttachment ? `<button class="button button-secondary" type="button" data-action="open-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">فتح ملف الدورات</button><button class="button button-secondary" type="button" data-action="choose-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">تغيير ملف الدورات</button>` : `<button class="button button-secondary" type="button" data-action="choose-subject-course-file" data-subject-id="${escapeHTML(subject.id)}">إرفاق ملف الدورات</button>`}
-      <input class="visually-hidden" type="file" data-subject-course-file="${escapeHTML(subject.id)}" aria-label="اختيار ملف دورات ${escapeHTML(subject.name)}">
+      <div class="subject-grade-badges" aria-label="علامات المادة">${subjectGrade("theoryGrade", "نظري", subject.theoryGrade)}${subjectGrade("practicalGrade", "عملي", subject.practicalGrade)}</div>
     </div>
-    <section class="subject-overview" aria-label="ملخص تقدم المادة">
+    <section class="subject-overview" aria-label="إحصاءات المادة">
       ${overviewStat("إجمالي المحاضرات", progress.total ? Math.round((progress.mastered / progress.total) * 100) : 0, progress.total, "total", "إجمالي المحاضرات")}
       ${overviewStat("محاضرات نظرية", progress.theory ? Math.round((progress.theoryMastered / progress.theory) * 100) : 0, progress.theory, "theory", "محاضرات نظرية")}
       ${overviewStat("محاضرات عملية", progress.practical ? Math.round((progress.practicalMastered / progress.practical) * 100) : 0, progress.practical, "practical", "محاضرات عملية")}
-    </section>
-    <section class="status-counts" aria-label="عدد المحاضرات في كل حالة">${LECTURE_STATUSES.map((status) => {
+      ${LECTURE_STATUSES.map((status) => {
       const count = progress.counts[status.id] || 0;
       return `<article class="status-count ${status.color}">
         <span class="status-count-label">${status.label}</span>
         <strong>${numberText(count)}</strong>
       </article>`;
-    }).join("")}</section>
+    }).join("")}
+    </section>
     ${LECTURE_SECTIONS.filter((section) => sectionSettings[section.id]).map((section) => renderLectureSection(subject.id, section)).join("")}
     ${renderPdfExportSection(subject.id)}
+    ${renderSubjectCourseFiles(subject, courseAttachments)}
     ${renderPageFooter()}
   </section>`;
 }
 
 function renderApp() {
+  const isSchedule = location.hash.startsWith("#schedule");
   const subject = getSubject(getCurrentSubjectId());
-  pageContent.innerHTML = subject ? renderSubjectDetails(subject) : renderDashboard();
-  updateNavigation(Boolean(subject));
-  if (subject) refreshPdfExportSummaries(subject.id);
+  pageContent.innerHTML = isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
+  updateNavigation(Boolean(subject) && !isSchedule);
+  if (subject && !isSchedule) refreshPdfExportSummaries(subject.id);
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
 }
 
 async function loadData() {
   await openDatabase();
-  const [subjects, lectures, grades, legacyRecords, welcomeDismissed, attachments, subjectCourseAttachments] = await Promise.all([
-    getSubjects(), getLectures(), getGrades(), getLegacyRecords(), getSetting("timoWelcomeDismissed"),
+  const [subjects, lectures, grades, appointments, legacyRecords, welcomeDismissed, attachments, subjectCourseAttachments] = await Promise.all([
+    getSubjects(), getLectures(), getGrades(), getAppointments(), getLegacyRecords(), getSetting("timoWelcomeDismissed"),
     getLectureAttachments(), getSubjectCourseAttachments()
   ]);
   state.subjects = subjects;
   state.lectures = lectures;
   state.grades = grades;
+  state.appointments = appointments;
   state.legacyRecords = legacyRecords;
   state.welcomeDismissed = welcomeDismissed === true;
   state.attachments = attachments;
@@ -343,6 +518,24 @@ function showNotice(message, isError = false) {
   notice.classList.toggle("notice-error", isError);
   notice.hidden = false;
   noticeTimer = setTimeout(() => { notice.hidden = true; }, 6000);
+}
+
+function getExpandedLectureSections() {
+  return [...pageContent.querySelectorAll(".lecture-section.is-expanded")]
+    .map((section) => section.querySelector("[data-section-id]")?.dataset.sectionId)
+    .filter(Boolean);
+}
+
+function restoreExpandedLectureSections(sectionIds) {
+  sectionIds.forEach((sectionId) => {
+    const section = pageContent.querySelector(`.lecture-section [data-section-id="${CSS.escape(sectionId)}"]`)?.closest(".lecture-section");
+    const content = section?.querySelector(".lecture-section-content");
+    const toggle = section?.querySelector(".lecture-section-toggle");
+    if (!section || !content || !toggle) return;
+    content.hidden = false;
+    toggle.setAttribute("aria-expanded", "true");
+    section.classList.add("is-expanded");
+  });
 }
 
 async function hasPdfSignature(blob) {
@@ -433,7 +626,8 @@ function openRecordDialog(type, record = {}, subjectId = "", defaultLectureType 
   const titles = {
     subject: isEdit ? "تعديل المادة" : "إضافة مادة",
     lecture: isEdit ? "تعديل المحاضرة" : "إضافة محاضرة",
-    grade: isEdit ? "تعديل التقييم" : "إضافة تقييم"
+    grade: isEdit ? "تعديل التقييم" : "إضافة تقييم",
+    appointment: isEdit ? "تعديل الحدث" : "إضافة حدث"
   };
   let fields = "";
   if (type === "subject") {
@@ -450,6 +644,16 @@ function openRecordDialog(type, record = {}, subjectId = "", defaultLectureType 
       field("source", "المصدر", record.source || "doctor", { select: [["doctor", "الدكتور"], ["library", "المكتبات"]] }) +
       field("status", "حالة الدراسة", record.status || "notStarted", { select: LECTURE_STATUSES.map((status) => [status.id, status.label]) }) +
       attachmentField(record);
+  } else if (type === "appointment") {
+    const eventType = appointmentType(record);
+    const subjectChoices = [["", "حدث عام بدون مادة"], ...state.subjects.map((item) => [item.id, item.name])];
+    fields = field("eventType", "نوع الحدث", eventType, { select: [["theoryExam", "امتحان نظري"], ["practicalExam", "امتحان عملي"], ["personal", "حدث شخصي"]] }) +
+      field("subjectId", "المادة", record.subjectId || subjectId, { select: subjectChoices }) +
+      field("name", "عنوان الحدث", eventType === "personal" ? record.title : appointmentTitle(record), { required: eventType === "personal", maxLength: 120 }) +
+      field("date", "التاريخ", record.date, { type: "date", required: true }) +
+      field("time", "الوقت (اختياري)", record.time, { type: "time" }) +
+      field("location", "المكان أو القاعة (اختياري)", record.location, { maxLength: 120 }) +
+      field("details", "تفاصيل إضافية (اختياري)", record.details, { maxLength: 500, multiline: true });
   } else {
     fields = field("name", "اسم التقييم", record.name, { required: true, maxLength: 100 }) +
       field("score", "الدرجة المحصّلة", record.score ?? "", { required: true, type: "number", min: 0, step: "any" }) +
@@ -497,6 +701,7 @@ function formError(message, fieldName) {
 
 async function runMutation(operation, successMessage, nextHash) {
   if (mutationInProgress) return;
+  const expandedLectureSections = getExpandedLectureSections();
   mutationInProgress = true;
   appContent.inert = true;
   appContent.setAttribute("aria-busy", "true");
@@ -505,9 +710,11 @@ async function runMutation(operation, successMessage, nextHash) {
     if (nextHash !== undefined) history.replaceState(null, "", nextHash || location.pathname + location.search);
     await loadData();
     renderApp();
+    restoreExpandedLectureSections(expandedLectureSections);
     showNotice(successMessage);
   } catch (error) {
     renderApp();
+    restoreExpandedLectureSections(expandedLectureSections);
     showNotice(error.message || "لم يتم حفظ التغيير. أعد المحاولة.", true);
   } finally {
     mutationInProgress = false;
@@ -539,13 +746,31 @@ async function openLectureFile(lectureId) {
   );
 }
 
-async function openSubjectCourseFile(subjectId) {
+async function openSubjectCourseFile(subjectId, fileId) {
   await openStoredFile(
-    () => getSubjectCourseAttachment(subjectId),
+    async () => (await getSubjectCourseFiles(subjectId)).find((file) => file.id === fileId),
     "جارٍ فتح ملف الدورات",
     "لم يتم العثور على ملف الدورات لهذه المادة في قاعدة البيانات.",
     "تعذّر فتح ملف الدورات من التخزين المحلي."
   );
+}
+
+async function downloadSubjectCourseFile(subjectId, fileId) {
+  const attachment = (await getSubjectCourseFiles(subjectId)).find((file) => file.id === fileId);
+  if (!attachment?.blob) {
+    showNotice("لم يتم العثور على ملف الدورات.", true);
+    return;
+  }
+  const url = URL.createObjectURL(attachment.blob);
+  openedFileUrls.add(url);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = attachment.fileName;
+  anchor.click();
+  setTimeout(() => {
+    openedFileUrls.delete(url);
+    URL.revokeObjectURL(url);
+  }, 60000);
 }
 
 async function openStoredFile(loadAttachment, title, missingMessage, errorMessage) {
@@ -783,7 +1008,14 @@ document.addEventListener("click", (event) => {
   if (action === "close-dialog") closeDialog();
   else if (action === "choose-attachment") form.elements.namedItem("attachment")?.click();
   else if (action === "choose-subject-course-file") pageContent.querySelector(`[data-subject-course-file="${CSS.escape(subjectId)}"]`)?.click();
-  else if (action === "open-subject-course-file") openSubjectCourseFile(subjectId);
+  else if (action === "open-subject-course-file") openSubjectCourseFile(subjectId, id);
+  else if (action === "download-subject-course-file") downloadSubjectCourseFile(subjectId, id);
+  else if (action === "delete-subject-course-file") {
+    const file = state.subjectCourseAttachments.find((item) => item.id === id);
+    if (file && confirm(`حذف الملف «${file.fileName}»؟`)) {
+      runMutation(() => deleteSubjectCourseFile(id), "تم حذف ملف الدورات.");
+    }
+  }
   else if (action === "clear-selected-attachment") {
     form.elements.namedItem("attachment").value = "";
     updateAttachmentControls();
@@ -792,6 +1024,35 @@ document.addEventListener("click", (event) => {
   else if (action === "download-lecture-file") downloadLectureFile(id);
   else if (action === "export-lecture-pdfs") exportSubjectLecturesPdf(subjectId, type);
   else if (action === "add-subject") openRecordDialog("subject");
+  else if (action === "add-appointment") openRecordDialog("appointment", {}, subjectId);
+  else if (action === "toggle-exam-details") {
+    const details = button.closest(".exam-appointment-row")?.querySelector(".exam-details");
+    if (details) {
+      details.hidden = !details.hidden;
+      button.setAttribute("aria-expanded", String(!details.hidden));
+    }
+  }
+  else if (action === "view-subject") {
+    navigateTo(`subject=${encodeURIComponent(id)}`);
+    renderApp();
+  }
+  else if (action === "edit-appointment") {
+    const appointment = getRecord("appointment", id);
+    if (appointment) openRecordDialog("appointment", { ...appointment, title: appointmentTitle(appointment) });
+  } else if (action === "delete-appointment") {
+    const appointment = getRecord("appointment", id);
+    if (appointment && confirm(`حذف الموعد «${appointmentTitle(appointment)}»؟ لا يمكن التراجع عن هذا الإجراء.`)) {
+      runMutation(() => deleteAppointment(id), "تم حذف الموعد.");
+    }
+  } else if (action === "toggle-schedule-subject") {
+    const content = button.closest(".schedule-subject")?.querySelector(".schedule-subject-content");
+    if (content) {
+      const expanded = content.hidden;
+      content.hidden = !expanded;
+      button.setAttribute("aria-expanded", String(expanded));
+      button.closest(".schedule-subject")?.classList.toggle("is-expanded", expanded);
+    }
+  }
   else if (action === "edit-subject") {
     const subject = getRecord("subject", id);
     if (subject) openRecordDialog("subject", subject);
@@ -855,8 +1116,27 @@ form.addEventListener("submit", async (event) => {
   let record;
   try {
     if (id && !oldRecord) throw new Error("لم يتم العثور على السجل المطلوب تعديله.");
-    record = readFormRecord(new FormData(form), type, oldRecord);
-    if (type !== "subject" && !getSubject(form.dataset.subjectId)) {
+    if (type === "appointment") {
+      const data = new FormData(form);
+      const eventType = String(data.get("eventType") || "personal");
+      const subjectId = String(data.get("subjectId") || "");
+      record = { id: oldRecord?.id || makeId(), kind: eventType, subjectId: subjectId || undefined, title: String(data.get("name") || "").trim(), date: String(data.get("date") || ""), time: String(data.get("time") || ""), location: String(data.get("location") || "").trim(), details: String(data.get("details") || "").trim() };
+      if (!record.title && eventType !== "personal") record.title = eventType === "theoryExam" ? "الامتحان النظري" : "الامتحان العملي";
+      if (!record.title) throw formError("هذا الحقل مطلوب. أدخل اسم الموعد.", "name");
+      if (!record.date) throw formError("حدد تاريخ الحدث.", "date");
+      if (eventType !== "personal" && !subjectId) throw formError("اختر المادة المرتبطة بالامتحان.", "subjectId");
+      if (subjectId && !getSubject(subjectId)) throw formError("المادة المرتبطة غير موجودة.", "subjectId");
+      if (eventType !== "personal") {
+        const existingExam = state.appointments.find((item) => item.id !== record.id && item.subjectId === subjectId && appointmentType(item) === eventType && item.date);
+        if (existingExam) throw formError("يوجد امتحان من النوع نفسه لهذه المادة.", "subjectId");
+        const emptyTemplate = state.appointments.find((item) => item.id !== record.id && item.subjectId === subjectId && appointmentType(item) === eventType && !item.date);
+        if (emptyTemplate) record.id = emptyTemplate.id;
+      }
+      if (record.title.length > 120 || record.details.length > 500) throw formError("تحقق من طول بيانات الموعد.", "name");
+    } else {
+      record = readFormRecord(new FormData(form), type, oldRecord);
+    }
+    if (type !== "subject" && type !== "appointment" && !getSubject(form.dataset.subjectId)) {
       throw formError("المادة المرتبطة غير موجودة.", "name");
     }
   } catch (error) {
@@ -865,8 +1145,9 @@ form.addEventListener("submit", async (event) => {
   }
 
   const now = new Date().toISOString();
-  const finalRecord = { ...oldRecord, ...record, createdAt: oldRecord?.createdAt || now, updatedAt: now };
+  let finalRecord = { ...oldRecord, ...record, createdAt: oldRecord?.createdAt || now, updatedAt: now };
   if (type !== "subject") finalRecord.subjectId = oldRecord?.subjectId || form.dataset.subjectId;
+  if (type === "appointment") finalRecord = { ...record, createdAt: oldRecord?.createdAt || now, updatedAt: now };
   if (type === "lecture") finalRecord.source = record.source || oldRecord?.source || "doctor";
   if (type === "lecture" && !oldRecord) {
     finalRecord.title = record.title || defaultLectureTitle(finalRecord.subjectId, finalRecord.type, finalRecord.source);
@@ -882,12 +1163,14 @@ form.addEventListener("submit", async (event) => {
   }
   const attachmentFile = type === "lecture" ? form.elements.namedItem("attachment").files?.[0] : undefined;
   const removeAttachment = type === "lecture" && Boolean(form.elements.namedItem("removeAttachment")?.checked);
+  const appointmentRecordExists = type === "appointment" && state.appointments.some((item) => item.id === finalRecord.id);
   const operations = {
     subject: id ? () => updateSubject(finalRecord) : () => addSubject(finalRecord),
     lecture: id
       ? () => updateLecture(finalRecord, { file: attachmentFile, removeAttachment })
       : () => addLecture(finalRecord, attachmentFile),
-    grade: id ? () => updateGrade(finalRecord) : () => addGrade(finalRecord)
+    grade: id ? () => updateGrade(finalRecord) : () => addGrade(finalRecord),
+    appointment: id || appointmentRecordExists ? () => updateAppointment(finalRecord) : () => addAppointment(finalRecord)
   };
   const submitButton = document.querySelector("#save-record");
   submitButton.disabled = true;
@@ -916,6 +1199,16 @@ form.addEventListener("change", (event) => {
 });
 
 pageContent.addEventListener("change", (event) => {
+  const sectionInput = event.target.closest("[data-action=toggle-lecture-section-enabled]");
+  if (sectionInput instanceof HTMLInputElement) {
+    const subject = getSubject(getCurrentSubjectId());
+    const sectionId = sectionInput.dataset.sectionId;
+    if (!subject || !LECTURE_SECTIONS.some((section) => section.id === sectionId)) return;
+    const settings = getSectionSettings(subject);
+    const updatedSubject = { ...subject, lectureSections: { ...settings, [sectionId]: sectionInput.checked }, updatedAt: new Date().toISOString() };
+    runMutation(() => updateSubject(updatedSubject), "تم تحديث أقسام المحاضرات.");
+    return;
+  }
   const gradeInput = event.target.closest("[data-subject-grade]");
   if (gradeInput instanceof HTMLInputElement) {
     const { subjectGrade, subjectId } = gradeInput.dataset;
@@ -942,13 +1235,13 @@ pageContent.addEventListener("change", (event) => {
 
   const input = event.target.closest("[data-subject-course-file]");
   if (!input || !(input instanceof HTMLInputElement)) return;
-  const file = input.files?.[0];
-  if (!file) return;
+  const files = [...(input.files || [])];
+  if (!files.length) return;
   const subjectId = input.dataset.subjectCourseFile;
   input.value = "";
   runMutation(
-    () => setSubjectCourseAttachment(subjectId, file),
-    "تم حفظ ملف الدورات لهذه المادة."
+    () => setSubjectCourseAttachments(subjectId, files),
+    `تم حفظ ${numberText(files.length)} من ملفات الدورات.`
   );
 });
 
