@@ -1,0 +1,287 @@
+from __future__ import annotations
+
+import asyncio
+import hmac
+import json
+import logging
+import os
+import re
+import uuid
+from contextlib import asynccontextmanager, suppress
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from telethon import TelegramClient
+from telethon.errors import FloodWaitError
+
+load_dotenv(Path(__file__).with_name(".env"))
+
+BASE_DIR = Path(__file__).resolve().parent
+STATE_DIR = Path(os.getenv("STATE_DIR", str(BASE_DIR / "data"))).expanduser().resolve()
+DOWNLOAD_DIR = STATE_DIR / "downloads"
+STATE_FILE = STATE_DIR / "state.json"
+SESSION_PATH = Path(os.getenv("SESSION_PATH", str(STATE_DIR / "telegram-session"))).expanduser()
+HOST = os.getenv("HOST", "127.0.0.1")
+PORT = int(os.getenv("PORT", "8765"))
+SYNC_INTERVAL = max(30, int(os.getenv("SYNC_INTERVAL_SECONDS", "60")))
+MAX_DOWNLOAD_BYTES = max(1, int(os.getenv("MAX_DOWNLOAD_MB", "30"))) * 1024 * 1024
+API_ID = os.getenv("TELEGRAM_API_ID", "").strip()
+API_HASH = os.getenv("TELEGRAM_API_HASH", "").strip()
+API_TOKEN = os.getenv("LOCAL_SYNC_TOKEN", "").strip()
+CHAT_IDS = [item.strip() for item in os.getenv("TELEGRAM_CHAT_IDS", "").split(",") if item.strip()]
+ALLOWED_ORIGINS = [item.strip() for item in os.getenv("APP_ORIGINS", "").split(",") if item.strip()]
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logger = logging.getLogger("studyflow.telegram_sync")
+
+client: TelegramClient | None = None
+sync_task: asyncio.Task | None = None
+state_lock = asyncio.Lock()
+runtime: dict[str, Any] = {
+    "connected": False,
+    "last_sync": None,
+    "last_error": None,
+    "chat_status": {},
+}
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def read_state() -> dict[str, Any]:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    if not STATE_FILE.exists():
+        return {"version": 1, "cursors": {}, "queue": []}
+    try:
+        data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        if data.get("version") != 1 or not isinstance(data.get("cursors"), dict) or not isinstance(data.get("queue"), list):
+            raise ValueError("Unsupported state file format")
+        return data
+    except Exception as exc:
+        raise RuntimeError(f"Cannot read sync state safely: {exc}") from exc
+
+
+def write_state(data: dict[str, Any]) -> None:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    temporary = STATE_FILE.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.replace(STATE_FILE)
+
+
+def safe_filename(value: str) -> str:
+    name = Path(value or "telegram-file").name
+    name = re.sub(r"[^\w.()\- ء-ي]", "_", name, flags=re.UNICODE).strip(" .")
+    return (name or "telegram-file")[:150]
+
+
+def require_token(authorization: str | None = Header(default=None)) -> None:
+    if not API_TOKEN:
+        raise HTTPException(status_code=503, detail="Local service token is not configured.")
+    supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
+    if not hmac.compare_digest(supplied, API_TOKEN):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+
+async def initialise_cursors() -> None:
+    assert client is not None
+    state = read_state()
+    changed = False
+    for raw_chat_id in CHAT_IDS:
+        key = str(raw_chat_id)
+        if key in state["cursors"]:
+            continue
+        try:
+            latest = await client.get_messages(int(raw_chat_id), limit=1)
+            latest_id = latest[0].id if latest else 0
+            state["cursors"][key] = latest_id
+            runtime["chat_status"][key] = {
+                "baseline_message_id": latest_id,
+                "status": "baseline_created",
+                "last_checked": utc_now(),
+            }
+            changed = True
+            logger.info("Initial baseline set for chat %s at message %s; older messages will not be imported.", key, latest_id)
+        except Exception as exc:
+            runtime["chat_status"][key] = {"status": "error", "error": str(exc)}
+            runtime["last_error"] = f"Chat {key}: {exc}"
+    if changed:
+        write_state(state)
+
+
+async def scan_chat(raw_chat_id: str) -> None:
+    assert client is not None
+    chat_id = int(raw_chat_id)
+    key = str(raw_chat_id)
+    state = read_state()
+    if key not in state["cursors"]:
+        latest = await client.get_messages(chat_id, limit=1)
+        state["cursors"][key] = latest[0].id if latest else 0
+        write_state(state)
+        return
+
+    cursor = int(state["cursors"][key])
+    added = 0
+    async for message in client.iter_messages(chat_id, min_id=cursor, reverse=True):
+        # Persist each cursor advance together with its queue item. A restart cannot silently skip it.
+        entry_id = str(uuid.uuid4())
+        attachment = None
+        if message.media:
+            try:
+                size = int(getattr(message.file, "size", 0) or 0)
+                if size and size > MAX_DOWNLOAD_BYTES:
+                    attachment = {"status": "too_large", "size": size}
+                else:
+                    original_name = safe_filename(getattr(message.file, "name", None) or f"telegram-{message.id}")
+                    target = DOWNLOAD_DIR / f"{entry_id}_{original_name}"
+                    downloaded = await message.download_media(file=str(target))
+                    if downloaded:
+                        attachment = {
+                            "status": "downloaded",
+                            "name": original_name,
+                            "path": str(Path(downloaded).resolve()),
+                            "size": Path(downloaded).stat().st_size,
+                        }
+                    else:
+                        attachment = {"status": "unavailable"}
+            except Exception as exc:
+                attachment = {"status": "download_error", "error": str(exc)[:300]}
+
+        state = read_state()
+        state["queue"].append({
+            "id": entry_id,
+            "chat_id": key,
+            "message_id": message.id,
+            "date": message.date.astimezone(timezone.utc).isoformat() if message.date else None,
+            "sender_id": str(message.sender_id) if message.sender_id else None,
+            "text": (message.message or "")[:12000],
+            "attachment": attachment,
+            "status": "pending",
+            "received_at": utc_now(),
+        })
+        state["cursors"][key] = message.id
+        write_state(state)
+        added += 1
+
+    runtime["chat_status"][key] = {
+        "status": "connected",
+        "last_checked": utc_now(),
+        "new_messages": added,
+        "cursor": read_state()["cursors"].get(key, cursor),
+    }
+
+
+async def sync_loop() -> None:
+    while True:
+        try:
+            if client and client.is_connected():
+                for chat_id in CHAT_IDS:
+                    try:
+                        await scan_chat(chat_id)
+                    except FloodWaitError as exc:
+                        runtime["last_error"] = f"Telegram rate limit: wait {exc.seconds}s"
+                        await asyncio.sleep(min(exc.seconds, 300))
+                    except Exception as exc:
+                        runtime["chat_status"][str(chat_id)] = {"status": "error", "error": str(exc)[:300]}
+                        runtime["last_error"] = f"Chat {chat_id}: {exc}"
+                runtime["last_sync"] = utc_now()
+                runtime["last_error"] = None
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            runtime["last_error"] = str(exc)[:500]
+            logger.exception("Sync cycle failed")
+        await asyncio.sleep(SYNC_INTERVAL)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    global client, sync_task
+    if HOST not in {"127.0.0.1", "localhost", "::1"}:
+        raise RuntimeError("Security check failed: the Telegram sync service must bind to loopback only.")
+    if not API_ID.isdigit() or not API_HASH or not API_TOKEN:
+        logger.warning("Configure TELEGRAM_API_ID, TELEGRAM_API_HASH, and LOCAL_SYNC_TOKEN in telegram-sync/.env.")
+    else:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        client = TelegramClient(str(SESSION_PATH), int(API_ID), API_HASH)
+        await client.start()
+        runtime["connected"] = await client.is_user_authorized()
+        if runtime["connected"]:
+            await initialise_cursors()
+            sync_task = asyncio.create_task(sync_loop())
+    yield
+    if sync_task:
+        sync_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await sync_task
+    if client:
+        await client.disconnect()
+
+
+app = FastAPI(title="StudyFlow Local Telegram Sync", version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+
+
+@app.get("/health")
+async def health():
+    return {"ok": True, "service": "studyflow-telegram-sync"}
+
+
+@app.get("/api/status", dependencies=[Depends(require_token)])
+async def status():
+    state = read_state()
+    return {
+        **runtime,
+        "configured_chats": len(CHAT_IDS),
+        "pending_items": sum(1 for item in state["queue"] if item.get("status") == "pending"),
+        "sync_interval_seconds": SYNC_INTERVAL,
+    }
+
+
+@app.get("/api/queue", dependencies=[Depends(require_token)])
+async def get_queue():
+    state = read_state()
+    return {"items": [item for item in state["queue"] if item.get("status") == "pending"][:100]}
+
+
+@app.get("/api/queue/{item_id}/file", dependencies=[Depends(require_token)])
+async def get_queue_file(item_id: str):
+    state = read_state()
+    item = next((entry for entry in state["queue"] if entry.get("id") == item_id), None)
+    attachment = item.get("attachment") if item else None
+    if not attachment or attachment.get("status") != "downloaded":
+        raise HTTPException(status_code=404, detail="No downloaded attachment for this message.")
+    path = Path(attachment["path"]).resolve()
+    if DOWNLOAD_DIR.resolve() not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail="Attachment file not found.")
+    return FileResponse(path, filename=attachment.get("name", path.name))
+
+
+@app.post("/api/queue/{item_id}/ack", dependencies=[Depends(require_token)])
+async def acknowledge_item(item_id: str):
+    async with state_lock:
+        state = read_state()
+        item = next((entry for entry in state["queue"] if entry.get("id") == item_id), None)
+        if not item:
+            raise HTTPException(status_code=404, detail="Queue item not found.")
+        item["status"] = "processed"
+        item["processed_at"] = utc_now()
+        write_state(state)
+    return {"ok": True, "id": item_id}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host=HOST, port=PORT, log_level="info")
