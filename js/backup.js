@@ -32,6 +32,16 @@ function base64ToBytes(value) {
 }
 
 async function encodeValue(value) {
+  if (value && typeof value === "object"
+    && ["file", "directory"].includes(value.kind)
+    && typeof value.name === "string"
+    && typeof value.queryPermission === "function") {
+    return {
+      __studyFlowBackupType: "FileSystemHandle",
+      kind: value.kind,
+      name: value.name
+    };
+  }
   if (value instanceof Blob) {
     const isFile = typeof File !== "undefined" && value instanceof File;
     return {
@@ -82,6 +92,7 @@ function decodeValue(value) {
     }
     return new Blob([bytes], { type });
   }
+  if (value.__studyFlowBackupType === "FileSystemHandle") return null;
   if (value.__studyFlowBackupType === "Date") {
     const date = new Date(value.value);
     if (Number.isNaN(date.getTime())) throw new Error("يوجد تاريخ غير صالح داخل النسخة الاحتياطية.");
