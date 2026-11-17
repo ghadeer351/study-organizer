@@ -431,7 +431,7 @@ function renderDashboard() {
   const cards = state.subjects.map((subject, index) => renderSubjectCard(subject, index)).join("");
   return `<section class="page-view dashboard-view" id="dashboard" aria-labelledby="page-title">
     ${renderTimoWelcome()}
-    <header class="page-heading"><div><p class="eyebrow">مساحة الدراسة الشخصية</p><h1 id="page-title">رحلتي الدراسية</h1><p class="page-subtitle">تابع تقدمك وأنجز موادك خطوة بخطوة.</p></div><span class="heading-mark" aria-hidden="true">${iconBook()}</span></header>
+    <header class="page-heading"><div><p class="eyebrow">مساحة الدراسة الشخصية</p><h1 id="page-title">رحلتي الدراسية</h1><p class="page-subtitle">تابع تقدمك وأنجز موادك خطوة بخطوة.</p></div><div class="dashboard-heading-actions">${state.importRootHandle ? `<button class="button button-secondary button-small dashboard-import-shortcut" type="button" data-action="import-directory-files" aria-label="استيراد ملفات المحاضرات" title="استيراد ملفات المحاضرات" ${!state.importSupported || folderImportInProgress ? "disabled" : ""}><span aria-hidden="true">⇧</span><span>استيراد</span></button>` : ""}<span class="heading-mark" aria-hidden="true">${iconBook()}</span></div></header>
     ${renderLegacyNotice()}
     ${renderSummary()}
     <section class="subjects-section" id="subjects-section" aria-labelledby="subjects-heading">
