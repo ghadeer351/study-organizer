@@ -167,6 +167,22 @@ async def scan_chat(raw_chat_id: str) -> None:
             except Exception as exc:
                 attachment = {"status": "download_error", "error": str(exc)[:300]}
 
+        message_text = message.message or ""
+        attachment_name = attachment.get("name", "") if attachment else ""
+        lecture_clue = re.search(
+            r"محاضرة|محاضره|درس|lecture|pdf|ملف|مرفق|نظري|عملي|lab|slides|سلايدات",
+            f"{message_text} {attachment_name}",
+            flags=re.IGNORECASE,
+        )
+        has_supported_document = bool(attachment and attachment.get("status") in {"downloaded", "too_large", "download_error"})
+        has_reply_context = bool(getattr(getattr(message, "reply_to", None), "reply_to_msg_id", None))
+        if not (has_supported_document or lecture_clue or has_reply_context):
+            async with state_lock:
+                state = read_state()
+                state["cursors"][key] = message.id
+                write_state(state)
+            continue
+
         async with state_lock:
             state = read_state()
             state["queue"].append({
@@ -178,7 +194,7 @@ async def scan_chat(raw_chat_id: str) -> None:
                 "grouped_id": str(message.grouped_id) if getattr(message, "grouped_id", None) else None,
                 "date": message.date.astimezone(timezone.utc).isoformat() if message.date else None,
                 "sender_id": str(message.sender_id) if message.sender_id else None,
-                "text": (message.message or "")[:12000],
+                "text": message_text[:12000],
                 "attachment": attachment,
                 "status": "pending",
                 "received_at": utc_now(),
