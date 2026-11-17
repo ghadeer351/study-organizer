@@ -1,4 +1,4 @@
-import { getSetting, setSetting, updateLecture } from "./storage.js";
+import { addLecture, getSetting, setSetting, updateLecture } from "./storage.js";
 
 export const IMPORT_ROOT_SETTING_KEY = "studyFlowImportRootHandle";
 const IMPORT_MAP_SETTING_KEY = "studyFlowImportFolderMap";
@@ -135,6 +135,7 @@ async function prepareFolderStructure(root, subjects, lectures) {
   const folderMap = normalizeFolderMap(await getSetting(IMPORT_MAP_SETTING_KEY));
   const lectureFolders = new Map();
   const preservedHiddenSections = [];
+  const sectionDirectories = [];
   let createdFolders = 0;
   const usedSubjectNames = new Set();
 
@@ -221,6 +222,7 @@ async function prepareFolderStructure(root, subjects, lectures) {
           || left.originalIndex - right.originalIndex
         );
       }
+      sectionDirectories.push({ subject, section, directory: typeDirectory.handle, lectureCount: sectionLectures.length });
       const sectionLectureIds = new Set(sectionLectures.map((lecture) => lecture.id));
       const orderedSectionLectures = subjectLectures
         .map(({ lecture }) => lecture)
@@ -296,7 +298,7 @@ async function prepareFolderStructure(root, subjects, lectures) {
   }
 
   await setSetting(IMPORT_MAP_SETTING_KEY, folderMap);
-  return { folderMap, lectureFolders, createdFolders, preservedHiddenSections };
+  return { folderMap, lectureFolders, sectionDirectories, createdFolders, preservedHiddenSections };
 }
 export function supportsFolderImport() {
   return typeof window !== "undefined" && typeof window.showDirectoryPicker === "function";
@@ -405,7 +407,8 @@ export async function importFilesFromDirectory({ rootHandle, subjects, lectures,
     inspectedFolders: [],
     discoveredFiles: 0,
     preservedHiddenSections: prepared.preservedHiddenSections.length,
-    inboxReset
+    inboxReset,
+    createdLectures: 0
   };
 
   for (const lecture of activeLectures) {
@@ -455,6 +458,66 @@ export async function importFilesFromDirectory({ rootHandle, subjects, lectures,
         lecture: lecture.title,
         reason: error?.message || "تعذّر قراءة الملف أو حفظه."
       });
+    }
+  }
+
+  // Import numbered folders that do not yet have a StudyFlow lecture record.
+  // Only create the next sequential lecture so empty earlier folders cannot shift existing links.
+  for (const sectionInfo of prepared.sectionDirectories) {
+    const { subject, section, directory, lectureCount } = sectionInfo;
+    let nextPosition = lectureCount + 1;
+    while (nextPosition <= 15) {
+      const folderName = "محاضرة " + nextPosition;
+      let lectureDirectory;
+      try {
+        lectureDirectory = await directory.getDirectoryHandle(folderName);
+      } catch (error) {
+        if (error?.name === "NotFoundError") break;
+        report.errors.push({ lecture: folderName, reason: error?.message || "تعذّر فتح مجلد المحاضرة." });
+        break;
+      }
+      try {
+        const contents = await inspectLectureDirectory(lectureDirectory);
+        report.discoveredFiles += contents.files.length;
+        report.inspectedFolders.push({
+          subject: subject.name,
+          lecture: "محاضرة " + nextPosition + " (جديدة)",
+          folder: folderName,
+          files: contents.files.map((file) => file.name),
+          subfolders: contents.directories
+        });
+        if (contents.directories.length || contents.files.length > 1) {
+          report.conflicts.push({
+            lecture: "محاضرة " + nextPosition,
+            subject: subject.name,
+            items: [...contents.files.map((file) => file.name), ...contents.directories.map((name) => "مجلد: " + name)],
+            reason: "يجب أن يحتوي مجلد المحاضرة على ملف واحد فقط ومن دون مجلدات فرعية."
+          });
+          break;
+        }
+        if (!contents.files.length) break;
+        const file = await contents.files[0].getFile();
+        const now = new Date(Date.now() + nextPosition).toISOString();
+        const title = file.name.replace(/\\.[^.]+$/, "").trim() || ("محاضرة " + nextPosition);
+        const record = {
+          id: globalThis.crypto?.randomUUID?.() || ("lecture-" + Date.now() + "-" + Math.random().toString(16).slice(2)),
+          subjectId: subject.id,
+          title,
+          type: section.type,
+          source: section.source,
+          status: "notStarted",
+          description: "",
+          createdAt: now,
+          updatedAt: now
+        };
+        await addLecture(record, file);
+        report.createdLectures += 1;
+        report.imported += 1;
+        nextPosition += 1;
+      } catch (error) {
+        report.errors.push({ lecture: "محاضرة " + nextPosition, reason: error?.message || "تعذّر إنشاء المحاضرة أو حفظ ملفها." });
+        break;
+      }
     }
   }
 
