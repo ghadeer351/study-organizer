@@ -1794,10 +1794,16 @@ async function executeAIAction(action) {
     if (completed !== actions.length) showNotice("توقفت مجموعة العمليات بعد تنفيذ " + completed + " من " + actions.length + ". راجع سجل نشاط تيمو.", true);
     return completed === actions.length;
   }
-  const result = await executeAIActionSingle(action);
-  appendAIActivity(action.name, result === false ? "cancelled" : "completed", result === false ? "لم يتم إكمال العملية." : "تم تنفيذ العملية.");
-  refreshTimoActivityPanel();
-  return result;
+  try {
+    const result = await executeAIActionSingle(action);
+    appendAIActivity(action.name, result === false ? "cancelled" : "completed", result === false ? "لم يتم إكمال العملية." : "تم تنفيذ العملية.");
+    refreshTimoActivityPanel();
+    return result;
+  } catch (error) {
+    appendAIActivity(action.name, "failed", error.message || "فشلت العملية.");
+    refreshTimoActivityPanel();
+    throw error;
+  }
 }
 
 async function executeAIActionSingle(action, options = {}) {
