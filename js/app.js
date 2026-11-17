@@ -1115,6 +1115,16 @@ async function runTelegramImport(options = {}) {
 
     for (const entry of items) {
       try {
+        const messageText = String(entry.text || "").slice(0, 12000);
+        const hasLectureClue = /(محاضرة|محاضره|درس|lecture|pdf|ملف|مرفق|نظري|عملي|lab|slides|سلايدات)/i.test(messageText);
+        if (entry.attachment?.status === "unsupported") {
+          if (!hasLectureClue) {
+            await acknowledgeTelegramItem(entry.id, token);
+            ignored += 1; processed += 1; continue;
+          }
+          await markTelegramItemForReview(entry.id, "المرفق من نوع غير مدعوم حالياً، ولا يمكن قراءة محتواه تلقائياً.", token);
+          review += 1; processed += 1; continue;
+        }
         let file = null, extractedText = "";
         if (entry.attachment?.status === "downloaded") {
           file = await downloadTelegramAttachment(entry.id, token);
@@ -1122,7 +1132,6 @@ async function runTelegramImport(options = {}) {
         } else if (entry.attachment && !["unavailable"].includes(entry.attachment.status)) {
           throw new Error(entry.attachment.status === "too_large" ? "المرفق أكبر من الحد المسموح." : "تعذّر تنزيل المرفق من تيليجرام.");
         }
-        const messageText = String(entry.text || "").slice(0, 12000);
         if (!file && !/(محاضرة|محاضره|درس|lecture|pdf|ملف|مرفق|نظري|عملي|lab|slides|سلايدات)/i.test(messageText)) {
           await acknowledgeTelegramItem(entry.id, token);
           ignored += 1; processed += 1; continue;
