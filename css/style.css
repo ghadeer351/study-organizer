@@ -4879,7 +4879,7 @@ html {
   display: grid;
   flex: 1 1 auto;
   min-width: 0;
-  grid-template-columns: minmax(0, 1.35fr) minmax(8.5rem, 1fr) minmax(7rem, 0.8fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
   gap: 0.65rem 1rem;
 }
@@ -4927,7 +4927,7 @@ html {
     padding: 0.55rem;
   }
   .schedules-view .exam-appointment-row .appointment-row-main.exam-row-columns {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 0.8fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.45rem;
   }
   .schedules-view .exam-row-columns > .exam-subject-name {
