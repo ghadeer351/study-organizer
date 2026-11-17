@@ -98,16 +98,16 @@ async def initialise_cursors() -> None:
         if key in state["cursors"]:
             continue
         try:
-            latest = await client.get_messages(int(raw_chat_id), limit=1)
-            latest_id = latest[0].id if latest else 0
-            state["cursors"][key] = latest_id
+            # Start at zero so the first sync imports the full accessible message history.
+            # The cursor is advanced only after each message has been safely queued.
+            state["cursors"][key] = 0
             runtime["chat_status"][key] = {
-                "baseline_message_id": latest_id,
-                "status": "baseline_created",
+                "baseline_message_id": 0,
+                "status": "initial_history_pending",
                 "last_checked": utc_now(),
             }
             changed = True
-            logger.info("Initial baseline set for chat %s at message %s; older messages will not be imported.", key, latest_id)
+            logger.info("Full initial history sync enabled for chat %s.", key)
         except Exception as exc:
             runtime["chat_status"][key] = {"status": "error", "error": str(exc)}
             runtime["last_error"] = f"Chat {key}: {exc}"
