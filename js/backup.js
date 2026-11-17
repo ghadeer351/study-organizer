@@ -1,5 +1,18 @@
 const BACKUP_FORMAT = "studyflow-database-backup";
 const BACKUP_FORMAT_VERSION = 1;
+const STORE_NAMES_BY_VERSION = {
+  8: [
+    "subjects",
+    "lectures",
+    "grades",
+    "attachments",
+    "subjectCourseAttachments",
+    "subjectCourseFiles",
+    "settings",
+    "legacyRecords",
+    "appointments"
+  ]
+};
 
 function bytesToBase64(bytes) {
   let binary = "";
@@ -134,7 +147,8 @@ export async function restoreDatabaseBackup(backup) {
   if (backup.databaseName !== db.name) {
     throw new Error("هذه النسخة الاحتياطية لا تخص قاعدة بيانات StudyFlow الحالية.");
   }
-  if (!Number.isInteger(backup.databaseVersion) || backup.databaseVersion < 1 || backup.databaseVersion > db.version) {
+  if (!Number.isInteger(backup.databaseVersion) || backup.databaseVersion > db.version
+    || !STORE_NAMES_BY_VERSION[backup.databaseVersion]) {
     throw new Error("إصدار قاعدة البيانات داخل النسخة الاحتياطية غير متوافق مع هذا التطبيق.");
   }
   if (!backup.stores || typeof backup.stores !== "object" || Array.isArray(backup.stores)) {
@@ -143,8 +157,10 @@ export async function restoreDatabaseBackup(backup) {
 
   const currentStoreNames = [...db.objectStoreNames];
   const backupStoreNames = Object.keys(backup.stores);
-  if (!backupStoreNames.length || backupStoreNames.some((name) => !currentStoreNames.includes(name))) {
-    throw new Error("تحتوي النسخة الاحتياطية على أقسام غير متوافقة مع قاعدة البيانات الحالية.");
+  const expectedStoreNames = STORE_NAMES_BY_VERSION[backup.databaseVersion];
+  if (backupStoreNames.length !== expectedStoreNames.length
+    || expectedStoreNames.some((name) => !backupStoreNames.includes(name) || !currentStoreNames.includes(name))) {
+    throw new Error("النسخة الاحتياطية ناقصة أو تحتوي على أقسام غير متوافقة مع قاعدة البيانات الحالية.");
   }
 
   const decodedStores = {};
