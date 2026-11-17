@@ -27,6 +27,7 @@ import {
   updateSubject
 } from "./storage.js";
 import { createDatabaseBackup, restoreDatabaseBackup } from "./backup.js";
+import { IMPORT_ROOT_SETTING_KEY, importFilesFromDirectory, linkImportDirectory, supportsFolderImport } from "./importer.js";
 import {
   getLectureCounts,
   getNextLectureStatus,
@@ -47,7 +48,10 @@ const state = {
   attachments: [],
   subjectCourseAttachments: [],
   legacyRecords: [],
-  welcomeDismissed: false
+  welcomeDismissed: false,
+  importDirectoryName: "",
+  importSupported: false,
+  importReport: null
 };
 const pageContent = document.querySelector("#page-content");
 const loadingState = document.querySelector("#loading-state");
@@ -62,6 +66,7 @@ const openedFileUrls = new Set();
 const exportedPdfUrls = new Map();
 let pdfExportInProgress = false;
 let backupOperationInProgress = false;
+let folderImportInProgress = false;
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -434,6 +439,22 @@ function renderDashboard() {
         <input class="visually-hidden" type="file" accept=".json,application/json" data-database-backup-file aria-label="اختيار ملف النسخة الاحتياطية">
       </div>
     </div>
+    <section class="folder-import-tools" aria-label="استيراد ملفات المحاضرات">
+      <div class="folder-import-heading">
+        <div class="folder-import-copy">
+          <strong>استيراد ملفات المحاضرات</strong>
+          <span>اربط مجلد Telegram مرة واحدة، وبعدها ضع ملف كل محاضرة في مجلدها واضغط استيراد.</span>
+          <small>${state.importDirectoryName ? `المجلد المرتبط: ${escapeHTML(state.importDirectoryName)}` : "لم يتم ربط مجلد بعد."}</small>
+          <small>كل مجلد محاضرة يجب أن يحتوي ملفاً واحداً فقط. لن يتم استبدال أي مرفق موجود.</small>
+        </div>
+        <div class="folder-import-actions">
+          <button class="button button-secondary button-small" type="button" data-action="link-import-directory" ${!state.importSupported || folderImportInProgress ? "disabled" : ""}>${state.importDirectoryName ? "تغيير المجلد" : "ربط مجلد الملفات"}</button>
+          <button class="button button-primary button-small" type="button" data-action="import-directory-files" ${!state.importSupported || !state.importDirectoryName || folderImportInProgress ? "disabled" : ""}>استيراد الملفات</button>
+        </div>
+      </div>
+      ${!state.importSupported ? '<p class="folder-import-unsupported">هذه الميزة تحتاج Chrome أو Edge على الكمبيوتر، ولا تعمل من متصفح الهاتف.</p>' : ""}
+      ${state.importReport ? renderFolderImportReport(state.importReport) : ""}
+    </section>
     ${renderLegacyNotice()}
     ${renderSummary()}
     <section class="subjects-section" id="subjects-section" aria-labelledby="subjects-heading">
@@ -563,9 +584,9 @@ function renderApp() {
 
 async function loadData() {
   await openDatabase();
-  const [subjects, lectures, grades, appointments, legacyRecords, welcomeDismissed, attachments, subjectCourseAttachments] = await Promise.all([
+  const [subjects, lectures, grades, appointments, legacyRecords, welcomeDismissed, attachments, subjectCourseAttachments, importRoot] = await Promise.all([
     getSubjects(), getLectures(), getGrades(), getAppointments(), getLegacyRecords(), getSetting("timoWelcomeDismissed"),
-    getLectureAttachments(), getSubjectCourseAttachments()
+    getLectureAttachments(), getSubjectCourseAttachments(), getSetting(IMPORT_ROOT_SETTING_KEY)
   ]);
   state.subjects = subjects;
   state.lectures = lectures;
@@ -573,6 +594,8 @@ async function loadData() {
   state.appointments = appointments;
   state.legacyRecords = legacyRecords;
   state.welcomeDismissed = welcomeDismissed === true;
+  state.importDirectoryName = importRoot?.kind === "directory" ? importRoot.name : "";
+  state.importSupported = supportsFolderImport();
   state.attachments = attachments;
   state.subjectCourseAttachments = subjectCourseAttachments;
 }
@@ -790,6 +813,82 @@ async function runMutation(operation, successMessage, nextHash) {
 
 function closeDialog() {
   if (dialog.open) dialog.close();
+}
+
+function renderFolderImportReport(report) {
+  const details = [
+    ...report.conflicts.map((item) => `<li><strong>${escapeHTML(item.subject ? `${item.subject} — ${item.lecture}` : item.lecture)}</strong>: ${escapeHTML(item.reason)} الملفات: ${escapeHTML(item.items.join("، "))}</li>`),
+    ...report.errors.map((item) => `<li><strong>${escapeHTML(item.lecture)}</strong>: ${escapeHTML(item.reason)}</li>`)
+  ];
+  return `<div class="folder-import-report" role="status">
+    <strong>نتيجة آخر عملية استيراد</strong>
+    <div class="folder-import-stats">
+      <span>تم استيراد: ${numberText(report.imported)}</span>
+      <span>لديها مرفق مسبقاً: ${numberText(report.alreadyAttached)}</span>
+      <span>مجلدات فارغة: ${numberText(report.empty)}</span>
+      <span>تعارضات: ${numberText(report.conflicts.length)}</span>
+      <span>أخطاء: ${numberText(report.errors.length)}</span>
+    </div>
+    ${details.length ? `<details><summary>تفاصيل التجاوزات والأخطاء</summary><ul>${details.join("")}</ul></details>` : ""}
+  </div>`;
+}
+
+async function linkFolderImport() {
+  if (folderImportInProgress) return;
+  if (state.importDirectoryName && !confirm("هل تريد تغيير مجلد الاستيراد المرتبط؟")) return;
+  folderImportInProgress = true;
+  try {
+    const result = await linkImportDirectory(state.subjects, state.lectures);
+    await loadData();
+    renderApp();
+    showNotice(`تم ربط المجلد «${result.name}» وإنشاء ${numberText(result.createdFolders)} مجلداً. أصبحت مجلدات المحاضرات جاهزة.`);
+  } catch (error) {
+    if (error?.name !== "AbortError") showNotice(error.message || "تعذّر ربط مجلد الملفات.", true);
+  } finally {
+    folderImportInProgress = false;
+    renderApp();
+  }
+}
+
+async function runFolderImport() {
+  if (folderImportInProgress) return;
+  folderImportInProgress = true;
+  renderApp();
+  showNotice("جارٍ فحص مجلدات المحاضرات واستيراد الملفات...");
+  try {
+    const report = await importFilesFromDirectory({
+      subjects: state.subjects,
+      lectures: state.lectures,
+      attachedLectureIds: state.attachments.map((item) => item.lectureId)
+    });
+    await loadData();
+    state.importReport = report;
+    renderApp();
+    showNotice(`اكتمل الاستيراد: ${numberText(report.imported)} ملف جديد، ${numberText(report.alreadyAttached)} محاضرة لديها مرفق مسبقاً، ${numberText(report.conflicts.length)} تعارضات، و${numberText(report.errors.length)} أخطاء.`);
+  } catch (error) {
+    showNotice(error.message || "تعذّر إكمال عملية الاستيراد.", true);
+  } finally {
+    folderImportInProgress = false;
+    renderApp();
+  }
+}
+
+function renderFolderImportReport(report) {
+  const details = [
+    ...report.conflicts.map((item) => `<li><strong>${escapeHTML(item.subject ? `${item.subject} — ${item.lecture}` : item.lecture)}</strong>: ${escapeHTML(item.reason)} الملفات: ${escapeHTML(item.items.join("، "))}</li>`),
+    ...report.errors.map((item) => `<li><strong>${escapeHTML(item.lecture)}</strong>: ${escapeHTML(item.reason)}</li>`)
+  ];
+  return `<div class="folder-import-report" role="status">
+    <strong>نتيجة آخر عملية استيراد</strong>
+    <div class="folder-import-stats">
+      <span>تم استيراد: ${numberText(report.imported)}</span>
+      <span>لديها مرفق مسبقاً: ${numberText(report.alreadyAttached)}</span>
+      <span>مجلدات فارغة: ${numberText(report.empty)}</span>
+      <span>تعارضات: ${numberText(report.conflicts.length)}</span>
+      <span>أخطاء: ${numberText(report.errors.length)}</span>
+    </div>
+    ${details.length ? `<details><summary>تفاصيل التجاوزات والأخطاء</summary><ul>${details.join("")}</ul></details>` : ""}
+  </div>`;
 }
 
 async function downloadDatabaseBackup() {
@@ -1135,7 +1234,11 @@ document.addEventListener("click", (event) => {
       : outcome === "failed" ? "تم تسجيل حالة الرسوب." : "تم إلغاء تحديد حالة الامتحان.";
     runMutation(() => updateAppointment(updatedAppointment), message);
   }
-  else if (action === "export-database-backup") downloadDatabaseBackup();
+  else if (action === "link-import-directory") {
+    void linkFolderImport();
+  } else if (action === "import-directory-files") {
+    void runFolderImport();
+  } else if (action === "export-database-backup") downloadDatabaseBackup();
   else if (action === "choose-database-backup") pageContent.querySelector("[data-database-backup-file]")?.click();
   else if (action === "close-dialog") closeDialog();
   else if (action === "choose-attachment") form.elements.namedItem("attachment")?.click();
