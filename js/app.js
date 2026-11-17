@@ -1850,8 +1850,7 @@ document.addEventListener("submit", (event) => { if (event.target?.id === "comma
 document.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
-    const commandDialog = document.querySelector("#command-dialog");
-    if (commandDialog && !commandDialog.open) commandDialog.showModal();
+    document.querySelector("#timo-chat")?.scrollIntoView({ behavior: "smooth", block: "center" });
     document.querySelector("#command-input")?.focus();
   }
 });
