@@ -45,6 +45,7 @@ import { buildRelevantAIContext } from "./ai/context-manager.js";
 import { loadChatHistory, appendChatHistory, getConversationContext, clearChatHistory } from "./ai/memory-manager.js";
 import { getRelevantLectureDocuments } from "./ai/document-manager.js";
 import { getStorageReport, formatBytes } from "./ai/storage-manager.js";
+import { loadAIActivity, appendAIActivity } from "./ai/activity-manager.js";
 
 const TIMO_LOGO_URL = new URL("../timo-logo.svg", import.meta.url).href;
 
@@ -452,6 +453,27 @@ function renderLegacyNotice() {
 
 function renderPageFooter() {
   return `<footer class="dashboard-footer"><span>StudyFlow</span><span>بياناتك محفوظة محلياً في هذا المتصفح ولا تتم مزامنتها مع أجهزة أخرى.</span></footer>`;
+}
+
+function renderTimoActivityItems() {
+  const labels = {
+    set_lecture_status: "تغيير حالة محاضرة", set_subject_grade: "تعديل علامة",
+    delete_subject: "حذف مادة", add_exam: "إضافة امتحان", add_lecture: "إضافة محاضرة",
+    delete_lecture: "حذف محاضرة", update_exam: "تعديل امتحان", delete_exam: "حذف امتحان", batch: "مجموعة عمليات"
+  };
+  const statuses = { completed: "تم", failed: "فشل", cancelled: "أُلغي", partial: "اكتمل جزئياً" };
+  const entries = loadAIActivity().slice().reverse().slice(0, 15);
+  if (!entries.length) return '<p class="timo-activity-empty">لم ينفذ تيمو أي عمليات بعد.</p>';
+  return `<ul class="timo-activity-list">${entries.map((item) => `<li><div><strong>${escapeHTML(labels[item.action] || item.action)}</strong><small>${escapeHTML(item.message || "")}</small></div><span class="timo-activity-status status-${escapeHTML(item.status)}">${escapeHTML(statuses[item.status] || item.status)}</span><time>${escapeHTML(new Date(item.at).toLocaleString("ar"))}</time></li>`).join("")}</ul>`;
+}
+
+function renderTimoActivityPanel() {
+  return `<details class="timo-activity-panel"><summary>سجل نشاط تيمو</summary><div id="timo-activity-content">${renderTimoActivityItems()}</div></details>`;
+}
+
+function refreshTimoActivityPanel() {
+  const content = document.querySelector("#timo-activity-content");
+  if (content) content.innerHTML = renderTimoActivityItems();
 }
 
 function renderTimoPage() {
@@ -1737,6 +1759,50 @@ async function executeAIAction(action) {
   if (!action || typeof action !== "object" || typeof action.name !== "string" || !action.args || typeof action.args !== "object") {
     throw new Error("وصل أمر غير صالح من المساعد.");
   }
+  if (action.name === "batch") {
+    const actions = action.args.actions;
+    const allowed = new Set(["set_lecture_status", "set_subject_grade", "delete_subject", "add_exam", "add_lecture", "delete_lecture", "update_exam", "delete_exam"]);
+    if (!Array.isArray(actions) || actions.length < 2 || actions.length > 5
+      || actions.some((item) => !item || !allowed.has(item.name) || !item.args || typeof item.args !== "object")) {
+      throw new Error("مجموعة العمليات غير صالحة. يمكن تنفيذ عمليتين إلى خمس عمليات معروفة فقط.");
+    }
+    const preview = actions.map((item, index) => (index + 1) + ". " + item.name).join("\n");
+    if (!confirm("تأكيد تنفيذ العمليات التالية بالترتيب؟\n\n" + preview + "\n\nقد تبقى العمليات السابقة محفوظة إذا فشلت عملية لاحقة.")) {
+      appendAIActivity("batch", "cancelled", "رفض المستخدم تنفيذ مجموعة العمليات.");
+      refreshTimoActivityPanel();
+      return false;
+    }
+    let completed = 0;
+    for (const item of actions) {
+      try {
+        const result = await executeAIActionSingle(item, { confirmed: true });
+        if (result === false) {
+          appendAIActivity(item.name, "failed", "لم تكتمل العملية ضمن المجموعة.");
+          break;
+        }
+        completed += 1;
+        appendAIActivity(item.name, "completed", "تم تنفيذ العملية ضمن مجموعة.");
+      } catch (error) {
+        appendAIActivity(item.name, "failed", error.message || "فشلت العملية.");
+        break;
+      }
+    }
+    const status = completed === actions.length ? "completed" : completed ? "partial" : "failed";
+    appendAIActivity("batch", status, "اكتمل " + completed + " من " + actions.length + " عمليات.");
+    refreshTimoActivityPanel();
+    if (completed !== actions.length) showNotice("توقفت مجموعة العمليات بعد تنفيذ " + completed + " من " + actions.length + ". راجع سجل نشاط تيمو.", true);
+    return completed === actions.length;
+  }
+  const result = await executeAIActionSingle(action);
+  appendAIActivity(action.name, result === false ? "cancelled" : "completed", result === false ? "لم يتم إكمال العملية." : "تم تنفيذ العملية.");
+  refreshTimoActivityPanel();
+  return result;
+}
+
+async function executeAIActionSingle(action, options = {}) {
+  if (!action || typeof action !== "object" || typeof action.name !== "string" || !action.args || typeof action.args !== "object") {
+    throw new Error("وصل أمر غير صالح من المساعد.");
+  }
 
   const args = action.args;
   if (action.name === "set_lecture_status") {
@@ -1824,7 +1890,7 @@ async function executeAIAction(action) {
   if (action.name === "delete_lecture") {
     const lecture = getRecord("lecture", args.lectureId);
     if (!lecture) throw new Error("لم أجد المحاضرة المطلوبة.");
-    if (!confirm("حذف المحاضرة «" + lecture.title + "»؟ سيتم حذف مرفقها والنص المستخرج المرتبط بها أيضاً.")) {
+    if (options.confirmed !== true && !confirm("حذف المحاضرة «" + lecture.title + "»؟ سيتم حذف مرفقها والنص المستخرج المرتبط بها أيضاً.")) {
       renderAICommandResult("تم إلغاء الحذف", "لم يتم إجراء أي تغيير.");
       return false;
     }
@@ -1845,7 +1911,7 @@ async function executeAIAction(action) {
   if (action.name === "delete_exam") {
     const appointment = getRecord("appointment", args.appointmentId);
     if (!appointment || appointmentType(appointment) === "personal") throw new Error("لم أجد الامتحان المطلوب.");
-    if (!confirm("حذف موعد " + appointmentTitle(appointment) + "؟")) {
+    if (options.confirmed !== true && !confirm("حذف موعد " + appointmentTitle(appointment) + "؟")) {
       renderAICommandResult("تم إلغاء الحذف", "لم يتم إجراء أي تغيير.");
       return false;
     }
