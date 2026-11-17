@@ -403,6 +403,7 @@ function makeAttachmentRecord(file) {
     fileName: file.name,
     mimeType: file.type || "application/octet-stream",
     size: file.size,
+    lastModified: Number(file.lastModified) || 0,
     blob: file
   };
 }
@@ -515,7 +516,7 @@ export function updateLecture(record, options = {}) {
   const attachmentError = validateAttachment(options.file);
   if (attachmentError) return attachmentError;
   return transact(
-    [STORES.lectures, STORES.attachments],
+    [STORES.lectures, STORES.attachments, STORES.lectureContents],
     "readwrite",
     "تعذّر تحديث المحاضرة والملف المرفق.",
     (transaction, setResult) => {
@@ -527,8 +528,8 @@ export function updateLecture(record, options = {}) {
           return;
         }
         const attachments = transaction.objectStore(STORES.attachments);
-        if (options.file) attachments.put(makeAttachment(record.id, options.file));
-        else if (options.removeAttachment) attachments.delete(record.id);
+        if (options.file) { attachments.put(makeAttachment(record.id, options.file)); transaction.objectStore(STORES.lectureContents).delete(record.id); }
+        else if (options.removeAttachment) { attachments.delete(record.id); transaction.objectStore(STORES.lectureContents).delete(record.id); }
         const updateRequest = lectures.put(record);
         updateRequest.onsuccess = () => setResult(updateRequest.result);
       };
@@ -573,7 +574,7 @@ export function saveLectureContent(record) {
       transaction.objectStore(STORES.lectureContents).put({
         lectureId: record.lectureId, subjectId: record.subjectId, fileName: String(record.fileName || "").slice(0, 255),
         text: record.text, pagesExtracted: Number(record.pagesExtracted) || 0, totalPages: Number(record.totalPages) || 0,
-        truncated: record.truncated === true, characterCount: record.text.length,
+        truncated: record.truncated === true, characterCount: record.text.length, sourceSize: Number(record.sourceSize) || 0,
         contentHash: String(record.contentHash || "").slice(0, 128),
         extractedAt: new Date().toISOString(), sourceModifiedAt: record.sourceModifiedAt || ""
       });
