@@ -49,7 +49,7 @@ export function buildRelevantAIContext({ question, state, conversation = [], doc
   const relevantSubjectIds = matchedSubjectIds.size ? matchedSubjectIds : new Set(state.subjects.map((item) => item.id));
   let selectedLectures = [];
   if (intent.broad) selectedLectures = state.lectures.slice(0, MAX_CONTEXT_LECTURES);
-  else if (/تحتاج مراجعة|راجع/.test(normalize(question))) selectedLectures = state.lectures.filter((item) => item.status === "needsReview");
+  else if (/تحتاج مراجعه|راجع/.test(normalize(question))) selectedLectures = state.lectures.filter((item) => item.status === "needsReview");
   else if (/متقن/.test(normalize(question))) selectedLectures = state.lectures.filter((item) => item.status === "mastered");
   else if (/لم ابدا|ما درست|لسا ما|ما بلشت/.test(normalize(question))) selectedLectures = state.lectures.filter((item) => item.status === "notStarted");
   else if (intent.lectures || intent.documents) selectedLectures = selectRelevant(state.lectures, question, (item) => [
@@ -64,8 +64,7 @@ export function buildRelevantAIContext({ question, state, conversation = [], doc
       source: lecture.source === "library" ? "المكتبات" : "الدكتور",
       statusId: lecture.status,
       status: lecture.status === "mastered" ? "متقن" : lecture.status === "needsReview" ? "تحتاج مراجعة" : "لم أبدأ"
-    }))
-    : [];
+    }));
   const exams = intent.exams || intent.broad
     ? state.appointments.filter((item) => item.kind === "theoryExam" || item.kind === "practicalExam"
       || item.id?.endsWith(":theoretical-exam") || item.id?.endsWith(":practical-exam"))
