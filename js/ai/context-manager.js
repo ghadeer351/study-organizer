@@ -69,6 +69,7 @@ export function buildRelevantAIContext({ question, state, conversation = [], doc
     ? state.appointments.filter((item) => item.kind === "theoryExam" || item.kind === "practicalExam"
       || item.id?.endsWith(":theoretical-exam") || item.id?.endsWith(":practical-exam"))
       .filter((item) => !relevantSubjects.length || relevantSubjectIds.has(item.subjectId))
+      .slice(0, 60)
       .map((item) => ({
         id: item.id, subjectId: item.subjectId,
         subject: subjectNames.get(item.subjectId) || "مادة غير معروفة",
@@ -103,6 +104,7 @@ export function buildRelevantAIContext({ question, state, conversation = [], doc
       note: "هذه بيانات مختارة حسب السؤال وليست قاعدة البيانات كاملة. لا تستنتج معلومات غير موجودة."
     },
     statistics: {
+      grades: state.grades.length,
       subjects: state.subjects.length,
       lectures: state.lectures.length,
       lectureStatuses: statusCounts,
