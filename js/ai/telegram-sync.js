@@ -21,6 +21,17 @@ export async function getTelegramSyncStatus(token) {
   return request("/api/status", token);
 }
 
+export async function getTelegramChats(token) {
+  return request("/api/chats", token);
+}
+
+export async function saveTelegramChatSelection(chatIds, token) {
+  return request("/api/chats/selection", token, {
+    method: "POST",
+    body: JSON.stringify({ chat_ids: [...new Set(chatIds.map(String))] })
+  });
+}
+
 export async function getTelegramQueue(token) {
   return request("/api/queue", token);
 }
