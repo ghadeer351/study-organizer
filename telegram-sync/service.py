@@ -19,6 +19,96 @@ from fastapi.responses import FileResponse
 from telethon import TelegramClient
 from telethon.errors import FloodWaitError
 
+# The companion service is intentionally read-only. These Telethon client methods
+# can mutate Telegram state or send content, so the subclass rejects them.
+READ_ONLY_BLOCKED_METHODS = (
+    "send_message", "send_file", "send_message", "forward_messages",
+    "edit_message", "delete_messages", "delete_dialog", "pin_message",
+    "unpin_message", "mark_read", "send_read_acknowledge", "edit_permissions",
+    "kick_participant", "invite_to_channel", "join_channel", "leave_channel",
+    "create_channel", "create_group", "edit_admin", "edit_title", "edit_about",
+    "edit_photo", "update_profile", "update_username", "log_out",
+)
+
+
+class ReadOnlyTelegramClient(TelegramClient):
+    def _deny_write(self, *args: Any, **kwargs: Any) -> None:
+        raise PermissionError("StudyFlow Telegram integration is read-only; Telegram write actions are disabled.")
+
+    async def send_message(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def send_file(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def forward_messages(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def edit_message(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def delete_messages(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def delete_dialog(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def pin_message(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def unpin_message(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def mark_read(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def send_read_acknowledge(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def edit_permissions(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def kick_participant(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def invite_to_channel(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def join_channel(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def leave_channel(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def create_channel(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def create_group(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def edit_admin(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def edit_title(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def edit_about(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def edit_photo(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def update_profile(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def update_username(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+    async def log_out(self, *args: Any, **kwargs: Any) -> None:
+        self._deny_write(*args, **kwargs)
+
+
+
 load_dotenv(Path(__file__).with_name(".env"))
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -34,6 +124,8 @@ API_ID = os.getenv("TELEGRAM_API_ID", "").strip()
 API_HASH = os.getenv("TELEGRAM_API_HASH", "").strip()
 API_TOKEN = os.getenv("LOCAL_SYNC_TOKEN", "").strip()
 CHAT_IDS = [item.strip() for item in os.getenv("TELEGRAM_CHAT_IDS", "").split(",") if item.strip()]
+MAX_MESSAGES_PER_CHAT_PER_CYCLE = max(25, int(os.getenv("MAX_MESSAGES_PER_CYCLE", "150")))
+selection_lock = asyncio.Lock()
 ALLOWED_ORIGINS = [item.strip() for item in os.getenv("APP_ORIGINS", "").split(",") if item.strip()]
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -93,6 +185,12 @@ async def initialise_cursors() -> None:
     assert client is not None
     state = read_state()
     changed = False
+    configured = state.get("selected_chats")
+    if isinstance(configured, list):
+        CHAT_IDS[:] = [str(item) for item in configured if str(item).lstrip("-").isdigit()]
+    else:
+        state["selected_chats"] = list(CHAT_IDS)
+        write_state(state)
     for raw_chat_id in CHAT_IDS:
         key = str(raw_chat_id)
         if key in state["cursors"]:
@@ -134,6 +232,8 @@ async def scan_chat(raw_chat_id: str) -> None:
     except Exception:
         chat_title = str(chat_id)
     async for message in client.iter_messages(chat_id, min_id=cursor, reverse=True):
+        if added >= MAX_MESSAGES_PER_CHAT_PER_CYCLE:
+            break
         # Persist each cursor advance together with its queue item. A restart cannot silently skip it.
         entry_id = str(uuid.uuid4())
         attachment = None
@@ -224,7 +324,7 @@ async def sync_loop() -> None:
     while True:
         try:
             if client and client.is_connected():
-                for chat_id in CHAT_IDS:
+                for chat_id in tuple(CHAT_IDS):
                     try:
                         await scan_chat(chat_id)
                     except FloodWaitError as exc:
@@ -253,7 +353,7 @@ async def lifespan(_: FastAPI):
         logger.warning("Configure TELEGRAM_API_ID, TELEGRAM_API_HASH, and LOCAL_SYNC_TOKEN in telegram-sync/.env.")
     else:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
-        client = TelegramClient(str(SESSION_PATH), int(API_ID), API_HASH)
+        client = ReadOnlyTelegramClient(str(SESSION_PATH), int(API_ID), API_HASH)
         await client.start()
         runtime["connected"] = await client.is_user_authorized()
         if runtime["connected"]:
@@ -293,6 +393,75 @@ async def status():
         "needs_review_items": sum(1 for item in state["queue"] if item.get("status") == "needs_review"),
         "sync_interval_seconds": SYNC_INTERVAL,
     }
+
+
+@app.get("/api/chats", dependencies=[Depends(require_token)])
+async def list_available_chats():
+    if client is None or not client.is_connected() or not runtime.get("connected"):
+        raise HTTPException(status_code=503, detail="Telegram account is not connected.")
+    try:
+        dialogs = await client.get_dialogs(limit=500)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not list Telegram chats: {str(exc)[:200]}") from exc
+    selected = set(CHAT_IDS)
+    chats = []
+    for dialog in dialogs:
+        entity = dialog.entity
+        if not (getattr(dialog, "is_group", False) or getattr(dialog, "is_channel", False)):
+            continue
+        chat_id = str(getattr(entity, "id", ""))
+        if not chat_id:
+            continue
+        chats.append({
+            "id": chat_id,
+            "title": str(getattr(entity, "title", "") or chat_id)[:160],
+            "kind": "channel" if getattr(dialog, "is_channel", False) and not getattr(dialog, "is_group", False) else "group",
+            "selected": chat_id in selected,
+        })
+    return {"chats": chats, "selected_ids": list(CHAT_IDS)}
+
+
+@app.post("/api/chats/selection", dependencies=[Depends(require_token)])
+async def save_chat_selection(payload: dict[str, Any]):
+    requested = payload.get("chat_ids")
+    if not isinstance(requested, list) or len(requested) > 100:
+        raise HTTPException(status_code=400, detail="chat_ids must be a list containing at most 100 group IDs.")
+    selected = []
+    for item in requested:
+        value = str(item)
+        if not value.lstrip("-").isdigit():
+            raise HTTPException(status_code=400, detail="Invalid Telegram chat ID.")
+        if value not in selected:
+            selected.append(value)
+    if client is None or not client.is_connected() or not runtime.get("connected"):
+        raise HTTPException(status_code=503, detail="Telegram account is not connected.")
+    try:
+        dialogs = await client.get_dialogs(limit=500)
+        available = {
+            str(getattr(dialog.entity, "id", ""))
+            for dialog in dialogs
+            if getattr(dialog, "is_group", False) or getattr(dialog, "is_channel", False)
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not validate selected groups: {str(exc)[:200]}") from exc
+    invalid = [item for item in selected if item not in available]
+    if invalid:
+        raise HTTPException(status_code=400, detail="One or more selected IDs are not accessible groups/channels.")
+    async with selection_lock:
+        async with state_lock:
+            state = read_state()
+            state["selected_chats"] = selected
+            for chat_id in selected:
+                state["cursors"].setdefault(chat_id, 0)
+            write_state(state)
+            CHAT_IDS[:] = selected
+    for chat_id in selected:
+        runtime["chat_status"].setdefault(chat_id, {
+            "status": "initial_history_pending",
+            "baseline_message_id": 0,
+            "last_checked": utc_now(),
+        })
+    return {"ok": True, "selected_ids": selected, "selected_count": len(selected)}
 
 
 @app.get("/api/queue", dependencies=[Depends(require_token)])
