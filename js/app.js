@@ -266,9 +266,15 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
   const type = appointmentType(appointment);
   if (subject && type !== "personal") {
     const past = !isUpcomingDate(appointment.date);
-    return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}">
+    const outcomeClass = appointment.examOutcome === "submitted"
+      ? " exam-outcome-submitted"
+      : appointment.examOutcome === "failed" ? " exam-outcome-failed" : "";
+    const outcomeLabel = appointment.examOutcome === "submitted"
+      ? "قدّمتها"
+      : appointment.examOutcome === "failed" ? "راسب" : "";
+    return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}">
       <div class="appointment-row-main">
-        <strong class="exam-subject-name"><span class="exam-card-icon" aria-hidden="true">${type === "theoryExam" ? "▣" : "⚒"}</span>${escapeHTML(subject.name)}</strong>
+        <strong class="exam-subject-name"><span class="exam-card-icon" aria-hidden="true">${type === "theoryExam" ? "▣" : "⚒"}</span><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
         <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatAppointmentDate(appointment.date)}</span>
         <span class="appointment-time">🕒 ${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
         ${(appointment.details || appointment.location) ? `<button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div>` : ""}
@@ -346,28 +352,69 @@ function renderSchedules(subjectId = null) {
   return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div></section>`;
 }
 
+function renderExamOutcomePicker(appointment) {
+  const choices = [
+    { value: "submitted", label: "قدّمتها" },
+    { value: "failed", label: "رسبت" }
+  ];
+  return `<div class="exam-outcome-picker" role="radiogroup" aria-label="حالة ${appointmentKind(appointment)}">
+    ${choices.map((choice) => `<label class="exam-outcome-option outcome-${choice.value} ${appointment.examOutcome === choice.value ? "is-selected" : ""}">
+      <input type="radio" name="exam-outcome-${escapeHTML(appointment.id)}" value="${choice.value}" data-action="set-exam-outcome" data-id="${escapeHTML(appointment.id)}" data-status="${choice.value}" ${appointment.examOutcome === choice.value ? "checked" : ""}>
+      <span class="exam-outcome-check" aria-hidden="true"></span><span>${choice.label}</span>
+    </label>`).join("")}
+  </div>`;
+}
+
 function renderExamCountdown(subjectId) {
-  const exams = sortAppointments(state.appointments.filter((item) => item.subjectId === subjectId && appointmentType(item) !== "personal" && isUpcomingDate(item.date)));
+  const today = new Date().toISOString().slice(0, 10);
+  const exams = state.appointments.filter((item) =>
+    item.subjectId === subjectId && appointmentType(item) !== "personal" && item.date
+  );
   if (!exams.length) return "";
 
   const byType = ["theoryExam", "practicalExam"]
-    .map((type) => exams.find((item) => appointmentType(item) === type))
+    .map((type) => {
+      const typeExams = sortAppointments(exams.filter((item) => appointmentType(item) === type));
+      const dueWithoutOutcome = typeExams.find((item) => item.date <= today && !item.examOutcome);
+      const upcoming = typeExams.find((item) => item.date > today);
+      const latestRecorded = [...typeExams]
+        .filter((item) => ["submitted", "failed"].includes(item.examOutcome))
+        .sort((left, right) => right.date.localeCompare(left.date))[0];
+      return dueWithoutOutcome || upcoming || latestRecorded || null;
+    })
     .filter(Boolean);
-  const today = new Date().toISOString().slice(0, 10);
+
+  if (!byType.length) return "";
 
   const badges = byType.map((item) => {
     const days = dateDifference(today, item.date);
-    const value = days === 0 ? "اليوم" : numberText(days);
-    const unit = days === 0 ? "موعده اليوم" : "يوم متبقٍ";
+    const typeClass = `countdown-${appointmentType(item)}`;
 
-    return `<span class="exam-countdown-badge countdown-${appointmentType(item)}">
+    if (item.examOutcome) {
+      return `<div class="exam-countdown-badge ${typeClass} exam-outcome-badge outcome-${item.examOutcome}">
+        <span class="exam-countdown-label">${appointmentKind(item)}</span>
+        <span class="exam-countdown-due-label">حالة الامتحان</span>
+        ${renderExamOutcomePicker(item)}
+      </div>`;
+    }
+
+    if (days <= 0) {
+      return `<div class="exam-countdown-badge ${typeClass} exam-countdown-due">
+        <span class="exam-countdown-label">${appointmentKind(item)}</span>
+        <span class="exam-countdown-due-label">سجّل حالتك</span>
+        ${renderExamOutcomePicker(item)}
+      </div>`;
+    }
+
+    const unit = days === 1 ? "يوم متبقٍ" : "أيام متبقية";
+    return `<div class="exam-countdown-badge ${typeClass}">
       <span class="exam-countdown-label">${appointmentKind(item)}</span>
-      <strong class="exam-countdown-number">${value}</strong>
+      <strong class="exam-countdown-number">${numberText(days)}</strong>
       <span class="exam-countdown-unit">${unit}</span>
-    </span>`;
+    </div>`;
   }).join("");
 
-  return `<aside class="exam-countdown" aria-label="الأيام المتبقية للامتحانات">${badges}</aside>`;
+  return `<aside class="exam-countdown" aria-label="العد التنازلي وحالة الامتحانات">${badges}</aside>`;
 }
 
 function renderLegacyNotice() {
@@ -1215,6 +1262,30 @@ form.addEventListener("change", (event) => {
 });
 
 pageContent.addEventListener("change", (event) => {
+  const examOutcomeInput = event.target.closest("[data-action=set-exam-outcome]");
+  if (examOutcomeInput instanceof HTMLInputElement) {
+    if (mutationInProgress) return;
+    const appointment = getRecord("appointment", examOutcomeInput.dataset.id);
+    const outcome = examOutcomeInput.dataset.status;
+    const today = new Date().toISOString().slice(0, 10);
+    if (!appointment || appointmentType(appointment) === "personal"
+      || !["submitted", "failed"].includes(outcome) || appointment.date > today) {
+      showNotice("يمكن تسجيل حالة الامتحان ابتداءً من يوم الامتحان.", true);
+      renderApp();
+      return;
+    }
+    const updatedAppointment = {
+      ...appointment,
+      examOutcome: outcome,
+      updatedAt: new Date().toISOString()
+    };
+    runMutation(
+      () => updateAppointment(updatedAppointment),
+      outcome === "submitted" ? "تم تسجيل أنك قدّمت الامتحان." : "تم تسجيل حالة الرسوب."
+    );
+    return;
+  }
+
   const sectionInput = event.target.closest("[data-action=toggle-lecture-section-enabled]");
   if (sectionInput instanceof HTMLInputElement) {
     const subject = getSubject(getCurrentSubjectId());
