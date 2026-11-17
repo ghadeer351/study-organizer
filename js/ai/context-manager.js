@@ -7,6 +7,7 @@ function normalize(value = "") {
     .replace(/[أإآ]/g, "ا")
     .replace(/ة/g, "ه")
     .replace(/ى/g, "ي")
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -25,6 +26,15 @@ function selectRelevant(records, query, getValues, limit = MAX_CONTEXT_LECTURES,
   return (matches.length ? matches : fallback ? ranked : []).slice(0, limit).map((item) => item.record);
 }
 
+const LECTURE_ORDINALS = new Map([["الاول",1],["الاولى",1],["الثاني",2],["الثانيه",2],["الثالث",3],["الثالثه",3],["الرابع",4],["الرابعه",4],["الخامس",5],["الخامسه",5],["السادس",6],["السادسه",6],["السابع",7],["السابع",7],["الثامن",8],["الثامنه",8],["التاسع",9],["التاسعه",9],["العاشر",10],["العاشره",10]]);
+
+function lectureOrdinal(question) {
+  const q = normalize(question).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const numeric = q.match(/(?:المحاضره|محاضره|lecture)\s*(\d{1,2})/i);
+  if (numeric) return Number(numeric[1]);
+  return [...LECTURE_ORDINALS.entries()].find(([word]) => q.split(" ").includes(word))?.[1] || null;
+}
+
 function intentFor(question) {
   const q = normalize(question);
   return {
@@ -32,7 +42,7 @@ function intentFor(question) {
     lectures: /محاضر|راجع|متقن|درست|دراسه|حاله|محتوي|لخص|لخصلي|اشرح|استخرج|اسئله/.test(q),
     grades: /علام|درج|معدل|تقييم|نتيج/.test(q),
     documents: /ملف|pdf|لخص|تلخيص|اشرح|محتوي|داخل|استخرج|اسئله|اقرا|اقرأ/.test(q),
-    broad: /تقدم|ملخص|احصائ|كل|جميع|خطه|خطة/.test(q)
+    broad: /تقدم|احصائ|كل|جميع|خطه/.test(q)
   };
 }
 
@@ -48,7 +58,15 @@ export function buildRelevantAIContext({ question, state, conversation = [], doc
   const matchedSubjectIds = new Set(state.subjects.filter((subject) => scoreRecord(question, [subject.name, subject.code, subject.description]) > 0).map((item) => item.id));
   const relevantSubjectIds = matchedSubjectIds.size ? matchedSubjectIds : new Set(state.subjects.map((item) => item.id));
   let selectedLectures = [];
-  if (intent.broad) selectedLectures = state.lectures.slice(0, MAX_CONTEXT_LECTURES);
+  const ordinal = lectureOrdinal(question);
+  if (ordinal) {
+    const candidates = state.lectures.filter((item) => matchedSubjectIds.size
+      ? matchedSubjectIds.has(item.subjectId)
+      : state.subjects.length === 1);
+    const sorted = [...candidates].sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
+    const numbered = sorted.find((item) => new RegExp("(^|\\D)" + ordinal + "(\\D|$)").test(normalize(item.title)));
+    selectedLectures = numbered ? [numbered] : sorted[ordinal - 1] ? [sorted[ordinal - 1]] : [];
+  } else if (intent.broad) selectedLectures = state.lectures.slice(0, MAX_CONTEXT_LECTURES);
   else if (/تحتاج مراجعه|راجع/.test(normalize(question))) selectedLectures = state.lectures.filter((item) => item.status === "needsReview");
   else if (/متقن/.test(normalize(question))) selectedLectures = state.lectures.filter((item) => item.status === "mastered");
   else if (/لم ابدا|ما درست|لسا ما|ما بلشت/.test(normalize(question))) selectedLectures = state.lectures.filter((item) => item.status === "notStarted");
