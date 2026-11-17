@@ -183,12 +183,21 @@ async function inspectLectureDirectory(directory) {
   return { files, directories };
 }
 
-export async function importFilesFromDirectory({ subjects, lectures, attachedLectureIds = [] }) {
-  const root = await getSetting(IMPORT_ROOT_SETTING_KEY);
+export async function importFilesFromDirectory({ rootHandle, subjects, lectures, attachedLectureIds = [] }) {
+  const root = rootHandle;
   if (!root || root.kind !== "directory") {
     throw new Error("اربط مجلد الملفات أولاً، ثم اضغط «استيراد الملفات».");
   }
-  await ensureWritePermission(root);
+  if (typeof root.requestPermission !== "function") {
+    throw new Error("تعذّر طلب صلاحية الوصول للمجلد. أعد ربط المجلد من Chrome أو Edge.");
+  }
+
+  // Request access immediately from the button's user gesture, before any IndexedDB awaits.
+  const permissionRequest = root.requestPermission({ mode: "readwrite" });
+  const permission = await permissionRequest;
+  if (permission !== "granted") {
+    throw new Error("لم يتم منح StudyFlow صلاحية الوصول إلى المجلد. اسمح بالوصول ثم أعد المحاولة.");
+  }
 
   const prepared = await prepareFolderStructure(root, subjects, lectures);
   const attached = new Set(attachedLectureIds);
