@@ -873,24 +873,6 @@ async function runFolderImport() {
   }
 }
 
-function renderFolderImportReport(report) {
-  const details = [
-    ...report.conflicts.map((item) => `<li><strong>${escapeHTML(item.subject ? `${item.subject} — ${item.lecture}` : item.lecture)}</strong>: ${escapeHTML(item.reason)} الملفات: ${escapeHTML(item.items.join("، "))}</li>`),
-    ...report.errors.map((item) => `<li><strong>${escapeHTML(item.lecture)}</strong>: ${escapeHTML(item.reason)}</li>`)
-  ];
-  return `<div class="folder-import-report" role="status">
-    <strong>نتيجة آخر عملية استيراد</strong>
-    <div class="folder-import-stats">
-      <span>تم استيراد: ${numberText(report.imported)}</span>
-      <span>لديها مرفق مسبقاً: ${numberText(report.alreadyAttached)}</span>
-      <span>مجلدات فارغة: ${numberText(report.empty)}</span>
-      <span>تعارضات: ${numberText(report.conflicts.length)}</span>
-      <span>أخطاء: ${numberText(report.errors.length)}</span>
-    </div>
-    ${details.length ? `<details><summary>تفاصيل التجاوزات والأخطاء</summary><ul>${details.join("")}</ul></details>` : ""}
-  </div>`;
-}
-
 async function downloadDatabaseBackup() {
   if (backupOperationInProgress) return;
   backupOperationInProgress = true;
