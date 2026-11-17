@@ -1049,6 +1049,45 @@ async function extractTelegramFileText(file) {
   throw new Error("نوع الملف لا يدعم استخراج النص حالياً. يحتاج إلى مراجعة يدوية.");
 }
 
+function classifyTelegramLocally(message, subjectsContext) {
+  const haystack = normalizeTelegramText([
+    message.chatTitle, message.messageText, message.replyText,
+    message.fileName, message.fileText
+  ].filter(Boolean).join(" "));
+  const matches = subjectsContext.filter((subject) => {
+    const candidates = [subject.name, subject.code].map(normalizeTelegramText).filter((value) => value.length >= 3);
+    return candidates.some((candidate) => haystack.includes(candidate));
+  });
+  if (matches.length !== 1) {
+    return { status: "review", subjectId: "", type: "", source: "", lectureName: "", notes: "تعذّر استخدام Gemini بسبب بلوغ الحصة المجانية، ولم أتمكن من تحديد مادة واحدة بشكل مؤكد محلياً.", confidence: 0 };
+  }
+  const subject = matches[0];
+  const explicitType = /\b(practical|lab)\b|عملي|مختبر/.test(haystack) ? "practical"
+    : /\b(theory)\b|نظري/.test(haystack) ? "theory" : "";
+  const sections = (subject.enabledSections || []).filter((section) =>
+    !explicitType || section.type === explicitType
+  );
+  if (sections.length !== 1) {
+    return { status: "review", subjectId: subject.id, type: "", source: "", lectureName: "", notes: "تم تحديد المادة محلياً، لكن نوع المحاضرة أو مصدرها غير واضح دون Gemini.", confidence: 0 };
+  }
+  const section = sections[0];
+  const lectureName = String(message.fileName || "")
+    .replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 180);
+  if (!lectureName || normalizeTelegramText(lectureName).length < 3) {
+    return { status: "review", subjectId: subject.id, type: "", source: "", lectureName: "", notes: "تم تحديد المادة، لكن اسم الملف لا يكفي لتحديد عنوان المحاضرة دون Gemini.", confidence: 0 };
+  }
+  return {
+    status: "lecture", subjectId: subject.id, type: section.type, source: section.source,
+    lectureName, notes: "تم التصنيف محلياً لأن حصة Gemini المجانية مستنفدة؛ يرجى التحقق من العنوان.",
+    confidence: 0.9
+  };
+}
+
+function isGeminiQuotaError(error) {
+  return /quota|resource.?exhausted|rate.?limit|too many requests|429|free.?tier|limit.*(free|request|token)|الحصة|الحد المجاني/i
+    .test(String(error?.message || error || ""));
+}
+
 function telegramSubjectsContext() {
   return state.subjects.map((subject) => ({
     id: subject.id,
@@ -1201,14 +1240,24 @@ async function runTelegramImport(options = {}) {
           await markTelegramItemForReview(entry.id, "رسالة بلا نص أو مرفق قابل للتحليل.", token);
           review += 1; processed += 1; continue;
         }
-        const classification = await classifyTelegramLecture({
+        const classificationMessage = {
           chatTitle: entry.chat_title || entry.chat_id,
           messageText,
           replyText: String(entry.reply_to_text || "").slice(0, 4000),
           fileName: file?.name || entry.attachment?.name || "",
           fileText: extractedText.slice(0, 35000),
           messageDate: entry.date || ""
-        }, telegramSubjectsContext());
+        };
+        let classification;
+        try {
+          classification = await classifyTelegramLecture(classificationMessage, telegramSubjectsContext());
+        } catch (error) {
+          if (!isGeminiQuotaError(error)) throw error;
+          classification = classifyTelegramLocally(classificationMessage, telegramSubjectsContext());
+          if (classification.status !== "lecture" && report) {
+            report.textContent = "حصة Gemini المجانية مستنفدة. أُبقيت الملفات غير الواضحة للمراجعة، وسيُستكمل التصنيف عند عودة الخدمة.";
+          }
+        }
 
         if (classification.status === "not_lecture") {
           await acknowledgeTelegramItem(entry.id, token);
