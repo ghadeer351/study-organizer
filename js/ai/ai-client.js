@@ -125,7 +125,7 @@ export async function classifyTelegramLecture(message, subjectsContext) {
 
   let result;
   try {
-    result = JSON.parse(data.answer.trim().replace(/^\\x60\\x60\\x60(?:json)?\\s*/i, "").replace(/\\s*\\x60\\x60\\x60$/, ""));
+    result = JSON.parse(data.answer.trim().replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, ""));
   } catch {
     throw new Error("تعذّر قراءة نتيجة تصنيف رسالة تيليجرام.");
   }
