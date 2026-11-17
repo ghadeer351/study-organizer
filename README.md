@@ -59,6 +59,7 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - `js/ai/pdf-extractor.js` — PDF.js text extraction
 - `js/ai/storage-manager.js` — browser storage diagnostics
 - `js/ai/activity-manager.js` — local action activity history
+- `telegram-sync/` — optional local Telegram account connector (currently collection/queue foundation; StudyFlow/Gemini import integration is the next phase)
 - `js/backup.js` — complete database backup and restore
 - `js/progress.js` — progress calculations and lecture status helpers
 - `js/navigation.js` — in-app navigation
@@ -68,3 +69,8 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 ## Author
 
 **Ghadeer Debo** — [GitHub](https://github.com/ghadeer351)
+
+
+## Optional local Telegram account sync
+
+The `telegram-sync/` companion is separate from the existing StudyFlow Inbox folder importer. It runs on the user's computer, binds only to loopback, and records a per-group baseline on first activation so older Telegram messages are not imported. See [telegram-sync/README.md](telegram-sync/README.md). The current phase collects new messages and attachments into a local queue; Gemini classification and browser-to-IndexedDB import are not yet connected.
