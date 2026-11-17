@@ -26,6 +26,7 @@ import {
   updateAppointment,
   updateSubject
 } from "./storage.js";
+import { createDatabaseBackup, restoreDatabaseBackup } from "./backup.js";
 import {
   getLectureCounts,
   getNextLectureStatus,
@@ -60,6 +61,7 @@ let noticeTimer;
 const openedFileUrls = new Set();
 const exportedPdfUrls = new Map();
 let pdfExportInProgress = false;
+let backupOperationInProgress = false;
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -424,6 +426,14 @@ function renderDashboard() {
   return `<section class="page-view dashboard-view" id="dashboard" aria-labelledby="page-title">
     ${renderTimoWelcome()}
     <header class="page-heading"><div><p class="eyebrow">مساحة الدراسة الشخصية</p><h1 id="page-title">رحلتي الدراسية</h1><p class="page-subtitle">تابع تقدمك وأنجز موادك خطوة بخطوة.</p></div><span class="heading-mark" aria-hidden="true">${iconBook()}</span></header>
+    <div class="database-backup-tools">
+      <div class="database-backup-copy"><strong>نسخة احتياطية لبياناتك</strong><span>تشمل المواد والمحاضرات والدرجات والمواعيد وجميع الملفات المرفقة.</span></div>
+      <div class="database-backup-actions">
+        <button class="button button-secondary button-small" type="button" data-action="export-database-backup">تنزيل نسخة احتياطية</button>
+        <button class="button button-secondary button-small" type="button" data-action="choose-database-backup">استعادة نسخة</button>
+        <input class="visually-hidden" type="file" accept=".json,application/json" data-database-backup-file aria-label="اختيار ملف النسخة الاحتياطية">
+      </div>
+    </div>
     ${renderLegacyNotice()}
     ${renderSummary()}
     <section class="subjects-section" id="subjects-section" aria-labelledby="subjects-heading">
@@ -782,6 +792,49 @@ function closeDialog() {
   if (dialog.open) dialog.close();
 }
 
+async function downloadDatabaseBackup() {
+  if (backupOperationInProgress) return;
+  backupOperationInProgress = true;
+  showNotice("جارٍ تجهيز نسخة احتياطية كاملة، وقد يستغرق ذلك بعض الوقت...");
+  try {
+    const backup = await createDatabaseBackup();
+    const file = new Blob([JSON.stringify(backup)], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `StudyFlow-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    showNotice(`تم تجهيز النسخة الاحتياطية وتنزيلها بنجاح (${(file.size / (1024 * 1024)).toFixed(1)} MB). احتفظ بها في مكان آمن خارج مجلد المشروع.`);
+  } catch (error) {
+    showNotice(error.message || "تعذّر إنشاء النسخة الاحتياطية.", true);
+  } finally {
+    backupOperationInProgress = false;
+  }
+}
+
+async function restoreDatabaseBackupFromFile(file) {
+  if (!file || backupOperationInProgress) return;
+  const confirmed = confirm("تنبيه مهم: استعادة النسخة ستستبدل جميع بيانات StudyFlow الحالية على هذا المتصفح، بما فيها الملفات المرفقة. لا يمكن التراجع عن ذلك. هل أنشأت نسخة احتياطية من البيانات الحالية وتريد المتابعة؟");
+  if (!confirmed) return;
+
+  backupOperationInProgress = true;
+  showNotice("جارٍ التحقق من النسخة الاحتياطية واستعادة البيانات...");
+  try {
+    const backup = JSON.parse(await file.text());
+    const result = await restoreDatabaseBackup(backup);
+    await loadData();
+    renderApp();
+    showNotice(`تمت الاستعادة بنجاح: ${numberText(result.restoredRecords)} سجل من ${numberText(result.restoredStores)} أقسام.`);
+  } catch (error) {
+    showNotice(error.message || "تعذّرت استعادة النسخة الاحتياطية. لم يتم اعتماد التغييرات غير المكتملة.", true);
+  } finally {
+    backupOperationInProgress = false;
+  }
+}
+
 function downloadLegacyArchive() {
   const data = JSON.stringify(state.legacyRecords, null, 2);
   const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
@@ -1082,6 +1135,8 @@ document.addEventListener("click", (event) => {
       : outcome === "failed" ? "تم تسجيل حالة الرسوب." : "تم إلغاء تحديد حالة الامتحان.";
     runMutation(() => updateAppointment(updatedAppointment), message);
   }
+  else if (action === "export-database-backup") downloadDatabaseBackup();
+  else if (action === "choose-database-backup") pageContent.querySelector("[data-database-backup-file]")?.click();
   else if (action === "close-dialog") closeDialog();
   else if (action === "choose-attachment") form.elements.namedItem("attachment")?.click();
   else if (action === "choose-subject-course-file") pageContent.querySelector(`[data-subject-course-file="${CSS.escape(subjectId)}"]`)?.click();
@@ -1276,6 +1331,13 @@ form.addEventListener("change", (event) => {
 });
 
 pageContent.addEventListener("change", (event) => {
+  const backupInput = event.target.closest("[data-database-backup-file]");
+  if (backupInput instanceof HTMLInputElement) {
+    const file = backupInput.files?.[0];
+    backupInput.value = "";
+    if (file) restoreDatabaseBackupFromFile(file);
+    return;
+  }
   const sectionInput = event.target.closest("[data-action=toggle-lecture-section-enabled]");
   if (sectionInput instanceof HTMLInputElement) {
     const subject = getSubject(getCurrentSubjectId());
