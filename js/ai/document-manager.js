@@ -78,6 +78,7 @@ export async function getRelevantLectureDocuments(question, state) {
     if (!attachment?.blob) continue;
     const file = attachment.blob;
     if (!cached || cached.fileName !== attachment.fileName || cached.sourceSize !== file.size) {
+      if (!/\.pdf$/i.test(attachment.fileName || "") && file.size > 5 * 1024 * 1024) throw new Error("حجم الملف النصي أكبر من حد المعالجة الآمن (5 ميغابايت).");
       const extracted = /\.pdf$/i.test(attachment.fileName || "")
         ? await extractPdfText(file)
         : { text: (await file.text()).slice(0, 800000), pagesExtracted: 0, totalPages: 0, truncated: file.size > 800000 };
