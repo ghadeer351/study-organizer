@@ -4794,34 +4794,6 @@ html {
 @media (max-width: 560px) { .dashboard-heading-actions { gap: 0.4rem; } .dashboard-import-shortcut { min-height: 2.15rem; padding: 0.3rem 0.55rem; font-size: 0.72rem; } }
 
 
-/* Academic warning centre */
-.alerts-overview { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.8rem; margin-bottom:1rem; }
-.alert-overview-card { display:flex; align-items:center; justify-content:space-between; gap:.6rem; padding:1rem 1.1rem; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--surface); box-shadow:var(--shadow-card); color:var(--text-secondary); font-size:.85rem; font-weight:650; }
-.alert-overview-card strong { color:var(--navy); font-size:1.55rem; }
-.alert-overview-card .alert-number-critical { color:var(--rose); }
-.alert-overview-card .alert-number-warning { color:var(--amber); }
-.alerts-explainer { margin-bottom:1.1rem; padding:1rem 1.1rem; border:1px solid #bfdbfe; border-radius:var(--radius-md); background:#eff6ff; color:#1e3a8a; }
-.alerts-explainer strong { font-size:.9rem; }
-.alerts-explainer p { margin-top:.2rem; font-size:.82rem; }
-.alerts-explainer small { display:block; margin-top:.55rem; color:#475569; font-size:.73rem; }
-.alerts-list { display:grid; gap:.8rem; }
-.academic-alert { padding:1rem 1.1rem; border:1px solid var(--border); border-inline-start:4px solid var(--amber); border-radius:var(--radius-md); background:var(--surface); box-shadow:var(--shadow-card); }
-.academic-alert.alert-critical { border-inline-start-color:var(--rose); }
-.academic-alert-top { display:flex; align-items:center; justify-content:space-between; gap:.7rem; margin-bottom:.45rem; }
-.alert-severity { padding:.15rem .55rem; border-radius:99px; background:var(--amber-soft); color:#92400e; font-size:.7rem; font-weight:750; }
-.alert-critical .alert-severity { background:var(--rose-soft); color:#991b1b; }
-.alert-subject { color:var(--text-muted); font-size:.76rem; font-weight:700; }
-.academic-alert h2 { color:var(--text); font-size:1.02rem; }
-.alert-detail { margin-top:.25rem; color:var(--text-secondary); font-size:.84rem; }
-.alert-advice { margin:.75rem 0; padding:.7rem .85rem; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); background:var(--surface-raised); }
-.alert-advice strong { color:var(--green); font-size:.78rem; }
-.alert-advice p { margin-top:.15rem; color:var(--text); font-size:.82rem; }
-.alerts-clear { display:grid; justify-items:center; gap:.4rem; padding:2.5rem 1rem; border:1px solid #86efac; border-radius:var(--radius-md); background:#f0fdf4; text-align:center; }
-.alerts-clear > span { display:grid; width:2.8rem; height:2.8rem; place-items:center; border-radius:50%; background:#dcfce7; color:#15803d; font-size:1.5rem; }
-.alerts-clear h2 { color:#166534; font-size:1.1rem; }
-.alerts-clear p { max-width:38rem; color:#475569; font-size:.84rem; }
-@media (max-width:700px) { .alerts-overview { grid-template-columns:1fr; } .alert-overview-card { padding:.7rem .9rem; } }
-
 /* Clear, compact days-remaining indicator directly beneath each exam date. */
 .schedules-view .exam-appointment-row .exam-days-remaining {
   display: inline-flex;
@@ -5087,4 +5059,12 @@ html {
   .timo-page .chat-suggestions { gap:.35rem; }
 }
 
+.timo-chat-avatar img,.chat-avatar img { display:block; width:100%; height:100%; object-fit:cover; border-radius:inherit; }
+
+/* Timo assistant name badge */
+.timo-chat-title-group { display:flex; align-items:center; flex-wrap:wrap; gap:.25rem .5rem; }
+.timo-chat-title-group h2 { margin:0; }
+.timo-name-badge { display:inline-flex; align-items:center; padding:.16rem .55rem; border:1px solid #99f6e4; border-radius:999px; background:#ccfbf1; color:#0f766e; font-size:.72rem; font-weight:800; line-height:1.5; vertical-align:middle; }
+.timo-chat-title-group p { flex-basis:100%; }
+.timo-page-badge { margin-inline-start:.35rem; transform:translateY(-.12rem); }
 .timo-chat-avatar img,.chat-avatar img { display:block; width:100%; height:100%; object-fit:cover; border-radius:inherit; }
