@@ -1116,7 +1116,7 @@ async function runTelegramImport(options = {}) {
     for (const entry of items) {
       try {
         const messageText = String(entry.text || "").slice(0, 12000);
-        const hasLectureClue = /(محاضرة|محاضره|درس|lecture|pdf|ملف|مرفق|نظري|عملي|lab|slides|سلايدات)/i.test(messageText);
+        const hasLectureClue = /(محاضرة|محاضره|درس|lecture|pdf|ملف|مرفق|نظري|عملي|lab|slides|سلايدات)/i.test(`${messageText} ${entry.attachment?.name || ""}`);
         if (entry.attachment?.status === "unsupported") {
           if (!hasLectureClue) {
             await acknowledgeTelegramItem(entry.id, token);
@@ -1833,6 +1833,10 @@ document.addEventListener("click", async (event) => {
     input.value = "";
     showNotice("تم حفظ رمز الاتصال محلياً في قاعدة بيانات StudyFlow.");
     void runTelegramImport({ quiet: true });
+    clearInterval(telegramSyncTimer);
+    telegramSyncTimer = setInterval(() => {
+      if (document.visibilityState === "visible") void runTelegramImport({ quiet: true });
+    }, 60000);
     return;
   }
   if (action === "clear-telegram-token") {
