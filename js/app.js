@@ -122,7 +122,7 @@ function defaultLectureTitle(subjectId, type, source = "doctor") {
     const match = title.match(numberPattern);
     return match ? Math.max(highest, Number(toAsciiDigits(match[1]))) : highest;
   }, 0);
-  let nextNumber = highestNumber + 1;
+  let nextNumber = highestNumber > 0 ? highestNumber + 1 : existingTitles.length + 1;
   while (existingTitles.includes(`${prefix} ${nextNumber}`)) nextNumber += 1;
   return `${prefix} ${nextNumber}`;
 }
