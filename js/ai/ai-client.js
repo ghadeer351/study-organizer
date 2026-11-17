@@ -20,6 +20,7 @@ export async function askStudyFlowAI(question, context) {
     '6) delete_lecture: args={"lectureId":"معرّف موجود حرفياً من السياق"}',
     '7) update_exam: args={"appointmentId":"معرّف امتحان موجود","date":"YYYY-MM-DD","time":"HH:MM أو نص فارغ","location":"اختياري","details":"اختياري"}',
     '8) delete_exam: args={"appointmentId":"معرّف امتحان موجود"}',
+    '9) batch: args={"actions":[{"name":"اسم عملية مسموحة","args":{}},{"name":"اسم عملية مسموحة","args":{}}]} لتنفيذ 2-5 عمليات معروفة بالترتيب بعد تأكيد واحد.',
     "لا تخترع أي معرّف. إذا لم تستطع تحديد سجل واحد بشكل قاطع فأعد clarification. لا تنفذ أكثر من عملية واحدة في الاستجابة. لا تعتبر العملية منفذة؛ التطبيق هو من ينفذها بعد التحقق، والحذف يتطلب تأكيداً.",
     "لا تحول السؤال المعلوماتي إلى action.",
     "",
