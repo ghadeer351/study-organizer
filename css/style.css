@@ -5002,3 +5002,57 @@ html {
   .command-form { flex-direction:column; }
   .command-form .button { width:100%; }
 }
+
+
+/* Dashboard and Timo chat refresh */
+.dashboard-page-heading { align-items:center; margin-bottom:1.15rem; }
+.dashboard-page-heading h1 { margin:0; font-size:clamp(1.8rem,3vw,2.35rem); letter-spacing:-.035em; }
+.dashboard-import-shortcut { min-height:2.55rem; padding-inline:1rem; border-color:#bfdbfe; background:#fff; color:#1d4ed8; font-weight:700; }
+.summary-grid { gap:.8rem; margin-bottom:1.55rem; }
+.summary-card { min-height:7.6rem; padding:1rem 1.05rem; }
+.summary-label { font-size:.88rem; }
+.summary-value { margin-top:.28rem; font-size:clamp(1.65rem,2.4vw,2rem); line-height:1.2; }
+.summary-progress { margin-top:.55rem; height:.5rem; }
+.timo-chat-panel { display:grid; grid-template-rows:auto minmax(16rem,25rem) auto auto auto; gap:.85rem; margin:0 0 2rem; padding:1rem; border:1px solid #cbd5e1; border-radius:1.1rem; background:#fff; box-shadow:0 8px 28px rgb(30 58 138 / 7%); }
+.timo-chat-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.15rem .15rem .85rem; border-bottom:1px solid #e2e8f0; }
+.timo-chat-identity { display:flex; align-items:center; gap:.7rem; }
+.timo-chat-avatar,.chat-avatar { display:grid; flex:0 0 auto; place-items:center; border-radius:50%; background:#1e3a8a; color:#fff; font-weight:800; direction:ltr; }
+.timo-chat-avatar { width:2.65rem; height:2.65rem; box-shadow:0 0 0 4px #eff6ff; }
+.timo-chat-identity h2 { color:#172554; font-size:1.05rem; line-height:1.35; }
+.timo-chat-identity p { margin-top:.1rem; color:#64748b; font-size:.75rem; }
+.chat-status { display:inline-flex; align-items:center; gap:.4rem; color:#166534; font-size:.72rem; font-weight:700; }
+.chat-messages { display:flex; flex-direction:column; gap:.9rem; overflow-y:auto; padding:.9rem .4rem; scroll-behavior:smooth; }
+.chat-message { display:flex; align-items:flex-end; gap:.55rem; max-width:min(88%,48rem); }
+.chat-message-user { align-self:flex-start; }
+.chat-message-assistant { align-self:flex-end; }
+.chat-avatar { width:1.9rem; height:1.9rem; font-size:.75rem; }
+.chat-bubble { min-width:0; padding:.7rem .9rem; border:1px solid #dbeafe; border-radius:.9rem .9rem .9rem .2rem; background:#eff6ff; color:#1e293b; }
+.chat-message-user .chat-bubble { border-color:#cbd5e1; border-radius:.9rem .9rem .2rem .9rem; background:#f1f5f9; }
+.chat-speaker { display:block; margin-bottom:.22rem; color:#1d4ed8; font-size:.7rem; font-weight:800; }
+.chat-message-user .chat-speaker { color:#475569; }
+.chat-bubble p { color:#1e293b; font-size:.86rem; line-height:1.85; white-space:pre-wrap; overflow-wrap:anywhere; }
+.chat-pending .chat-bubble p { color:#64748b; }
+.chat-suggestions { display:flex; flex-wrap:wrap; gap:.45rem; }
+.chat-suggestions button { min-height:2rem; padding:.35rem .7rem; border:1px solid #bfdbfe; border-radius:99px; background:#f8fbff; color:#1e40af; font:inherit; font-size:.72rem; cursor:pointer; transition:.15s ease; }
+.chat-suggestions button:hover { border-color:#2563eb; background:#dbeafe; }
+.chat-composer { align-items:center; padding:.4rem; border:1px solid #cbd5e1; border-radius:.85rem; background:#f8fafc; }
+.chat-composer:focus-within { border-color:#2563eb; box-shadow:0 0 0 3px rgb(37 99 235 / 10%); }
+.chat-composer .command-input-wrap { border:0; background:transparent; }
+.chat-composer .command-input-wrap:focus-within { box-shadow:none; }
+.chat-composer .command-input-wrap input { min-height:2.75rem; font-size:.88rem; }
+.chat-composer .button { min-height:2.65rem; padding-inline:1rem; }
+.chat-privacy-note { color:#64748b; font-size:.68rem; }
+@media (max-width:560px) {
+ .dashboard-page-heading { gap:.6rem; }
+ .dashboard-page-heading h1 { font-size:1.55rem; }
+ .dashboard-import-shortcut { min-height:2.2rem; padding-inline:.6rem; font-size:.7rem; }
+ .summary-card { min-height:7rem; }
+ .summary-label { font-size:.72rem; }
+ .summary-value { font-size:1.55rem; }
+ .timo-chat-panel { gap:.65rem; padding:.7rem; }
+ .chat-messages { min-height:17rem; max-height:25rem; padding:.6rem .1rem; }
+ .chat-message { max-width:96%; }
+ .chat-bubble p { font-size:.8rem; }
+ .chat-composer { flex-direction:row; }
+ .chat-composer .button { width:auto; min-height:2.45rem; padding-inline:.7rem; font-size:.75rem; }
+}
