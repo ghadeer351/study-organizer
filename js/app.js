@@ -1050,18 +1050,33 @@ function telegramSubjectsContext() {
   }));
 }
 
-function isTelegramDuplicate(item, subjectId, type, source, file) {
-  if (file && state.attachments.some((attachment) =>
-    attachment.fileName === file.name && attachment.size === file.size
-    && state.lectures.some((lecture) => lecture.id === attachment.lectureId
-      && lecture.subjectId === subjectId && lecture.type === type && lectureSource(lecture) === source))) return true;
-  const candidateName = normalizeTelegramText(item.lectureName || "");
-  if (!candidateName) return false;
-  return state.lectures.some((lecture) => lecture.telegramSource?.chatId === item.chat_id
-    && String(lecture.telegramSource?.messageId) === String(item.message_id))
-    || state.lectures.some((lecture) => lecture.subjectId === subjectId && lecture.type === type
-      && lectureSource(lecture) === source
-      && normalizeTelegramText(lecture.description || "").includes(candidateName));
+async function hashTelegramFile(file) {
+  if (!globalThis.crypto?.subtle) return "";
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function isTelegramDuplicate(entry, classification, subjectId, type, source, file) {
+  if (state.lectures.some((lecture) => lecture.telegramSource?.chatId === String(entry.chat_id)
+    && String(lecture.telegramSource?.messageId) === String(entry.message_id))) return true;
+  const candidateName = normalizeTelegramText(classification.lectureName || "");
+  if (file) {
+    const fileHash = await hashTelegramFile(file);
+    const candidates = state.attachments.filter((attachment) => attachment.size === file.size);
+    for (const attachment of candidates) {
+      const lecture = state.lectures.find((item) => item.id === attachment.lectureId);
+      if (!lecture || lecture.subjectId !== subjectId || lecture.type !== type || lectureSource(lecture) !== source) continue;
+      if (!fileHash) {
+        if (attachment.fileName === file.name) return true;
+        continue;
+      }
+      const stored = await getLectureAttachment(lecture.id);
+      if (stored?.blob && await hashTelegramFile(stored.blob) === fileHash) return true;
+    }
+  }
+  return Boolean(candidateName && state.lectures.some((lecture) => lecture.subjectId === subjectId
+    && lecture.type === type && lectureSource(lecture) === source
+    && normalizeTelegramText(lecture.description || "").includes(candidateName)));
 }
 
 async function refreshTelegramReviewPanel(token) {
@@ -1140,7 +1155,7 @@ async function runTelegramImport(options = {}) {
           await markTelegramItemForReview(entry.id, reason, token);
           review += 1; processed += 1; continue;
         }
-        if (isTelegramDuplicate(classification, subject.id, classification.type, classification.source, file)) {
+        if (await isTelegramDuplicate(entry, classification, subject.id, classification.type, classification.source, file)) {
           await acknowledgeTelegramItem(entry.id, token);
           duplicates += 1; processed += 1; continue;
         }
@@ -1153,7 +1168,7 @@ async function runTelegramImport(options = {}) {
         const record = {
           id: makeId(),
           subjectId: subject.id,
-          title: defaultLectureTitle(subject.id, classification.type, classification.source),
+          title: `محاضرة ${getSubjectLectures(subject.id, state.lectures).length + 1}`,
           type: classification.type,
           source: classification.source,
           status: "notStarted",
