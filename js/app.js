@@ -1031,10 +1031,10 @@ function normalizeTelegramText(value = "") {
 
 async function extractTelegramFileText(file) {
   const name = file.name.toLowerCase();
-  if (/\.pdf$/.test(name)) return (await extractPdfText(file, { maxPages: 60, maxCharacters: 90000 })).text;
+  if (/\.pdf$/.test(name)) return (await extractPdfText(file, { maxPages: 40, maxCharacters: 35000 })).text;
   if (/\.(txt|md|csv|json|xml)$/.test(name)) {
     if (file.size > 5 * 1024 * 1024) throw new Error("الملف النصي أكبر من حد التحليل (5 ميغابايت).");
-    return (await file.text()).slice(0, 90000);
+    return (await file.text()).slice(0, 35000);
   }
   throw new Error("نوع الملف لا يدعم استخراج النص حالياً. يحتاج إلى مراجعة يدوية.");
 }
@@ -1047,10 +1047,9 @@ function telegramSubjectsContext() {
     code: subject.code || "",
     enabledSections: LECTURE_SECTIONS.filter((section) => getSectionSettings(subject)[section.id])
       .map((section) => ({ source: section.source, type: section.type, label: section.label })),
-    existingLectures: getSubjectLectures(subject.id, state.lectures).map((lecture) => ({
-      title: lecture.title, type: lecture.type, source: lectureSource(lecture),
-      notes: lecture.description || ""
-    }))
+    existingLectureCount: getSubjectLectures(subject.id, state.lectures).length,
+    existingLectureExamples: getSubjectLectures(subject.id, state.lectures).slice(0, 8)
+      .map((lecture) => ({ title: lecture.title, type: lecture.type, source: lectureSource(lecture) }))
   }));
 }
 
@@ -1161,7 +1160,7 @@ async function runTelegramImport(options = {}) {
           chatTitle: entry.chat_title || entry.chat_id,
           messageText,
           fileName: file?.name || entry.attachment?.name || "",
-          fileText: extractedText.slice(0, 90000),
+          fileText: extractedText.slice(0, 35000),
           messageDate: entry.date || ""
         }, telegramSubjectsContext());
 
