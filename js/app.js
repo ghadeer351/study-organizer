@@ -40,10 +40,14 @@ import {
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
 import { askStudyFlowAI } from "./ai/ai-client.js";
+import { buildRelevantAIContext } from "./ai/context-manager.js";
+import { loadChatHistory, appendChatHistory, getConversationContext, clearChatHistory } from "./ai/memory-manager.js";
+import { getRelevantLectureDocuments } from "./ai/document-manager.js";
+import { getStorageReport, formatBytes } from "./ai/storage-manager.js";
 
 const TIMO_LOGO_URL = new URL("../timo-logo.svg", import.meta.url).href;
 
-const chatHistory = (() => { try { const saved = JSON.parse(localStorage.getItem("studyFlowTimoChat") || "[]"); return Array.isArray(saved) ? saved.filter((item) => item && ["user", "assistant"].includes(item.role) && typeof item.text === "string").slice(-80) : []; } catch { return []; } })();
+const chatHistory = loadChatHistory();
 
 const state = {
   subjects: [],
@@ -1505,8 +1509,7 @@ document.addEventListener("click", (event) => {
   const { action, id, type, source, subjectId } = button.dataset;
   if (action === "clear-timo-chat") {
     if (!window.confirm("هل أنت متأكد من حذف سجل محادثة تيمو بالكامل؟ لا يمكن التراجع عن هذا الإجراء.")) return;
-    chatHistory.length = 0;
-    saveChatHistory();
+    clearChatHistory(chatHistory);
     renderChatMessages();
     return;
   }
@@ -1651,58 +1654,18 @@ document.addEventListener("click", (event) => {
   } else if (action === "export-legacy") downloadLegacyArchive();
 });
 
-function buildAIContext() {
-  const subjectNames = new Map(state.subjects.map((subject) => [subject.id, subject.name]));
-  const statusCounts = Object.fromEntries(LECTURE_STATUSES.map((item) => [
-    item.id,
-    state.lectures.filter((lecture) => lecture.status === item.id).length
-  ]));
-  return {
-    generatedAt: new Date().toISOString(),
-    statistics: {
-      subjects: state.subjects.length,
-      lectures: state.lectures.length,
-      lectureStatuses: statusCounts,
-      completedPercent: state.lectures.length ? Math.round((statusCounts.mastered / state.lectures.length) * 100) : 0,
-      grades: state.subjects.length
-    },
-    subjects: state.subjects.map((subject) => ({
-      id: subject.id,
-      name: subject.name,
-      code: subject.code || "",
-      description: subject.description || "",
-      theoryGrade: subject.theoryGrade ?? null,
-      practicalGrade: subject.practicalGrade ?? null
-    })),
-    lectures: state.lectures.map((lecture) => ({
-      id: lecture.id,
-      subjectId: lecture.subjectId,
-      subject: subjectNames.get(lecture.subjectId) || "مادة غير معروفة",
-      title: lecture.title,
-      type: lecture.type === "practical" ? "عملي" : "نظري",
-      source: lecture.source === "library" ? "مكتبات" : "الدكتور",
-      statusId: lecture.status,
-      status: LECTURE_STATUSES.find((item) => item.id === lecture.status)?.label || lecture.status
-    })),
-    exams: state.appointments
-      .filter((item) => appointmentType(item) !== "personal")
-      .map((item) => ({
-        id: item.id,
-        subjectId: item.subjectId,
-        subject: subjectNames.get(item.subjectId) || "مادة غير معروفة",
-        kind: appointmentType(item),
-        title: appointmentTitle(item),
-        date: item.date || "",
-        time: item.time || "",
-        location: item.location || "",
-        details: item.details || ""
-      }))
-  };
+async function buildAIContext(question) {
+  const documentContents = await getRelevantLectureDocuments(question, state);
+  return buildRelevantAIContext({
+    question,
+    state,
+    conversation: getConversationContext(chatHistory.slice(0, -1)),
+    documentContents
+  });
 }
 
-function saveChatHistory() { try { localStorage.setItem("studyFlowTimoChat", JSON.stringify(chatHistory.slice(-80))); } catch {} }
 function renderChatMessages() { const box = document.querySelector("#chat-messages"); if (!box) return; const welcome = box.querySelector(".chat-message-assistant"); const welcomeHTML = welcome ? welcome.outerHTML : ""; const items = chatHistory.map((item) => `<article class="chat-message ${item.role === "user" ? "chat-message-user" : "chat-message-assistant"}">${item.role === "assistant" ? timoAvatarMarkup() : ""}<div class="chat-bubble"><span class="chat-speaker">${item.role === "user" ? "أنت" : "المساعد الذكي"}</span><p>${escapeHTML(item.text)}</p></div></article>`).join(""); box.innerHTML = welcomeHTML + items; box.scrollTop = box.scrollHeight; }
-function appendChatMessage(role, message) { chatHistory.push({ role, text: String(message), at: new Date().toISOString() }); if (chatHistory.length > 80) chatHistory.splice(0, chatHistory.length - 80); saveChatHistory(); renderChatMessages(); }
+function appendChatMessage(role, message) { appendChatHistory(chatHistory, role, message); renderChatMessages(); }
 function renderAICommandResult(title, message, isError = false) { appendChatMessage("assistant", isError ? title + ": " + message : message); }
 
 async function executeAIAction(action) {
@@ -1791,7 +1754,7 @@ async function handleAICommand(event) {
   appendChatMessage("user", question); input.value = ""; input.disabled = true; if (submitButton) submitButton.disabled = true;
   const pending = document.createElement("article"); pending.className = "chat-message chat-message-assistant chat-pending"; pending.innerHTML = `${timoAvatarMarkup()}<div class="chat-bubble"><span class="chat-speaker">المساعد الذكي</span><p>عم فكّر بالطلب...</p></div>`;
   document.querySelector("#chat-messages")?.append(pending);
-  try { const result = await askStudyFlowAI(question, buildAIContext()); pending.remove(); if (result.type === "answer") renderAICommandResult("المساعد الذكي", result.answer); else if (result.type === "clarification") renderAICommandResult("المساعد الذكي", result.question); else if (result.type === "action") { if (typeof result.message === "string" && result.message.trim()) renderAICommandResult("المساعد الذكي", result.message); await executeAIAction(result.action); } else throw new Error("نوع الاستجابة من المساعد غير معروف."); }
+  try { const context = await buildAIContext(question); const result = await askStudyFlowAI(question, context); pending.remove(); if (result.type === "answer") renderAICommandResult("المساعد الذكي", result.answer); else if (result.type === "clarification") renderAICommandResult("المساعد الذكي", result.question); else if (result.type === "action") { if (typeof result.message === "string" && result.message.trim()) renderAICommandResult("المساعد الذكي", result.message); await executeAIAction(result.action); } else throw new Error("نوع الاستجابة من المساعد غير معروف."); }
   catch (error) { pending.remove(); renderAICommandResult("المساعد الذكي", error.message || "حدث خطأ غير متوقع.", true); }
   finally { if (submitButton) submitButton.disabled = false; if (input) { input.disabled = false; input.focus(); } }
 }
