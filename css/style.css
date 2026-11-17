@@ -4392,7 +4392,7 @@ html {
   justify-content: center;
   gap: 0.16rem;
   color: #0f172a;
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   font-weight: 900;
   line-height: 1.25;
   text-align: center;
@@ -4444,12 +4444,12 @@ html {
     align-items: flex-start;
     justify-content: flex-start;
     text-align: start;
-    font-size: 1.25rem;
+    font-size: 1.1rem;
   }
 }
 @media (max-width: 420px) {
   .schedules-view .exam-appointment-row .appointment-row-main > .exam-subject-name {
-    font-size: 1.15rem;
+    font-size: 1rem;
   }
 }
 
