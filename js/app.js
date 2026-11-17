@@ -284,6 +284,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
       <div class="appointment-row-main">
         <strong class="exam-subject-name"><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
         <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatAppointmentDate(appointment.date)}</span>
+        ${appointment.date && dateDifference(new Date().toISOString().slice(0, 10), appointment.date) >= 0 ? renderAppointmentCountdown(appointment.date) : ""}
         <span class="appointment-time">🕒 ${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
         ${(appointment.details || appointment.location) ? `<button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div>` : ""}
       </div>
@@ -301,6 +302,16 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
 function remainingDaysLabel(date) {
   const days = dateDifference(new Date().toISOString().slice(0, 10), date);
   return days === 0 ? "اليوم" : days === 1 ? "غداً" : `${numberText(days)} يوم متبقٍ`;
+}
+
+function renderAppointmentCountdown(date) {
+  const days = dateDifference(new Date().toISOString().slice(0, 10), date);
+  if (days < 0) return "";
+  if (days === 0) {
+    return `<span class="exam-days-remaining is-today"><span class="exam-days-caption">موعد الامتحان</span><strong>اليوم</strong></span>`;
+  }
+  const unit = days === 1 ? "يوم" : "أيام";
+  return `<span class="exam-days-remaining" aria-label="باقي ${numberText(days)} ${unit} على الامتحان"><span class="exam-days-caption">باقي</span><strong>${numberText(days)}</strong><span class="exam-days-unit">${unit}</span></span>`;
 }
 
 function renderExamSummaryCard(label, appointment, icon, tone) {
