@@ -5056,3 +5056,33 @@ html {
  .chat-composer { flex-direction:row; }
  .chat-composer .button { width:auto; min-height:2.45rem; padding-inline:.7rem; font-size:.75rem; }
 }
+
+
+/* Timo dedicated chat page */
+.timo-page-heading { margin-bottom:1rem; }
+.timo-page-heading .eyebrow { color:#0f766e; font-weight:800; }
+.timo-page .timo-chat-panel { height:min(68vh, 44rem); min-height:34rem; grid-template-rows:auto minmax(0,1fr) auto auto auto; gap:.8rem; margin-bottom:1.25rem; padding:1.1rem; border:1px solid #93c5fd; background:linear-gradient(145deg,#ffffff 0%,#f0f7ff 100%); box-shadow:0 14px 38px rgb(30 64 175 / 11%); }
+.timo-page .timo-chat-header { padding:.25rem .25rem .9rem; border-color:#bfdbfe; }
+.timo-page .timo-chat-identity h2 { color:#123b83; font-size:1.15rem; }
+.timo-page .timo-chat-identity p { color:#475569; }
+.timo-page .timo-chat-avatar { width:3rem; height:3rem; background:transparent; box-shadow:0 0 0 4px #dbeafe; }
+.timo-avatar-img { display:block; width:100%; height:100%; object-fit:cover; border-radius:inherit; }
+.timo-page .chat-status { padding:.35rem .7rem; border:1px solid #99f6e4; border-radius:99px; background:#ccfbf1; color:#115e59; }
+.timo-page .chat-messages { gap:1rem; padding:1rem .65rem; }
+.timo-page .chat-bubble { border-color:#93c5fd; background:#dbeafe; box-shadow:0 2px 7px rgb(30 64 175 / 5%); }
+.timo-page .chat-message-user .chat-bubble { border-color:#99f6e4; background:#ccfbf1; }
+.timo-page .chat-speaker { color:#1d4ed8; }
+.timo-page .chat-message-user .chat-speaker { color:#0f766e; }
+.timo-page .chat-bubble p { color:#172554; line-height:1.9; }
+.timo-page .chat-avatar { background:transparent; padding:0; overflow:hidden; }
+.timo-page .chat-suggestions button { border-color:#7dd3fc; background:#e0f2fe; color:#075985; font-weight:700; }
+.timo-page .chat-suggestions button:hover { border-color:#0d9488; background:#ccfbf1; color:#115e59; }
+.timo-page .chat-composer { border:1.5px solid #60a5fa; background:#fff; box-shadow:0 3px 12px rgb(37 99 235 / 7%); }
+.timo-page .chat-composer:focus-within { border-color:#0d9488; box-shadow:0 0 0 4px rgb(13 148 136 / 13%); }
+.timo-page .chat-composer .button { background:linear-gradient(135deg,#1d4ed8,#0f766e); border-color:transparent; }
+.timo-page .chat-privacy-note { color:#475569; }
+@media (max-width:560px) {
+  .timo-page .timo-chat-panel { height:68vh; min-height:29rem; padding:.75rem; gap:.6rem; }
+  .timo-page .chat-messages { padding:.7rem .2rem; }
+  .timo-page .chat-suggestions { gap:.35rem; }
+}
