@@ -25,6 +25,7 @@ export async function extractPdfText(blob, options = {}) {
   if (!(blob instanceof Blob)) {
     throw new Error("الملف المحدد ليس ملف PDF صالحاً.");
   }
+  if (blob.size > 20 * 1024 * 1024) throw new Error("حجم ملف PDF أكبر من حد المعالجة الآمن (20 ميغابايت). الملف الأصلي محفوظ كما هو.");
   const maxPages = Math.max(1, Math.min(Number(options.maxPages) || 80, 150));
   const maxCharacters = Math.max(10000, Math.min(Number(options.maxCharacters) || 800000, 1500000));
   const pdfjs = await loadPdfJs();
