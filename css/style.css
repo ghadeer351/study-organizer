@@ -4061,3 +4061,12 @@ html {
     font-size: 0.72rem;
   }
 }
+
+
+/* Center the vertical timeline precisely in both RTL and LTR layouts. */
+.schedules-view .exam-gap::before {
+  inset-inline-start: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
