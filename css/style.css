@@ -4459,3 +4459,120 @@ html {
   overflow-wrap: normal;
   word-break: normal;
 }
+
+/* Requested refinements: schedule spacing, practical exam typography, and compact countdown cards. */
+.exam-summary-grid {
+  gap: 0.9rem;
+  margin-bottom: 1.45rem;
+}
+@media (max-width: 720px) {
+  .exam-summary-grid {
+    gap: 0.7rem;
+    margin-bottom: 1.25rem;
+  }
+}
+
+/* Slightly smaller typography in the practical-exam column only. */
+.schedules-view .exam-group:last-child .exam-appointment-row .appointment-row-main > .exam-subject-name {
+  font-size: 1.1rem;
+}
+.schedules-view .exam-group:last-child .exam-appointment-row .appointment-row-main > .appointment-time {
+  font-size: 1rem;
+}
+@media (max-width: 760px) {
+  .schedules-view .exam-group:last-child .exam-appointment-row .appointment-row-main > .exam-subject-name {
+    font-size: 1.02rem;
+  }
+  .schedules-view .exam-group:last-child .exam-appointment-row .appointment-row-main > .appointment-time {
+    font-size: 0.95rem;
+  }
+}
+@media (max-width: 420px) {
+  .schedules-view .exam-group:last-child .exam-appointment-row .appointment-row-main > .exam-subject-name {
+    font-size: 0.98rem;
+  }
+  .schedules-view .exam-group:last-child .exam-appointment-row .appointment-row-main > .appointment-time {
+    font-size: 0.9rem;
+  }
+}
+
+/* Subject-page exam countdown: two small cards side by side, with vertical content. */
+.details-view .exam-countdown {
+  display: flex;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.details-view .exam-countdown .exam-countdown-badge:not(.exam-countdown-due):not(.exam-outcome-badge) {
+  display: grid;
+  width: 3.85rem;
+  min-width: 3.85rem;
+  min-height: 3.7rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  align-content: center;
+  justify-items: center;
+  gap: 0.08rem;
+  padding: 0.28rem 0.2rem;
+  border: 1px solid;
+  border-radius: 0.7rem;
+  text-align: center;
+  white-space: normal;
+  box-shadow: 0 2px 6px rgb(30 41 59 / 7%);
+}
+.details-view .exam-countdown-badge.countdown-theoryExam:not(.exam-countdown-due):not(.exam-outcome-badge) {
+  border-color: #7dd3fc;
+  background: #eaf7ff !important;
+  color: #075985;
+}
+.details-view .exam-countdown-badge.countdown-practicalExam:not(.exam-countdown-due):not(.exam-outcome-badge) {
+  border-color: #c4b5fd;
+  background: #f3edff !important;
+  color: #6d28d9;
+}
+.details-view .exam-countdown-badge:not(.exam-countdown-due):not(.exam-outcome-badge) .exam-countdown-label {
+  grid-row: 1;
+  color: inherit;
+  font-size: 0.62rem;
+  font-weight: 850;
+  line-height: 1.1;
+}
+.details-view .exam-countdown-badge:not(.exam-countdown-due):not(.exam-outcome-badge) .exam-countdown-number {
+  grid-row: 2;
+  color: inherit;
+  font-size: 1.45rem;
+  font-weight: 950;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.details-view .exam-countdown-badge:not(.exam-countdown-due):not(.exam-outcome-badge) .exam-countdown-unit {
+  grid-row: 3;
+  color: inherit;
+  font-size: 0.55rem;
+  font-weight: 750;
+  line-height: 1.1;
+}
+@media (max-width: 560px) {
+  .details-view .exam-countdown {
+    flex-basis: 100%;
+    margin-top: 0.15rem;
+  }
+  .details-view .exam-countdown .exam-countdown-badge:not(.exam-countdown-due):not(.exam-outcome-badge) {
+    width: 3.65rem;
+    min-width: 3.65rem;
+    min-height: 3.5rem;
+  }
+  .details-view .exam-countdown-badge:not(.exam-countdown-due):not(.exam-outcome-badge) .exam-countdown-number {
+    font-size: 1.35rem;
+  }
+}
+
