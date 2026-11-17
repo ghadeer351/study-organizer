@@ -20,7 +20,7 @@ function safeFolderName(value) {
     .replace(/[. ]+$/g, "")
     .replace(/\s+/g, " ");
   if (!name) name = "بدون اسم";
-  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(name)) name = `_${name}`;
+  if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(name)) name = `_${name}`;
   return name.slice(0, 90);
 }
 
@@ -51,11 +51,11 @@ async function ensureDirectory(parent, name) {
 }
 
 async function ensureWritePermission(handle) {
-  if (typeof handle?.queryPermission !== "function" || typeof handle?.requestPermission !== "function") {
+  if (typeof handle?.requestPermission !== "function") {
     throw new Error("المتصفح لا يدعم صلاحيات الوصول المطلوبة للمجلد. استخدم Chrome أو Edge على الكمبيوتر.");
   }
-  let permission = await handle.queryPermission({ mode: "readwrite" });
-  if (permission !== "granted") permission = await handle.requestPermission({ mode: "readwrite" });
+  const permissionRequest = handle.requestPermission({ mode: "readwrite" });
+  const permission = await permissionRequest;
   if (permission !== "granted") {
     throw new Error("لم يتم منح StudyFlow صلاحية الوصول إلى المجلد. اسمح بالوصول ثم أعد المحاولة.");
   }
