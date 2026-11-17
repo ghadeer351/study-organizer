@@ -22,7 +22,7 @@ from telethon.errors import FloodWaitError
 # The companion service is intentionally read-only. These Telethon client methods
 # can mutate Telegram state or send content, so the subclass rejects them.
 READ_ONLY_BLOCKED_METHODS = (
-    "send_message", "send_file", "send_message", "forward_messages",
+    "send_message", "send_file", "forward_messages",
     "edit_message", "delete_messages", "delete_dialog", "pin_message",
     "unpin_message", "mark_read", "send_read_acknowledge", "edit_permissions",
     "kick_participant", "invite_to_channel", "join_channel", "leave_channel",
@@ -392,6 +392,8 @@ async def status():
         "pending_items": sum(1 for item in state["queue"] if item.get("status") == "pending"),
         "needs_review_items": sum(1 for item in state["queue"] if item.get("status") == "needs_review"),
         "sync_interval_seconds": SYNC_INTERVAL,
+        "max_messages_per_chat_per_cycle": MAX_MESSAGES_PER_CHAT_PER_CYCLE,
+        "selected_chats": list(CHAT_IDS),
     }
 
 
@@ -438,7 +440,7 @@ async def save_chat_selection(payload: dict[str, Any]):
     try:
         dialogs = await client.get_dialogs(limit=500)
         available = {
-            str(getattr(dialog.entity, "id", ""))
+            str(getattr(dialog, "id", getattr(dialog.entity, "id", "")))
             for dialog in dialogs
             if getattr(dialog, "is_group", False) or getattr(dialog, "is_channel", False)
         }
