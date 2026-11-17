@@ -3534,3 +3534,97 @@ html {
   font-size: 0.68rem;
   font-weight: 700;
 }
+
+/* Compact, centered exam countdown at the top of each subject page. */
+.details-view .exam-countdown {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 0.9rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.exam-countdown-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+}
+.exam-countdown-card {
+  display: grid;
+  box-sizing: border-box;
+  width: 5.25rem;
+  min-height: 5.25rem;
+  align-content: center;
+  justify-items: center;
+  gap: 0.12rem;
+  padding: 0.4rem 0.25rem;
+  border: 1px solid;
+  border-radius: 0.95rem;
+  text-align: center;
+  box-shadow: 0 3px 10px rgb(15 23 42 / 7%);
+}
+.exam-countdown-card.countdown-practical {
+  border-color: #b7dfc4;
+  background: #f0faf3;
+  color: #166534;
+}
+.exam-countdown-card.countdown-theory {
+  border-color: #c6d8f5;
+  background: #f1f6ff;
+  color: #1d4ed8;
+}
+.exam-countdown-label {
+  color: inherit;
+  font-size: 0.76rem;
+  font-weight: 850;
+  line-height: 1.2;
+}
+.exam-countdown-number {
+  color: inherit;
+  font-size: 1.55rem;
+  font-weight: 900;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.exam-countdown-unit {
+  color: inherit;
+  font-size: 0.61rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.exam-countdown-link {
+  display: inline-flex;
+  min-height: 1.8rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: #1e40af;
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.exam-countdown-link:hover,
+.exam-countdown-link:focus-visible {
+  border-color: #93b4e5;
+  background: #eff6ff;
+}
+@media (max-width: 560px) {
+  .exam-countdown-card {
+    width: 5rem;
+    min-height: 5rem;
+  }
+  .exam-countdown-number {
+    font-size: 1.45rem;
+  }
+}
