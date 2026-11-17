@@ -128,6 +128,11 @@ async def scan_chat(raw_chat_id: str) -> None:
 
     cursor = int(state["cursors"][key])
     added = 0
+    try:
+        chat_entity = await client.get_entity(chat_id)
+        chat_title = str(getattr(chat_entity, "title", "") or getattr(chat_entity, "username", "") or chat_id)[:160]
+    except Exception:
+        chat_title = str(chat_id)
     async for message in client.iter_messages(chat_id, min_id=cursor, reverse=True):
         # Persist each cursor advance together with its queue item. A restart cannot silently skip it.
         entry_id = str(uuid.uuid4())
@@ -164,7 +169,10 @@ async def scan_chat(raw_chat_id: str) -> None:
             state["queue"].append({
                 "id": entry_id,
                 "chat_id": key,
+                "chat_title": chat_title,
                 "message_id": message.id,
+                "reply_to_message_id": getattr(getattr(message, "reply_to", None), "reply_to_msg_id", None),
+                "grouped_id": str(message.grouped_id) if getattr(message, "grouped_id", None) else None,
                 "date": message.date.astimezone(timezone.utc).isoformat() if message.date else None,
                 "sender_id": str(message.sender_id) if message.sender_id else None,
                 "text": (message.message or "")[:12000],
@@ -254,6 +262,7 @@ async def status():
         **runtime,
         "configured_chats": len(CHAT_IDS),
         "pending_items": sum(1 for item in state["queue"] if item.get("status") == "pending"),
+        "needs_review_items": sum(1 for item in state["queue"] if item.get("status") == "needs_review"),
         "sync_interval_seconds": SYNC_INTERVAL,
     }
 
@@ -262,6 +271,27 @@ async def status():
 async def get_queue():
     state = read_state()
     return {"items": [item for item in state["queue"] if item.get("status") == "pending"][:100]}
+
+
+@app.get("/api/review", dependencies=[Depends(require_token)])
+async def get_review_queue():
+    state = read_state()
+    return {"items": [item for item in state["queue"] if item.get("status") == "needs_review"][:200]}
+
+
+@app.post("/api/queue/{item_id}/review", dependencies=[Depends(require_token)])
+async def mark_item_for_review(item_id: str, payload: dict[str, Any]):
+    reason = str(payload.get("reason") or "يحتاج إلى مراجعة يدوية.")[:500]
+    async with state_lock:
+        state = read_state()
+        item = next((entry for entry in state["queue"] if entry.get("id") == item_id), None)
+        if not item:
+            raise HTTPException(status_code=404, detail="Queue item not found.")
+        item["status"] = "needs_review"
+        item["review_reason"] = reason
+        item["reviewed_at"] = utc_now()
+        write_state(state)
+    return {"ok": True, "id": item_id}
 
 
 @app.get("/api/queue/{item_id}/file", dependencies=[Depends(require_token)])
