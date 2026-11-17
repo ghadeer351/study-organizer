@@ -18,7 +18,17 @@ This is the local Telegram collection foundation only. It does not yet classify 
 
 ## Install on Ubuntu
 
-From the repository root:
+From the repository root, run the installer (it creates a Python virtual environment and a systemd user-service unit):
+
+```bash
+cd telegram-sync
+chmod +x install-ubuntu.sh
+./install-ubuntu.sh
+```
+
+Then edit `.env` and complete the first Telegram login manually as described below. After a successful login, enable automatic startup with `systemctl --user enable --now studyflow-telegram-sync.service`.
+
+For manual installation instead, from the repository root:
 
 ```bash
 cd telegram-sync
