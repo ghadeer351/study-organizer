@@ -40,9 +40,7 @@ function selectLectures(question, state) {
 }
 
 function selectRelevantText(text, question, maxLength = 16000) {
-  const paragraphs = String(text).split(/
-{2,}/).map((part) => part.trim()).filter(Boolean);
-  const terms = normalize(question).split(" ").filter((term) => term.length > 2);
+  const paragraphs = String(text).split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
   const ranked = paragraphs.map((paragraph, index) => ({
     paragraph, index,
     score: terms.reduce((sum, term) => sum + (normalize(paragraph).includes(term) ? 1 : 0), 0)
@@ -78,7 +76,7 @@ export async function getRelevantLectureDocuments(question, state) {
     if (!attachment?.blob) continue;
     const file = attachment.blob;
     if (!cached || cached.fileName !== attachment.fileName || cached.sourceSize !== file.size) {
-      const extracted = await extractPdfText(file);
+      const extracted = /\.pdf$/i.test(attachment.fileName || "")\n        ? await extractPdfText(file)\n        : { text: (await file.text()).slice(0, 800000), pagesExtracted: 0, totalPages: 0, truncated: file.size > 800000 };
       const contentHash = await hashText(extracted.text);
       await saveLectureContent({
         lectureId: lecture.id,
