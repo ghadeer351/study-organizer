@@ -357,11 +357,10 @@ function renderExamOutcomePicker(appointment) {
     { value: "submitted", symbol: "✓", label: "قدّمت الامتحان" },
     { value: "failed", symbol: "✕", label: "رسبت بالامتحان" }
   ];
-  return `<div class="exam-outcome-picker" role="radiogroup" aria-label="حالة ${appointmentKind(appointment)}">
-    ${choices.map((choice) => `<label class="exam-outcome-option outcome-${choice.value} ${appointment.examOutcome === choice.value ? "is-selected" : ""}" title="${choice.label}">
-      <input type="radio" name="exam-outcome-${escapeHTML(appointment.id)}" value="${choice.value}" aria-label="${choice.label}" data-action="set-exam-outcome" data-id="${escapeHTML(appointment.id)}" data-status="${choice.value}" ${appointment.examOutcome === choice.value ? "checked" : ""}>
+  return `<div class="exam-outcome-picker" role="group" aria-label="حالة ${appointmentKind(appointment)}">
+    ${choices.map((choice) => `<button class="exam-outcome-option outcome-${choice.value} ${appointment.examOutcome === choice.value ? "is-selected" : ""}" type="button" data-action="set-exam-outcome" data-id="${escapeHTML(appointment.id)}" data-status="${choice.value}" aria-label="${choice.label}" aria-pressed="${appointment.examOutcome === choice.value}" title="${choice.label}">
       <span class="exam-outcome-symbol" aria-hidden="true">${choice.symbol}</span>
-    </label>`).join("")}
+    </button>`).join("")}
   </div>`;
 }
 
@@ -1061,7 +1060,29 @@ document.addEventListener("click", (event) => {
   if (action === "edit-lecture" || action === "delete-lecture" || action === "open-lecture-file" || action === "download-lecture-file") {
     button.closest(".lecture-menu")?.removeAttribute("open");
   }
-  if (action === "close-dialog") closeDialog();
+  if (action === "set-exam-outcome") {
+    if (mutationInProgress) return;
+    const appointment = getRecord("appointment", id);
+    const selectedOutcome = button.dataset.status;
+    const today = new Date().toISOString().slice(0, 10);
+    if (!appointment || appointmentType(appointment) === "personal"
+      || !["submitted", "failed"].includes(selectedOutcome) || appointment.date > today) {
+      showNotice("يمكن تسجيل حالة الامتحان ابتداءً من يوم الامتحان.", true);
+      renderApp();
+      return;
+    }
+    const outcome = appointment.examOutcome === selectedOutcome ? null : selectedOutcome;
+    const updatedAppointment = {
+      ...appointment,
+      examOutcome: outcome,
+      updatedAt: new Date().toISOString()
+    };
+    const message = outcome === "submitted"
+      ? "تم تسجيل أنك قدّمت الامتحان."
+      : outcome === "failed" ? "تم تسجيل حالة الرسوب." : "تم إلغاء تحديد حالة الامتحان.";
+    runMutation(() => updateAppointment(updatedAppointment), message);
+  }
+  else if (action === "close-dialog") closeDialog();
   else if (action === "choose-attachment") form.elements.namedItem("attachment")?.click();
   else if (action === "choose-subject-course-file") pageContent.querySelector(`[data-subject-course-file="${CSS.escape(subjectId)}"]`)?.click();
   else if (action === "open-subject-course-file") openSubjectCourseFile(subjectId, id);
@@ -1255,30 +1276,6 @@ form.addEventListener("change", (event) => {
 });
 
 pageContent.addEventListener("change", (event) => {
-  const examOutcomeInput = event.target.closest("[data-action=set-exam-outcome]");
-  if (examOutcomeInput instanceof HTMLInputElement) {
-    if (mutationInProgress) return;
-    const appointment = getRecord("appointment", examOutcomeInput.dataset.id);
-    const outcome = examOutcomeInput.dataset.status;
-    const today = new Date().toISOString().slice(0, 10);
-    if (!appointment || appointmentType(appointment) === "personal"
-      || !["submitted", "failed"].includes(outcome) || appointment.date > today) {
-      showNotice("يمكن تسجيل حالة الامتحان ابتداءً من يوم الامتحان.", true);
-      renderApp();
-      return;
-    }
-    const updatedAppointment = {
-      ...appointment,
-      examOutcome: outcome,
-      updatedAt: new Date().toISOString()
-    };
-    runMutation(
-      () => updateAppointment(updatedAppointment),
-      outcome === "submitted" ? "تم تسجيل أنك قدّمت الامتحان." : "تم تسجيل حالة الرسوب."
-    );
-    return;
-  }
-
   const sectionInput = event.target.closest("[data-action=toggle-lecture-section-enabled]");
   if (sectionInput instanceof HTMLInputElement) {
     const subject = getSubject(getCurrentSubjectId());
