@@ -1705,8 +1705,20 @@ document.addEventListener("click", (event) => {
 
 function buildAIContext() {
   const subjectNames = new Map(state.subjects.map((subject) => [subject.id, subject.name]));
+  const counts = getLectureCounts(state.lectures);
+  const statusCounts = Object.fromEntries(LECTURE_STATUSES.map((item) => [
+    item.id,
+    state.lectures.filter((lecture) => lecture.status === item.id).length
+  ]));
   return {
     generatedAt: new Date().toISOString(),
+    statistics: {
+      subjects: state.subjects.length,
+      lectures: state.lectures.length,
+      lectureStatuses: statusCounts,
+      completedPercent: state.lectures.length ? Math.round((statusCounts.mastered / state.lectures.length) * 100) : 0,
+      grades: state.subjects.length
+    },
     subjects: state.subjects.map((subject) => ({
       id: subject.id,
       name: subject.name,
@@ -1715,23 +1727,28 @@ function buildAIContext() {
       theoryGrade: subject.theoryGrade ?? null,
       practicalGrade: subject.practicalGrade ?? null
     })),
-    lectures: state.lectures.slice(0, 400).map((lecture) => ({
+    lectures: state.lectures.map((lecture) => ({
       id: lecture.id,
+      subjectId: lecture.subjectId,
       subject: subjectNames.get(lecture.subjectId) || "مادة غير معروفة",
       title: lecture.title,
       type: lecture.type === "practical" ? "عملي" : "نظري",
       source: lecture.source === "library" ? "مكتبات" : "الدكتور",
+      statusId: lecture.status,
       status: LECTURE_STATUSES.find((item) => item.id === lecture.status)?.label || lecture.status
     })),
     exams: state.appointments
       .filter((item) => appointmentType(item) !== "personal")
-      .slice(0, 100)
       .map((item) => ({
+        id: item.id,
+        subjectId: item.subjectId,
         subject: subjectNames.get(item.subjectId) || "مادة غير معروفة",
+        kind: appointmentType(item),
         title: appointmentTitle(item),
         date: item.date || "",
         time: item.time || "",
-        location: item.location || ""
+        location: item.location || "",
+        details: item.details || ""
       }))
   };
 }
@@ -1751,6 +1768,84 @@ function renderAICommandResult(title, message, isError = false) {
   container.replaceChildren(heading, paragraph);
 }
 
+
+async function executeAIAction(action) {
+  if (!action || typeof action !== "object" || typeof action.name !== "string" || !action.args || typeof action.args !== "object") {
+    throw new Error("وصل أمر غير صالح من المساعد.");
+  }
+
+  const args = action.args;
+  if (action.name === "set_lecture_status") {
+    const lecture = getRecord("lecture", args.lectureId);
+    if (!lecture) throw new Error("لم أجد المحاضرة المطلوبة.");
+    if (!["notStarted", "needsReview", "mastered"].includes(args.status)) throw new Error("حالة المحاضرة المطلوبة غير صالحة.");
+    const label = LECTURE_STATUSES.find((item) => item.id === args.status)?.label || args.status;
+    return runMutation(
+      () => updateLecture({ ...lecture, status: args.status, updatedAt: new Date().toISOString() }),
+      `تم تحديث «${lecture.title}» إلى «${label}».`
+    );
+  }
+
+  if (action.name === "set_subject_grade") {
+    const subject = getSubject(args.subjectId);
+    if (!subject) throw new Error("لم أجد المادة المطلوبة.");
+    if (!["theoryGrade", "practicalGrade"].includes(args.gradeType)) throw new Error("نوع الدرجة غير صالح.");
+    const grade = args.value === null || args.value === "" ? null : Number(args.value);
+    if (grade !== null && (!Number.isFinite(grade) || grade < 0 || grade > 100)) throw new Error("يجب أن تكون الدرجة رقماً بين 0 و100.");
+    const updated = { ...subject, updatedAt: new Date().toISOString() };
+    if (grade === null) delete updated[args.gradeType];
+    else updated[args.gradeType] = grade;
+    const label = args.gradeType === "theoryGrade" ? "النظرية" : "العملية";
+    return runMutation(() => updateSubject(updated), `تم حفظ الدرجة ${label} لمادة «${subject.name}».`);
+  }
+
+  if (action.name === "delete_subject") {
+    const subject = getSubject(args.subjectId);
+    if (!subject) throw new Error("لم أجد المادة المطلوبة.");
+    const lectures = getSubjectLectures(subject.id, state.lectures).length;
+    const exams = state.appointments.filter((item) => item.subjectId === subject.id).length;
+    const grades = state.grades.filter((item) => item.subjectId === subject.id).length;
+    const courseFiles = state.subjectCourseAttachments.filter((item) => item.subjectId === subject.id).length;
+    const confirmed = confirm(
+      `تأكيد حذف المادة «${subject.name}»؟\n\nسيتم حذف ${lectures} محاضرة، و${exams} موعد/امتحان، و${grades} تقييماً، و${courseFiles} ملف دورة، إضافةً إلى مرفقات المحاضرات وبيانات المادة.\n\nلا يمكن التراجع عن هذا الإجراء.`
+    );
+    if (!confirmed) {
+      renderAICommandResult("تم إلغاء الحذف", "لم يتم إجراء أي تغيير.");
+      return false;
+    }
+    return runMutation(() => deleteSubject(subject.id), `تم حذف مادة «${subject.name}» وجميع سجلاتها وملفاتها المرتبطة.`, "");
+  }
+
+  if (action.name === "add_exam") {
+    const subject = getSubject(args.subjectId);
+    if (!subject) throw new Error("لم أجد المادة المرتبطة بالامتحان.");
+    if (!["theoryExam", "practicalExam"].includes(args.kind)) throw new Error("نوع الامتحان غير صالح.");
+    if (typeof args.date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(args.date)) throw new Error("تاريخ الامتحان غير صالح أو غير محدد.");
+    if (args.time && !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(args.time)) throw new Error("وقت الامتحان غير صالح.");
+    if (state.appointments.some((item) => item.subjectId === subject.id && appointmentType(item) === args.kind && item.date)) {
+      throw new Error("يوجد امتحان مسجل من النوع نفسه لهذه المادة. عدّله من الجدول بدلاً من إضافة نسخة مكررة.");
+    }
+    const emptyTemplate = state.appointments.find((item) => item.subjectId === subject.id && appointmentType(item) === args.kind && !item.date);
+    const record = {
+      ...(emptyTemplate || {}),
+      id: emptyTemplate?.id || makeId(),
+      kind: args.kind,
+      subjectId: subject.id,
+      title: args.kind === "theoryExam" ? "الامتحان النظري" : "الامتحان العملي",
+      date: args.date,
+      time: typeof args.time === "string" ? args.time : "",
+      location: typeof args.location === "string" ? args.location.slice(0, 120) : "",
+      details: typeof args.details === "string" ? args.details.slice(0, 500) : "",
+      createdAt: emptyTemplate?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    const save = emptyTemplate ? updateAppointment : addAppointment;
+    return runMutation(() => save(record), `تمت إضافة موعد ${record.title} لمادة «${subject.name}».`);
+  }
+
+  throw new Error("هذا النوع من العمليات غير مسموح به حالياً.");
+}
+
 async function handleAICommand(event) {
   event.preventDefault();
   const input = document.querySelector("#command-input");
@@ -1764,8 +1859,19 @@ async function handleAICommand(event) {
   if (input) input.disabled = true;
   renderAICommandResult("جارٍ التفكير…", "أراجع بياناتك الدراسية وأجهّز الإجابة.");
   try {
-    const answer = await askStudyFlowAI(question, buildAIContext());
-    renderAICommandResult("مساعد StudyFlow", answer);
+    const result = await askStudyFlowAI(question, buildAIContext());
+    if (result.type === "answer") {
+      renderAICommandResult("مساعد StudyFlow", result.answer);
+    } else if (result.type === "clarification") {
+      renderAICommandResult("أحتاج توضيحاً", result.question);
+    } else if (result.type === "action") {
+      if (typeof result.message === "string" && result.message.trim()) {
+        renderAICommandResult("العملية المطلوبة", result.message);
+      }
+      await executeAIAction(result.action);
+    } else {
+      throw new Error("نوع الاستجابة من المساعد غير معروف.");
+    }
   } catch (error) {
     renderAICommandResult("تعذّر الحصول على إجابة", error.message || "حدث خطأ غير متوقع.", true);
   } finally {
