@@ -1901,6 +1901,8 @@ document.addEventListener("click", async (event) => {
     state.telegramSyncToken = token;
     input.value = "";
     showNotice("تم حفظ رمز الاتصال محلياً في قاعدة بيانات StudyFlow.");
+    void refreshTelegramChats(token);
+    void refreshTelegramStatusPanel(token);
     void runTelegramImport({ quiet: true });
     clearInterval(telegramSyncTimer);
     telegramSyncTimer = setInterval(() => {
