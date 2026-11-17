@@ -15,7 +15,7 @@ function normalize(value = "") {
 }
 
 function isDocumentQuestion(question) {
-  return /لخص|تلخيص|اشرح|فسر|محتو|داخل|استخرج|اسئله|اسئلة|اقرا|اقرأ|حسب الملف|من الملف|في الملف/i.test(normalize(question));
+  return /لخص|تلخيص|اشرح|فسر|محتو|داخل|استخرج|اسئله|اسئلة|اقرا|اقرأ|حسب الملف|من الملف|في الملف|summarize|summary|explain|extract|from pdf/i.test(normalize(question));
 }
 
 function selectLectures(question, state) {
@@ -25,7 +25,7 @@ function selectLectures(question, state) {
   const ordinal = [...ORDINALS.entries()].find(([word]) => q.split(" ").includes(normalize(word)))?.[1];
   const numberMatch = q.match(/(?:محاضره|lecture)\s*(\d{1,2})/i);
   const number = numberMatch ? Number(numberMatch[1]) : ordinal;
-  if (number && candidates.length) {
+  if (number && !matchedSubjects.length && state.subjects.length > 1) return [];\n  if (number && candidates.length) {
     const sorted = [...candidates].sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
     const numbered = sorted.find((lecture) => new RegExp(`(?:^|\\D)${number}(?:\\D|$)`).test(normalize(lecture.title)));
     return numbered ? [numbered] : sorted[number - 1] ? [sorted[number - 1]] : [];
@@ -68,7 +68,7 @@ export async function getRelevantLectureDocuments(question, state) {
   const results = [];
   for (const lecture of lectures) {
     const attachmentMeta = state.attachments.find((item) => item.lectureId === lecture.id);
-    if (!attachmentMeta || !/\.pdf$/i.test(attachmentMeta.fileName || "")) continue;
+    if (!attachmentMeta || !/\.(pdf|txt|md|csv|json|xml)$/i.test(attachmentMeta.fileName || "")) continue;
     let cached = await getLectureContent(lecture.id);
     const attachment = await getLectureAttachment(lecture.id);
     if (!attachment?.blob) continue;
@@ -87,7 +87,7 @@ export async function getRelevantLectureDocuments(question, state) {
         truncated: extracted.truncated,
         contentHash
       });
-      cached = { ...extracted, text: extracted.text, fileName: attachment.fileName };
+      cached = { ...extracted, text: extracted.text, fileName: attachment.fileName, sourceSize: file.size };
     }
     const subject = state.subjects.find((item) => item.id === lecture.subjectId);
     results.push({
