@@ -354,22 +354,20 @@ function renderExamCountdown(subjectId) {
     .map((type) => exams.find((item) => appointmentType(item) === type))
     .filter(Boolean);
   const today = new Date().toISOString().slice(0, 10);
-  const cards = byType.map((item) => {
-    const days = dateDifference(today, item.date);
-    const number = days === 0 ? "اليوم" : numberText(days);
-    const unit = days === 0 ? "موعد الامتحان" : "يوم متبقٍ";
 
-    return `<article class="exam-countdown-card countdown-${appointmentType(item)}">
+  const badges = byType.map((item) => {
+    const days = dateDifference(today, item.date);
+    const value = days === 0 ? "اليوم" : numberText(days);
+    const unit = days === 0 ? "موعده اليوم" : "يوم متبقٍ";
+
+    return `<span class="exam-countdown-badge countdown-${appointmentType(item)}">
       <span class="exam-countdown-label">${appointmentKind(item)}</span>
-      <strong class="exam-countdown-number">${number}</strong>
+      <strong class="exam-countdown-number">${value}</strong>
       <span class="exam-countdown-unit">${unit}</span>
-    </article>`;
+    </span>`;
   }).join("");
 
-  return `<aside class="exam-countdown" aria-label="العد التنازلي لامتحانات المادة">
-    <div class="exam-countdown-cards">${cards}</div>
-    <a class="exam-countdown-link" href="#schedule=${encodeURIComponent(subjectId)}">عرض ${byType.length > 1 ? "الامتحانات" : "الامتحان"} <span aria-hidden="true">←</span></a>
-  </aside>`;
+  return `<aside class="exam-countdown" aria-label="الأيام المتبقية للامتحانات">${badges}</aside>`;
 }
 
 function renderLegacyNotice() {
@@ -481,8 +479,7 @@ function renderSubjectDetails(subject) {
   };
   return `<section class="page-view details-view" aria-labelledby="detail-title">
     <a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a>
-    ${renderExamCountdown(subject.id)}
-    <header class="detail-heading"><div class="detail-title-group"><span class="detail-icon">${iconBook()}</span><div class="detail-title-copy"><div class="detail-title-row"><h1 id="detail-title">${escapeHTML(subject.name)}</h1></div>${subject.description ? `<p class="section-description">${escapeHTML(subject.description)}</p>` : ""}</div></div><div class="subject-detail-actions"><details class="lecture-section-picker"><summary>أقسام المحاضرات</summary><div class="lecture-section-picker-menu">${sectionPicker}</div></details>${subject.code ? `<span class="subject-code">${escapeHTML(subject.code)}</span>` : ""}<button class="icon-button" type="button" data-action="edit-subject" data-id="${escapeHTML(subject.id)}" aria-label="تعديل المادة" title="تعديل المادة">${iconEdit()}</button><button class="icon-button danger-text" type="button" data-action="delete-subject" data-id="${escapeHTML(subject.id)}" aria-label="حذف المادة" title="حذف المادة">${iconTrash()}</button></div></header>
+    <header class="detail-heading"><div class="detail-title-group"><span class="detail-icon">${iconBook()}</span><div class="detail-title-copy"><div class="detail-title-row"><h1 id="detail-title">${escapeHTML(subject.name)}</h1>${renderExamCountdown(subject.id)}</div>${subject.description ? `<p class="section-description">${escapeHTML(subject.description)}</p>` : ""}</div></div><div class="subject-detail-actions"><details class="lecture-section-picker"><summary>أقسام المحاضرات</summary><div class="lecture-section-picker-menu">${sectionPicker}</div></details>${subject.code ? `<span class="subject-code">${escapeHTML(subject.code)}</span>` : ""}<button class="icon-button" type="button" data-action="edit-subject" data-id="${escapeHTML(subject.id)}" aria-label="تعديل المادة" title="تعديل المادة">${iconEdit()}</button><button class="icon-button danger-text" type="button" data-action="delete-subject" data-id="${escapeHTML(subject.id)}" aria-label="حذف المادة" title="حذف المادة">${iconTrash()}</button></div></header>
     <div class="detail-primary-action">
       <button class="button button-primary" type="button" data-action="add-lecture" data-type="theory" data-source="doctor" data-subject-id="${escapeHTML(subject.id)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button>
       <div class="subject-grade-badges" aria-label="علامات المادة">${subjectGrade("theoryGrade", "نظري", subject.theoryGrade)}${subjectGrade("practicalGrade", "عملي", subject.practicalGrade)}</div>
