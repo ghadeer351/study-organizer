@@ -444,6 +444,14 @@ function renderPageFooter() {
   return `<footer class="dashboard-footer"><span>StudyFlow</span><span>بياناتك محفوظة محلياً في هذا المتصفح ولا تتم مزامنتها مع أجهزة أخرى.</span></footer>`;
 }
 
+function renderTimoPage() {
+  return `<section class="page-view timo-page" aria-labelledby="timo-page-title">
+    <header class="page-heading timo-page-heading"><div><p class="eyebrow">مساعدك الدراسي</p><h1 id="timo-page-title">تحدث مع تيمو</h1><p class="page-subtitle">اسأل عن تقدمك، محاضراتك، مواعيدك، أو اطلب تنفيذ إجراء داخل StudyFlow.</p></div></header>
+    ${renderTimoChat()}
+    ${renderPageFooter()}
+  </section>`;
+}
+
 function renderDashboard() {
   const empty = state.subjects.length === 0;
   const cards = state.subjects.map((subject, index) => renderSubjectCard(subject, index)).join("");
@@ -451,7 +459,6 @@ function renderDashboard() {
     <header class="page-heading dashboard-page-heading"><h1 id="page-title">الرحلة الدراسية</h1><button class="button button-secondary dashboard-import-shortcut" type="button" data-action="${state.importRootHandle ? "import-directory-files" : "link-import-directory"}" ${!state.importSupported || folderImportInProgress ? "disabled" : ""}><span aria-hidden="true">⇧</span><span>${state.importRootHandle ? "استيراد الملفات" : "ربط مجلد الاستيراد"}</span></button></header>
     ${renderLegacyNotice()}
     ${renderSummary()}
-    ${renderTimoChat()}
     <section class="subjects-section" id="subjects-section" aria-labelledby="subjects-heading">
       <div class="section-heading"><div><p class="eyebrow">موادك المسجلة</p><h2 id="subjects-heading">موادي الدراسية</h2><p class="section-description">افتح مادة لعرض محاضراتها النظرية والعملية.</p></div><div class="section-heading-actions"><span class="subject-count">${numberText(state.subjects.length)} مواد</span><button class="button button-primary" type="button" data-action="add-subject"><span class="button-plus" aria-hidden="true">+</span>إضافة مادة</button></div></div>
       <div class="subjects-grid" id="subject-list">${cards}</div>
@@ -849,12 +856,14 @@ function executeAcademicCommand(rawCommand) {
 function renderApp() {
   const isSettings = location.hash === "#settings";
   const isAlerts = location.hash === "#alerts";
+  const isTimo = location.hash === "#timo";
   const isSchedule = location.hash.startsWith("#schedule");
-  const subject = isSettings ? null : getSubject(getCurrentSubjectId());
+  const subject = isSettings || isTimo ? null : getSubject(getCurrentSubjectId());
   pageContent.innerHTML = isSettings ? renderSettings()
     : isAlerts ? renderAcademicAlerts()
+    : isTimo ? renderTimoPage()
     : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
-  updateNavigation(Boolean(subject) && !isSchedule && !isAlerts, isSettings, isAlerts);
+  updateNavigation(Boolean(subject) && !isSchedule && !isAlerts, isSettings, isAlerts, isTimo);
   if (subject && !isSchedule && !isSettings) refreshPdfExportSummaries(subject.id);
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
 }
@@ -1561,7 +1570,8 @@ document.addEventListener("click", (event) => {
   if (!button) return;
   const { action, id, type, source, subjectId } = button.dataset;
   if (action === "open-command-center") {
-    document.querySelector("#timo-chat")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    navigateTo("timo");
+    renderApp();
     document.querySelector("#command-input")?.focus();
     return;
   }
@@ -1838,7 +1848,7 @@ async function handleAICommand(event) {
   const question = input?.value.trim() || "";
   if (!question || input?.disabled) return;
   appendChatMessage("user", question); input.value = ""; input.disabled = true; if (submitButton) submitButton.disabled = true;
-  const pending = document.createElement("article"); pending.className = "chat-message chat-message-assistant chat-pending"; pending.innerHTML = '<span class="chat-avatar">T</span><div class="chat-bubble"><span class="chat-speaker">Timo</span><p>عم فكّر بالطلب...</p></div>';
+  const pending = document.createElement("article"); pending.className = "chat-message chat-message-assistant chat-pending"; pending.innerHTML = '<span class="chat-avatar"><img src="timo-logo.svg" alt=""></span><div class="chat-bubble"><span class="chat-speaker">Timo</span><p>عم فكّر بالطلب...</p></div>';
   document.querySelector("#chat-messages")?.append(pending);
   try { const result = await askStudyFlowAI(question, buildAIContext()); pending.remove(); if (result.type === "answer") renderAICommandResult("Timo", result.answer); else if (result.type === "clarification") renderAICommandResult("Timo", result.question); else if (result.type === "action") { if (typeof result.message === "string" && result.message.trim()) renderAICommandResult("Timo", result.message); await executeAIAction(result.action); } else throw new Error("نوع الاستجابة من المساعد غير معروف."); }
   catch (error) { pending.remove(); renderAICommandResult("Timo", error.message || "حدث خطأ غير متوقع.", true); }
@@ -1850,7 +1860,8 @@ document.addEventListener("submit", (event) => { if (event.target?.id === "comma
 document.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
-    document.querySelector("#timo-chat")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    navigateTo("timo");
+    renderApp();
     document.querySelector("#command-input")?.focus();
   }
 });
