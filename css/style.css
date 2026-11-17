@@ -4977,6 +4977,9 @@ html {
 .command-result { min-height:6rem; margin-top:1rem; padding-top:.9rem; border-top:1px solid var(--border-subtle); }
 .command-result-heading { margin-bottom:.65rem; color:var(--navy); font-size:.95rem; }
 .command-hint,.command-empty { color:var(--text-secondary); font-size:.8rem; line-height:1.7; }
+.command-ai-answer,.command-ai-error { margin:0; color:var(--text); font-size:.84rem; line-height:1.9; white-space:pre-wrap; overflow-wrap:anywhere; }
+.command-ai-error { color:var(--danger, #b91c1c); }
+.command-form button:disabled { opacity:.65; cursor:wait; }
 .command-result-list { display:grid; gap:.45rem; margin:0; padding:0; list-style:none; }
 .command-result-list li { display:flex; align-items:center; justify-content:space-between; gap:.7rem; padding:.65rem .7rem; border:1px solid var(--border-subtle); border-radius:.6rem; background:var(--surface-raised); }
 .command-result-list li > div { display:grid; min-width:0; gap:.15rem; }
