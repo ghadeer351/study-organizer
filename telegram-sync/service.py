@@ -175,7 +175,15 @@ async def scan_chat(raw_chat_id: str) -> None:
             flags=re.IGNORECASE,
         )
         has_supported_document = bool(attachment and attachment.get("status") in {"downloaded", "too_large", "download_error"})
-        has_reply_context = bool(getattr(getattr(message, "reply_to", None), "reply_to_msg_id", None))
+        reply_to_id = getattr(getattr(message, "reply_to", None), "reply_to_msg_id", None)
+        has_reply_context = bool(reply_to_id)
+        reply_to_text = ""
+        if reply_to_id:
+            try:
+                replied_message = await client.get_messages(chat_id, ids=reply_to_id)
+                reply_to_text = (replied_message.message or "")[:4000] if replied_message else ""
+            except Exception:
+                reply_to_text = ""
         if not (has_supported_document or lecture_clue or has_reply_context):
             async with state_lock:
                 state = read_state()
@@ -190,7 +198,8 @@ async def scan_chat(raw_chat_id: str) -> None:
                 "chat_id": key,
                 "chat_title": chat_title,
                 "message_id": message.id,
-                "reply_to_message_id": getattr(getattr(message, "reply_to", None), "reply_to_msg_id", None),
+                "reply_to_message_id": reply_to_id,
+                "reply_to_text": reply_to_text,
                 "grouped_id": str(message.grouped_id) if getattr(message, "grouped_id", None) else None,
                 "date": message.date.astimezone(timezone.utc).isoformat() if message.date else None,
                 "sender_id": str(message.sender_id) if message.sender_id else None,
