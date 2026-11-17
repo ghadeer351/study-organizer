@@ -913,6 +913,10 @@ function renderApp() {
   updateNavigation(Boolean(subject) && !isSchedule, isSettings, isTimo);
   if (subject && !isSchedule && !isSettings) refreshPdfExportSummaries(subject.id);
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
+  if (isSettings && state.telegramSyncToken) {
+    void refreshTelegramStatusPanel(state.telegramSyncToken);
+    void refreshTelegramReviewPanel(state.telegramSyncToken);
+  }
 }
 
 async function loadData() {
@@ -1077,6 +1081,19 @@ async function isTelegramDuplicate(entry, classification, subjectId, type, sourc
   return Boolean(candidateName && state.lectures.some((lecture) => lecture.subjectId === subjectId
     && lecture.type === type && lectureSource(lecture) === source
     && normalizeTelegramText(lecture.description || "").includes(candidateName)));
+}
+
+async function refreshTelegramStatusPanel(token) {
+  const report = document.querySelector("#telegram-sync-report");
+  if (!report) return;
+  try {
+    const [status, queue] = await Promise.all([getTelegramSyncStatus(token), getTelegramQueue(token)]);
+    report.textContent = status.connected
+      ? `الخدمة متصلة. رسائل بانتظار التحليل: ${numberText(queue.items?.length || 0)}. عناصر للمراجعة: ${numberText(status.needs_review_items || 0)}.`
+      : "الخدمة المحلية تعمل، لكن حساب تيليجرام غير متصل.";
+  } catch (error) {
+    report.textContent = error.message || "تعذّر الاتصال بخدمة تيليجرام المحلية.";
+  }
 }
 
 async function refreshTelegramReviewPanel(token) {
