@@ -93,7 +93,7 @@ export function buildRelevantAIContext({ question, state, conversation = [], doc
     lectureTitle: document.lectureTitle,
     subject: document.subject,
     fileName: document.fileName,
-    text: String(document.text || "").slice(0, MAX_DOCUMENT_CHARS)
+    text: String(document.text || "").slice(0, MAX_DOCUMENT_CHARS),\n    truncated: document.truncated === true
   }));
   return {
     generatedAt: new Date().toISOString(),
@@ -110,7 +110,7 @@ export function buildRelevantAIContext({ question, state, conversation = [], doc
     },
     subjects,
     lectures,
-    grades: intent.grades || intent.broad ? state.grades.filter((grade) => !relevantSubjectIds.size || relevantSubjectIds.has(grade.subjectId)).map((grade) => ({ id: grade.id, subjectId: grade.subjectId, subject: subjectNames.get(grade.subjectId) || "مادة غير معروفة", name: grade.name, score: grade.score, maxScore: grade.maxScore, weight: grade.weight })) : [],
+    grades: intent.grades || intent.broad ? state.grades.filter((grade) => !relevantSubjectIds.size || relevantSubjectIds.has(grade.subjectId)).slice(0, 80).map((grade) => ({ id: grade.id, subjectId: grade.subjectId, subject: subjectNames.get(grade.subjectId) || "مادة غير معروفة", name: grade.name, score: grade.score, maxScore: grade.maxScore, weight: grade.weight })) : [],
     exams,
     documentContents: docs,
     conversation: conversation.slice(-10).map(({ role, text }) => ({ role, text: String(text).slice(0, 1400) }))
