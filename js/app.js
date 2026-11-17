@@ -696,6 +696,9 @@ function normalizeCommand(value) {
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
     .replace(/[؟?!.،,:;ـ]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
