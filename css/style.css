@@ -4946,3 +4946,56 @@ html {
     font-size: 0.68rem;
   }
 }
+
+
+/* Academic Command Center */
+.command-launcher {
+  display:inline-flex; align-items:center; gap:.45rem; min-height:2.15rem;
+  padding:.35rem .65rem; border:1px solid var(--border); border-radius:.6rem;
+  background:var(--surface); color:var(--navy); font:inherit; font-size:.76rem;
+  font-weight:750; cursor:pointer;
+}
+.command-launcher > span:first-child { display:grid; width:1.35rem; height:1.35rem; place-items:center; border-radius:.35rem; background:var(--blue-soft); color:var(--blue); font-size:1rem; }
+.command-launcher kbd { padding:.08rem .3rem; border:1px solid var(--border); border-radius:.25rem; color:var(--text-muted); font-size:.62rem; direction:ltr; }
+.command-dialog {
+  width:min(92vw,42rem); max-width:42rem; max-height:min(86vh,48rem); padding:1.15rem;
+  overflow-y:auto; border:1px solid var(--border); border-radius:1rem;
+  background:var(--surface); color:var(--text); box-shadow:0 24px 70px rgb(15 23 42 / 22%);
+}
+.command-dialog::backdrop { background:rgb(15 23 42 / 48%); backdrop-filter:blur(3px); }
+.command-dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1rem; }
+.command-dialog-heading h2 { color:var(--navy); font-size:1.15rem; }
+.command-form { display:flex; gap:.55rem; }
+.command-input-wrap { display:flex; min-width:0; flex:1; align-items:center; gap:.5rem; padding-inline:.8rem; border:1px solid var(--border); border-radius:.65rem; background:var(--surface-raised); color:var(--text-muted); }
+.command-input-wrap > span { font-size:1.35rem; }
+.command-input-wrap input { width:100%; min-width:0; min-height:2.8rem; border:0; outline:0; background:transparent; color:var(--text); font:inherit; font-size:.84rem; }
+.command-input-wrap:focus-within { border-color:var(--blue); box-shadow:0 0 0 3px rgb(37 99 235 / 12%); }
+.command-form .button { flex:0 0 auto; }
+.command-suggestions { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.8rem; }
+.command-suggestions button { min-height:1.9rem; padding:.28rem .6rem; border:1px solid var(--border); border-radius:99px; background:var(--surface-raised); color:var(--text-secondary); font:inherit; font-size:.7rem; cursor:pointer; }
+.command-suggestions button:hover { border-color:#93c5fd; background:var(--blue-soft); color:var(--blue); }
+.command-result { min-height:6rem; margin-top:1rem; padding-top:.9rem; border-top:1px solid var(--border-subtle); }
+.command-result-heading { margin-bottom:.65rem; color:var(--navy); font-size:.95rem; }
+.command-hint,.command-empty { color:var(--text-secondary); font-size:.8rem; line-height:1.7; }
+.command-result-list { display:grid; gap:.45rem; margin:0; padding:0; list-style:none; }
+.command-result-list li { display:flex; align-items:center; justify-content:space-between; gap:.7rem; padding:.65rem .7rem; border:1px solid var(--border-subtle); border-radius:.6rem; background:var(--surface-raised); }
+.command-result-list li > div { display:grid; min-width:0; gap:.15rem; }
+.command-result-list li strong { color:var(--text); font-size:.8rem; }
+.command-result-list li span { color:var(--text-muted); font-size:.7rem; }
+.command-result-list li button,.command-result-link { flex:0 0 auto; padding:.3rem .55rem; border:1px solid #bfdbfe; border-radius:.45rem; background:var(--blue-soft); color:var(--blue); font:inherit; font-size:.7rem; font-weight:750; cursor:pointer; }
+.command-result-link { display:inline-flex; margin-top:.6rem; }
+.command-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(6rem,1fr)); gap:.5rem; }
+.command-stats > div { display:grid; gap:.18rem; padding:.65rem; border:1px solid var(--border-subtle); border-radius:.6rem; background:var(--surface-raised); }
+.command-stats strong { color:var(--navy); font-size:1.15rem; }
+.command-stats span { color:var(--text-muted); font-size:.68rem; }
+.command-exam-card { display:grid; gap:.35rem; padding:.8rem; border:1px solid #bfdbfe; border-radius:.65rem; background:var(--blue-soft); }
+.command-exam-card strong { color:var(--navy); font-size:.85rem; }
+.command-exam-card > span { color:var(--text-secondary); font-size:.75rem; }
+.command-footnote { margin-top:.65rem; color:var(--text-muted); font-size:.68rem; line-height:1.6; }
+@media (max-width:560px) {
+  .command-launcher { gap:.3rem; padding:.3rem .45rem; font-size:.68rem; }
+  .command-launcher kbd { display:none; }
+  .command-dialog { padding:.85rem; }
+  .command-form { flex-direction:column; }
+  .command-form .button { width:100%; }
+}
