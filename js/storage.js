@@ -583,7 +583,13 @@ export function saveLectureContent(record) {
   });
 }
 
-export function clearLectureContents() {\n  return transact([STORES.lectureContents], "readwrite", "تعذّر حذف النصوص المستخرجة.", (transaction) => {\n    transaction.objectStore(STORES.lectureContents).clear();\n  });\n}\n\nexport function deleteLectureContent(lectureId) {
+export function clearLectureContents() {
+  return transact([STORES.lectureContents], "readwrite", "تعذّر حذف النصوص المستخرجة.", (transaction) => {
+    transaction.objectStore(STORES.lectureContents).clear();
+  });
+}
+
+export function deleteLectureContent(lectureId) {
   return remove(STORES.lectureContents, lectureId, "تعذّر حذف النص المستخرج للمحاضرة.");
 }
 
