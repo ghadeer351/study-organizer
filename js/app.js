@@ -194,7 +194,7 @@ function timoAvatarMarkup(className = "chat-avatar", alt = "") {
 
 function renderTimoChat() {
   const messages = chatHistory.map((item) => `<article class="chat-message ${item.role === "user" ? "chat-message-user" : "chat-message-assistant"}">${item.role === "assistant" ? timoAvatarMarkup() : ""}<div class="chat-bubble"><span class="chat-speaker">${item.role === "user" ? "أنت" : "المساعد الذكي"}</span><p>${escapeHTML(item.text)}</p></div></article>`).join("");
-  return `<section class="timo-chat-panel" id="timo-chat"><header class="timo-chat-header"><div class="timo-chat-identity">${timoAvatarMarkup("timo-chat-avatar", "شعار تيمو")}<div class="timo-chat-title-group"><h2>المساعد الذكي</h2><span class="timo-name-badge">Timo</span><p>مساعدك الدراسي في StudyFlow</p></div></div><span class="chat-status">● متصل</span></header><div class="chat-messages" id="chat-messages" aria-live="polite"><article class="chat-message chat-message-assistant">${timoAvatarMarkup()}<div class="chat-bubble"><span class="chat-speaker">المساعد الذكي</span><p>أهلاً فيك! أنا مساعدك الدراسي الذكي. فيني أساعدك تفهم وضعك الدراسي وتتابع محاضراتك وامتحاناتك وتنجز بعض التعديلات. شو حابب نعمل اليوم؟</p></div></article>${messages}</div><form id="command-form" class="command-form chat-composer"><label class="command-input-wrap"><span>✎</span><input id="command-input" name="command" type="text" autocomplete="off" placeholder="اكتب رسالتك إلى المساعد الذكي..." aria-label="اكتب رسالتك إلى المساعد الذكي"></label><button class="button button-primary" type="submit">إرسال ➤</button></form><div class="chat-suggestions" aria-label="اقتراحات لأسئلة"><button type="button" data-command-suggestion="اعرض ملخص تقدمي الدراسي">ملخص تقدمي</button><button type="button" data-command-suggestion="ما المحاضرات التي تحتاج إلى مراجعة؟">محاضرات تحتاج مراجعة</button><button type="button" data-command-suggestion="ما أقرب امتحان لدي؟">أقرب امتحان</button></div><p class="chat-privacy-note">تُحفظ المحادثة على هذا الجهاز فقط. قد يطلب المساعد الذكي تأكيدك قبل تنفيذ أي إجراء.</p></section>`;
+  return `<section class="timo-chat-panel" id="timo-chat"><header class="timo-chat-header"><div class="timo-chat-identity">${timoAvatarMarkup("timo-chat-avatar", "شعار تيمو")}<div class="timo-chat-title-group"><h2>المساعد الذكي</h2><span class="timo-name-badge">Timo</span><p>مساعدك الدراسي في StudyFlow</p></div></div><div class="timo-chat-header-actions"><span class="chat-status"><span aria-hidden="true">●</span> متصل</span><button class="timo-clear-chat" type="button" data-action="clear-timo-chat" title="حذف المحادثة" aria-label="حذف المحادثة">حذف المحادثة</button></div></header><div class="chat-messages" id="chat-messages" aria-live="polite"><article class="chat-message chat-message-assistant">${timoAvatarMarkup()}<div class="chat-bubble"><span class="chat-speaker">المساعد الذكي</span><p>أهلاً فيك! أنا مساعدك الدراسي الذكي. فيني أساعدك تفهم وضعك الدراسي وتتابع محاضراتك وامتحاناتك وتنجز بعض التعديلات. شو حابب نعمل اليوم؟</p></div></article>${messages}</div><form id="command-form" class="command-form chat-composer"><label class="command-input-wrap"><span>✎</span><input id="command-input" name="command" type="text" autocomplete="off" placeholder="اكتب رسالتك إلى المساعد الذكي..." aria-label="اكتب رسالتك إلى المساعد الذكي"></label><button class="button button-primary" type="submit">إرسال ➤</button></form><div class="chat-suggestions" aria-label="اقتراحات لأسئلة"><button type="button" data-command-suggestion="اعرض ملخص تقدمي الدراسي">ملخص تقدمي</button><button type="button" data-command-suggestion="ما المحاضرات التي تحتاج إلى مراجعة؟">محاضرات تحتاج مراجعة</button><button type="button" data-command-suggestion="ما أقرب امتحان لدي؟">أقرب امتحان</button></div><p class="chat-privacy-note">تُحفظ المحادثة على هذا الجهاز فقط. قد يطلب المساعد الذكي تأكيدك قبل تنفيذ أي إجراء.</p></section>`;
 }
 function renderSummary() {
   const progress = getOverallProgress(state.lectures);
@@ -1503,6 +1503,13 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const { action, id, type, source, subjectId } = button.dataset;
+  if (action === "clear-timo-chat") {
+    if (!window.confirm("هل أنت متأكد من حذف سجل محادثة تيمو بالكامل؟ لا يمكن التراجع عن هذا الإجراء.")) return;
+    chatHistory.length = 0;
+    saveChatHistory();
+    renderChatMessages();
+    return;
+  }
   if (action === "open-command-center") {
     navigateTo("timo");
     renderApp();
