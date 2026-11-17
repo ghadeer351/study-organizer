@@ -31,7 +31,7 @@ function intentFor(question) {
     exams: /امتحان|اختبار|موعد|اقرب|قاد/.test(q),
     lectures: /محاضر|راجع|متقن|درست|دراسه|حاله|محتوي|لخص|لخصلي|اشرح|استخرج|اسئله/.test(q),
     grades: /علام|درج|معدل|تقييم|نتيج/.test(q),
-    documents: /ملف|pdf|محاضر|لخص|اشرح|محتوي|داخل|استخرج|اسئله/.test(q),
+    documents: /ملف|pdf|لخص|تلخيص|اشرح|محتوي|داخل|استخرج|اسئله|اقرا|اقرأ/.test(q),
     broad: /تقدم|ملخص|احصائ|كل|جميع|خطه|خطة/.test(q)
   };
 }
@@ -45,7 +45,8 @@ export function buildRelevantAIContext({ question, state, conversation = [], doc
     (item) => [item.name, item.code, item.description],
     40
   );
-  const relevantSubjectIds = new Set(relevantSubjects.map((item) => item.id));
+  const matchedSubjectIds = new Set(state.subjects.filter((subject) => scoreRecord(question, [subject.name, subject.code, subject.description]) > 0).map((item) => item.id));
+  const relevantSubjectIds = matchedSubjectIds.size ? matchedSubjectIds : new Set(state.subjects.map((item) => item.id));
   const lectures = intent.broad || intent.lectures || intent.documents
     ? selectRelevant(state.lectures, question, (item) => [
       item.title, subjectNames.get(item.subjectId), item.type, item.source, item.status
