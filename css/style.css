@@ -4895,7 +4895,7 @@ html {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.18rem;
+  gap: 0.42rem;
   text-align: center;
 }
 .schedules-view .exam-date-column .appointment-date {
@@ -4903,6 +4903,7 @@ html {
   align-items: center;
   justify-content: center;
   gap: 0.25rem;
+  font-size: 1.22rem;
   white-space: nowrap;
 }
 .schedules-view .exam-date-column .exam-days-remaining {
