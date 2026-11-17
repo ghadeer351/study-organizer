@@ -142,20 +142,27 @@ async def scan_chat(raw_chat_id: str) -> None:
                     target = DOWNLOAD_DIR / f"{entry_id}_{original_name}"
                     downloaded = await message.download_media(file=str(target))
                     if downloaded:
-                        attachment = {
-                            "status": "downloaded",
-                            "name": original_name,
-                            "path": str(Path(downloaded).resolve()),
-                            "size": Path(downloaded).stat().st_size,
-                        }
+                        downloaded_path = Path(downloaded).resolve()
+                        actual_size = downloaded_path.stat().st_size
+                        if actual_size > MAX_DOWNLOAD_BYTES:
+                            downloaded_path.unlink(missing_ok=True)
+                            attachment = {"status": "too_large", "size": actual_size}
+                        else:
+                            attachment = {
+                                "status": "downloaded",
+                                "name": original_name,
+                                "path": str(downloaded_path),
+                                "size": actual_size,
+                            }
                     else:
                         attachment = {"status": "unavailable"}
             except Exception as exc:
                 attachment = {"status": "download_error", "error": str(exc)[:300]}
 
-        state = read_state()
-        state["queue"].append({
-            "id": entry_id,
+        async with state_lock:
+            state = read_state()
+            state["queue"].append({
+                "id": entry_id,
             "chat_id": key,
             "message_id": message.id,
             "date": message.date.astimezone(timezone.utc).isoformat() if message.date else None,
@@ -163,10 +170,10 @@ async def scan_chat(raw_chat_id: str) -> None:
             "text": (message.message or "")[:12000],
             "attachment": attachment,
             "status": "pending",
-            "received_at": utc_now(),
-        })
-        state["cursors"][key] = message.id
-        write_state(state)
+                "received_at": utc_now(),
+            })
+            state["cursors"][key] = message.id
+            write_state(state)
         added += 1
 
     runtime["chat_status"][key] = {
@@ -191,7 +198,8 @@ async def sync_loop() -> None:
                         runtime["chat_status"][str(chat_id)] = {"status": "error", "error": str(exc)[:300]}
                         runtime["last_error"] = f"Chat {chat_id}: {exc}"
                 runtime["last_sync"] = utc_now()
-                runtime["last_error"] = None
+                if not any(item.get("status") == "error" for item in runtime["chat_status"].values()):
+                    runtime["last_error"] = None
         except asyncio.CancelledError:
             raise
         except Exception as exc:
