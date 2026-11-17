@@ -37,6 +37,14 @@ test("grade question includes assessment records", () => {
   assert.equal(context.grades[0].name, "اختبار قصير");
 });
 
+test("ordinal lecture references resolve inside the named subject", () => {
+  const context = buildRelevantAIContext({
+    question: "غيّر حالة المحاضرة الثانية في قواعد البيانات إلى متقنة",
+    state
+  });
+  assert.deepEqual(context.lectures.map((item) => item.id), ["l2"]);
+});
+
 test("recent conversation and extracted document text are included", () => {
   const context = buildRelevantAIContext({
     question: "لخص المحاضرة",
