@@ -1774,6 +1774,50 @@ async function executeAIAction(action) {
     return runMutation(() => save(record), `تمت إضافة موعد ${record.title} لمادة «${subject.name}».`);
   }
 
+  if (action.name === "add_lecture") {
+    const subject = getSubject(args.subjectId);
+    const title = typeof args.title === "string" ? args.title.trim() : "";
+    if (!subject) throw new Error("لم أجد المادة المطلوبة لإضافة المحاضرة.");
+    if (!title || title.length > 120) throw new Error("عنوان المحاضرة مطلوب وبحد أقصى 120 حرفاً.");
+    if (!["theory", "practical"].includes(args.type)) throw new Error("نوع المحاضرة غير صالح.");
+    if (!["doctor", "library"].includes(args.source || "doctor")) throw new Error("مصدر المحاضرة غير صالح.");
+    if (!["notStarted", "needsReview", "mastered"].includes(args.status || "notStarted")) throw new Error("حالة المحاضرة غير صالحة.");
+    if (state.lectures.some((item) => item.subjectId === subject.id && item.title.trim() === title)) throw new Error("توجد محاضرة بالعنوان نفسه ضمن هذه المادة.");
+    const now = new Date().toISOString();
+    const record = { id: makeId(), subjectId: subject.id, title, type: args.type, source: args.source || "doctor", status: args.status || "notStarted", description: "", createdAt: now, updatedAt: now };
+    return runMutation(() => addLecture(record), "تمت إضافة «" + title + "» إلى مادة «" + subject.name + "».");
+  }
+
+  if (action.name === "delete_lecture") {
+    const lecture = getRecord("lecture", args.lectureId);
+    if (!lecture) throw new Error("لم أجد المحاضرة المطلوبة.");
+    if (!confirm("حذف المحاضرة «" + lecture.title + "»؟ سيتم حذف مرفقها والنص المستخرج المرتبط بها أيضاً.")) {
+      renderAICommandResult("تم إلغاء الحذف", "لم يتم إجراء أي تغيير.");
+      return false;
+    }
+    return runMutation(() => deleteLecture(lecture.id), "تم حذف المحاضرة «" + lecture.title + "» وملفاتها المرتبطة.");
+  }
+
+  if (action.name === "update_exam") {
+    const appointment = getRecord("appointment", args.appointmentId);
+    if (!appointment || appointmentType(appointment) === "personal") throw new Error("لم أجد الامتحان المطلوب.");
+    const date = typeof args.date === "string" ? args.date : appointment.date;
+    const time = typeof args.time === "string" ? args.time : appointment.time || "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00"))) throw new Error("تاريخ الامتحان غير صالح.");
+    if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("وقت الامتحان غير صالح.");
+    const updated = { ...appointment, date, time, location: typeof args.location === "string" ? args.location.slice(0, 120) : appointment.location || "", details: typeof args.details === "string" ? args.details.slice(0, 500) : appointment.details || "", updatedAt: new Date().toISOString() };
+    return runMutation(() => updateAppointment(updated), "تم تحديث موعد " + appointmentTitle(updated) + ".");
+  }
+
+  if (action.name === "delete_exam") {
+    const appointment = getRecord("appointment", args.appointmentId);
+    if (!appointment || appointmentType(appointment) === "personal") throw new Error("لم أجد الامتحان المطلوب.");
+    if (!confirm("حذف موعد " + appointmentTitle(appointment) + "؟")) {
+      renderAICommandResult("تم إلغاء الحذف", "لم يتم إجراء أي تغيير.");
+      return false;
+    }
+    return runMutation(() => deleteAppointment(appointment.id), "تم حذف موعد الامتحان.");
+  }
   throw new Error("هذا النوع من العمليات غير مسموح به حالياً.");
 }
 
