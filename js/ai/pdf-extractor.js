@@ -3,16 +3,20 @@ let pdfjsPromise;
 
 async function loadPdfJs() {
   if (!pdfjsPromise) {
-    pdfjsPromise = import(`https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.min.mjs`)
-      .then((pdfjs) => {
-        pdfjs.GlobalWorkerOptions.workerSrc =
-          `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.worker.min.mjs`;
-        return pdfjs;
-      })
-      .catch((error) => {
-        pdfjsPromise = null;
-        throw new Error("تعذّر تحميل محرك قراءة PDF. يلزم اتصال بالإنترنت في أول استخدام لهذه الميزة.");
-      });
+    pdfjsPromise = (async () => {
+      const sources = [
+        { module: `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.min.mjs`, worker: `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}/pdf.worker.min.mjs` },
+        { module: `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build/pdf.min.mjs`, worker: `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build/pdf.worker.min.mjs` }
+      ];
+      for (const source of sources) {
+        try {
+          const pdfjs = await import(source.module);
+          pdfjs.GlobalWorkerOptions.workerSrc = source.worker;
+          return pdfjs;
+        } catch { /* Try the next CDN mirror. */ }
+      }
+      throw new Error("تعذّر تحميل محرك قراءة PDF. يلزم اتصال بالإنترنت في أول استخدام لهذه الميزة.");
+    })().catch((error) => { pdfjsPromise = null; throw error; });
   }
   return pdfjsPromise;
 }
