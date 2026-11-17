@@ -4458,3 +4458,10 @@ html {
     font-size: 1.15rem;
   }
 }
+
+
+/* Preserve complete Arabic subject words on exam cards. */
+.schedules-view .exam-appointment-row .appointment-row-main > .exam-subject-name {
+  overflow-wrap: normal;
+  word-break: normal;
+}
