@@ -4138,13 +4138,6 @@ html {
   cursor: pointer;
   transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
 }
-.exam-outcome-option input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  opacity: 0;
-}
 .exam-outcome-check {
   display: inline-grid;
   width: 0.78rem;
@@ -4348,6 +4341,8 @@ html {
   border-radius: 0.28rem;
   background: #fff;
   color: #64748b;
+  font: inherit;
+  cursor: pointer;
 }
 .exam-outcome-option input {
   position: absolute;
@@ -4374,10 +4369,9 @@ html {
   background: #fee2e2;
   color: #b91c1c;
 }
-.exam-outcome-option input:focus-visible + .exam-outcome-symbol {
+.exam-outcome-option:focus-visible {
   outline: 2px solid #64748b;
   outline-offset: 2px;
-  border-radius: 0.15rem;
 }
 .exam-countdown-badge.exam-outcome-badge.outcome-submitted {
   border-color: #86c99a;
@@ -4423,18 +4417,18 @@ html {
 }
 .schedules-view .exam-appointment-row.exam-outcome-submitted,
 .schedules-view .exam-appointment-row.exam-outcome-submitted.is-past {
-  border: 1px solid #86c99a;
+  border: 1px solid #4ade80;
   border-inline-start: 4px solid #16a34a;
-  background: #dcfce7;
-  box-shadow: 0 3px 10px rgb(22 163 74 / 10%);
+  background: #bbf7d0 !important;
+  box-shadow: 0 3px 10px rgb(22 163 74 / 12%);
   opacity: 1;
 }
 .schedules-view .exam-appointment-row.exam-outcome-failed,
 .schedules-view .exam-appointment-row.exam-outcome-failed.is-past {
-  border: 1px solid #f0a1a1;
+  border: 1px solid #f87171;
   border-inline-start: 4px solid #dc2626;
-  background: #fee2e2;
-  box-shadow: 0 3px 10px rgb(220 38 38 / 9%);
+  background: #fecaca !important;
+  box-shadow: 0 3px 10px rgb(220 38 38 / 11%);
   opacity: 1;
 }
 .schedules-view .exam-appointment-row.exam-outcome-submitted .exam-outcome-tag {
