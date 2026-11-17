@@ -614,7 +614,7 @@ async function refreshStorageReport() {
 
 function renderTelegramSyncTools() {
   return `<section class="folder-import-tools telegram-sync-tools" aria-labelledby="telegram-sync-heading">
-    <div class="section-heading"><div><p class="eyebrow">مزامنة محلية</p><h2 id="telegram-sync-heading">مزامنة مجموعات تيليجرام</h2><p class="section-description">يفحص Timo الرسائل التي جمعتها الخدمة المحلية، ويحلل المحاضرات عبر Gemini، ثم يضيف النتائج الواضحة إلى المواد المناسبة.</p></div></div>
+    <div class="section-heading"><div><p class="eyebrow">مزامنة محلية</p><h2 id="telegram-sync-heading">مزامنة مجموعات تيليجرام</h2><p class="section-description">يفحص Timo الرسائل التي جمعتها الخدمة المحلية، ويحلل المحاضرات عبر Gemini، ثم يضيف النتائج الواضحة إلى المواد المناسبة.</p><p class="telegram-readonly-notice">وضع القراءة فقط: لا يمكن للأداة إرسال رسائل أو الرد عليها أو تعديلها أو حذفها.</p></div></div>
     <div class="telegram-sync-config">
       <label class="form-field"><span>رمز الاتصال بالخدمة المحلية</span><input id="telegram-sync-token" type="password" autocomplete="off" placeholder="${state.telegramSyncToken ? "يوجد رمز محفوظ — أدخل رمزاً جديداً لتغييره" : "أدخل LOCAL_SYNC_TOKEN من ملف telegram-sync/.env"}"></label>
       <div class="telegram-sync-actions">
