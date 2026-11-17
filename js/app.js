@@ -44,6 +44,7 @@ import { askStudyFlowAI, classifyTelegramLecture } from "./ai/ai-client.js";
 import { extractPdfText } from "./ai/pdf-extractor.js";
 import {
   getTelegramSyncStatus, getTelegramQueue, getTelegramReviewQueue,
+  getTelegramChats, saveTelegramChatSelection,
   downloadTelegramAttachment, acknowledgeTelegramItem, markTelegramItemForReview
 } from "./ai/telegram-sync.js";
 import { buildRelevantAIContext } from "./ai/context-manager.js";
@@ -622,7 +623,15 @@ function renderTelegramSyncTools() {
         ${state.telegramSyncToken ? '<button class="text-button danger-text" type="button" data-action="clear-telegram-token">مسح الرمز</button>' : ""}
       </div>
     </div>
-    <p class="section-description">تأكد من تشغيل خدمة Telegram المحلية على اللابتوب، وضبط APP_ORIGINS في ملف .env على عنوان StudyFlow الدقيق. أول تشغيل يفحص كامل سجل المجموعات المحددة في ملف الخدمة.</p>
+    <div class="telegram-chat-picker">
+      <div class="telegram-chat-picker-heading">
+        <div><strong>المجموعات والقنوات المسموح بمزامنتها</strong><p class="section-description">اختر فقط المجموعات التي تريد أن يقرأها StudyFlow. لن تتم قراءة المحادثات الخاصة.</p></div>
+        <button class="button button-secondary" type="button" data-action="load-telegram-chats">تحميل مجموعات تيليجرام</button>
+      </div>
+      <div id="telegram-sync-chats" class="telegram-sync-chats" aria-live="polite">احفظ رمز الاتصال ثم حمّل قائمة المجموعات.</div>
+      <button class="button button-primary" type="button" data-action="save-telegram-chats">حفظ المجموعات المختارة</button>
+    </div>
+    <p class="section-description">تأكد من تشغيل خدمة Telegram المحلية على اللابتوب، وضبط APP_ORIGINS في ملف .env على عنوان StudyFlow الدقيق. أول مزامنة تفحص كامل سجل المجموعات التي تختارها، بحد أقصى 150 رسالة لكل مجموعة في دورة واحدة.</p>
     <div id="telegram-sync-report" class="telegram-sync-report" role="status">لم يتم تشغيل فحص من هذه الصفحة بعد.</div>
     <div id="telegram-sync-review" class="telegram-sync-review"></div>
   </section>`;
@@ -916,6 +925,7 @@ function renderApp() {
   if (isSettings && state.telegramSyncToken) {
     void refreshTelegramStatusPanel(state.telegramSyncToken);
     void refreshTelegramReviewPanel(state.telegramSyncToken);
+    void refreshTelegramChats(state.telegramSyncToken);
   }
 }
 
@@ -1080,6 +1090,28 @@ async function isTelegramDuplicate(entry, classification, subjectId, type, sourc
   return Boolean(candidateName && state.lectures.some((lecture) => lecture.subjectId === subjectId
     && lecture.type === type && lectureSource(lecture) === source
     && normalizeTelegramText(lecture.description || "").includes(candidateName)));
+}
+
+async function refreshTelegramChats(token) {
+  const container = document.querySelector("#telegram-sync-chats");
+  if (!container) return;
+  container.textContent = "جارٍ تحميل مجموعات تيليجرام…";
+  try {
+    const result = await getTelegramChats(token);
+    const chats = result.chats || [];
+    if (!chats.length) {
+      container.textContent = "لم يتم العثور على مجموعات أو قنوات متاحة في الحساب.";
+      return;
+    }
+    container.innerHTML = chats.map((chat) => `
+      <label class="telegram-chat-option">
+        <input type="checkbox" data-telegram-chat-id="${escapeHTML(chat.id)}" ${chat.selected ? "checked" : ""}>
+        <span><strong>${escapeHTML(chat.title)}</strong><small>${chat.kind === "channel" ? "قناة" : "مجموعة"} · ${escapeHTML(chat.id)}</small></span>
+      </label>`
+    ).join("");
+  } catch (error) {
+    container.textContent = error.message || "تعذّر تحميل مجموعات تيليجرام.";
+  }
 }
 
 async function refreshTelegramStatusPanel(token) {
@@ -1842,6 +1874,25 @@ document.addEventListener("click", async (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const { action, id, type, source, subjectId } = button.dataset;
+  if (action === "load-telegram-chats") {
+    if (!state.telegramSyncToken) { showNotice("احفظ رمز الاتصال أولاً.", true); return; }
+    await refreshTelegramChats(state.telegramSyncToken);
+    return;
+  }
+  if (action === "save-telegram-chats") {
+    if (!state.telegramSyncToken) { showNotice("احفظ رمز الاتصال أولاً.", true); return; }
+    const selected = [...document.querySelectorAll("[data-telegram-chat-id]:checked")]
+      .map((input) => input.dataset.telegramChatId).filter(Boolean);
+    try {
+      const result = await saveTelegramChatSelection(selected, state.telegramSyncToken);
+      showNotice(`تم حفظ ${numberText(result.selected_count || 0)} مجموعة/قناة. ستبدأ المزامنة من كامل سجلها المتاح.`);
+      await refreshTelegramStatusPanel(state.telegramSyncToken);
+      await refreshTelegramChats(state.telegramSyncToken);
+    } catch (error) {
+      showNotice(error.message || "تعذّر حفظ المجموعات المختارة.", true);
+    }
+    return;
+  }
   if (action === "save-telegram-token") {
     const input = document.querySelector("#telegram-sync-token");
     const token = input?.value.trim() || "";
