@@ -139,28 +139,31 @@ async def scan_chat(raw_chat_id: str) -> None:
         attachment = None
         if message.media:
             try:
-                size = int(getattr(message.file, "size", 0) or 0)
-                if size and size > MAX_DOWNLOAD_BYTES:
-                    attachment = {"status": "too_large", "size": size}
+                original_name = safe_filename(getattr(message.file, "name", None) or "")
+                if not original_name or Path(original_name).suffix.lower() not in {".pdf", ".txt", ".md", ".csv", ".json", ".xml"}:
+                    attachment = {"status": "unsupported", "name": original_name or "ملف غير مسمى"}
                 else:
-                    original_name = safe_filename(getattr(message.file, "name", None) or f"telegram-{message.id}")
-                    target = DOWNLOAD_DIR / f"{entry_id}_{original_name}"
-                    downloaded = await message.download_media(file=str(target))
-                    if downloaded:
-                        downloaded_path = Path(downloaded).resolve()
-                        actual_size = downloaded_path.stat().st_size
-                        if actual_size > MAX_DOWNLOAD_BYTES:
-                            downloaded_path.unlink(missing_ok=True)
-                            attachment = {"status": "too_large", "size": actual_size}
-                        else:
-                            attachment = {
-                                "status": "downloaded",
-                                "name": original_name,
-                                "path": str(downloaded_path),
-                                "size": actual_size,
-                            }
+                    size = int(getattr(message.file, "size", 0) or 0)
+                    if size and size > MAX_DOWNLOAD_BYTES:
+                        attachment = {"status": "too_large", "size": size}
                     else:
-                        attachment = {"status": "unavailable"}
+                        target = DOWNLOAD_DIR / f"{entry_id}_{original_name}"
+                        downloaded = await message.download_media(file=str(target))
+                        if downloaded:
+                            downloaded_path = Path(downloaded).resolve()
+                            actual_size = downloaded_path.stat().st_size
+                            if actual_size > MAX_DOWNLOAD_BYTES:
+                                downloaded_path.unlink(missing_ok=True)
+                                attachment = {"status": "too_large", "size": actual_size}
+                            else:
+                                attachment = {
+                                    "status": "downloaded",
+                                    "name": original_name,
+                                    "path": str(downloaded_path),
+                                    "size": actual_size,
+                                }
+                        else:
+                            attachment = {"status": "unavailable"}
             except Exception as exc:
                 attachment = {"status": "download_error", "error": str(exc)[:300]}
 
