@@ -691,6 +691,159 @@ function renderSubjectDetails(subject) {
   </section>`;
 }
 
+function normalizeCommand(value) {
+  return String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, "")
+    .replace(/[؟?!.،,:;ـ]/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim();
+}
+
+function commandSubjectFromText(command) {
+  const normalized = normalizeCommand(command);
+  return state.subjects
+    .map((subject) => ({ subject, name: normalizeCommand(subject.name) }))
+    .filter((item) => item.name && normalized.includes(item.name))
+    .sort((a, b) => b.name.length - a.name.length)[0]?.subject || null;
+}
+
+function commandSubjectButton(subject, label = "فتح المادة") {
+  return `<button class="command-result-link" type="button" data-action="command-open-subject" data-id="${escapeHTML(subject.id)}">${escapeHTML(label)}: ${escapeHTML(subject.name)} ←</button>`;
+}
+
+function commandLectureList(lectures, emptyMessage) {
+  if (!lectures.length) return `<p class="command-empty">${emptyMessage}</p>`;
+  return `<ul class="command-result-list">${lectures.slice(0, 30).map((lecture) => {
+    const subject = getSubject(lecture.subjectId);
+    const status = LECTURE_STATUSES.find((item) => item.id === lecture.status)?.label || "غير محدد";
+    return `<li><div><strong>${escapeHTML(lecture.title)}</strong><span>${escapeHTML(subject?.name || "مادة محذوفة")} · ${status}</span></div><button type="button" data-action="command-open-subject" data-id="${escapeHTML(lecture.subjectId)}">فتح</button></li>`;
+  }).join("")}</ul>${lectures.length > 30 ? `<p class="command-footnote">يظهر أول 30 نتيجة من أصل ${numberText(lectures.length)}.</p>` : ""}`;
+}
+
+function executeAcademicCommand(rawCommand) {
+  const command = normalizeCommand(rawCommand);
+  const subject = commandSubjectFromText(command);
+  const subjectLectures = subject ? getSubjectLectures(subject.id, state.lectures) : state.lectures;
+  const subjectLabel = subject ? ` في مادة ${escapeHTML(subject.name)}` : "";
+  const result = (title, body) => {
+    const container = document.querySelector("#command-result");
+    if (container) container.innerHTML = `<div class="command-result-heading"><strong>${title}</strong></div>${body}`;
+  };
+
+  if (!command) {
+    result("اكتب أمراً أولاً", '<p class="command-hint">مثلاً: اعرض المحاضرات التي تحتاج مراجعة.</p>');
+    return;
+  }
+
+  if (/(افتح|انتقل|اذهب).*(مادة|الماده)?/.test(command) && subject) {
+    result("تم العثور على المادة", `<p>يمكنك الانتقال مباشرة إلى صفحة المادة.</p>${commandSubjectButton(subject)}`);
+    return;
+  }
+
+  if (/(لم ابدا|غير مبدا|غير مبدوء|ما بديت|ما بلشت)/.test(command)) {
+    const matches = subjectLectures.filter((lecture) => lecture.status === "notStarted");
+    result(`محاضرات لم تبدأ بها${subjectLabel}`, commandLectureList(matches, "ممتاز! لا توجد محاضرات بهذه الحالة."));
+    return;
+  }
+
+  if (/(تحتاج مراجعه|بحاجه لمراجعه|للمراجعه|مراجعه)/.test(command)) {
+    const matches = subjectLectures.filter((lecture) => lecture.status === "needsReview");
+    result(`محاضرات تحتاج مراجعة${subjectLabel}`, commandLectureList(matches, "لا توجد محاضرات مسجلة بحالة تحتاج مراجعة."));
+    return;
+  }
+
+  if (/(غير مكتمله|المتبقيه|المتبقي|ما خلص|ما اتقنت|غير متقنه)/.test(command)) {
+    const matches = subjectLectures.filter((lecture) => lecture.status !== "mastered");
+    result(`المحاضرات غير المتقنة${subjectLabel}`, commandLectureList(matches, "كل المحاضرات المسجلة متقنة."));
+    return;
+  }
+
+  if (/(اقرب امتحان|الامتحان القادم|امتحاني القادم)/.test(command)) {
+    const upcoming = sortAppointments(state.appointments.filter((item) =>
+      appointmentType(item) !== "personal" && item.date && isUpcomingDate(item.date)
+      && (!subject || item.subjectId === subject.id)
+    ));
+    const next = upcoming[0];
+    if (!next) {
+      result("لا يوجد امتحان قادم", `<p>لا توجد امتحانات قادمة مسجلة${subjectLabel}.</p>`);
+      return;
+    }
+    const owner = getSubject(next.subjectId);
+    result("أقرب امتحان", `<article class="command-exam-card"><strong>${escapeHTML(owner?.name || "مادة غير معروفة")} · ${appointmentTitle(next)}</strong><span>${formatAppointmentDate(next.date)} · ${escapeHTML(formatAppointmentTime(next.time) || "لم يحدد الوقت")}</span>${owner ? commandSubjectButton(owner) : ""}</article>`);
+    return;
+  }
+
+  if (/(الامتحانات القادمه|كل الامتحانات|مواعيد الامتحانات)/.test(command)) {
+    const upcoming = sortAppointments(state.appointments.filter((item) =>
+      appointmentType(item) !== "personal" && item.date && isUpcomingDate(item.date)
+      && (!subject || item.subjectId === subject.id)
+    ));
+    const body = upcoming.length ? `<ul class="command-result-list">${upcoming.slice(0, 20).map((item) => {
+      const owner = getSubject(item.subjectId);
+      return `<li><div><strong>${escapeHTML(owner?.name || "مادة غير معروفة")} · ${appointmentTitle(item)}</strong><span>${formatAppointmentDate(item.date)} · ${escapeHTML(formatAppointmentTime(item.time) || "لم يحدد الوقت")}</span></div>${owner ? `<button type="button" data-action="command-open-subject" data-id="${escapeHTML(owner.id)}">فتح</button>` : ""}</li>`;
+    }).join("")}</ul>` : '<p class="command-empty">لا توجد امتحانات قادمة مسجلة.</p>';
+    result("الامتحانات القادمة", body);
+    return;
+  }
+
+  if (/(ملخص|تقدمي|وضعي الدراسي)/.test(command)) {
+    const progress = subject ? getSubjectProgress(subject.id, state.lectures) : getOverallProgress(state.lectures);
+    const counts = getLectureCounts(subjectLectures);
+    result(`ملخص التقدم${subjectLabel}`, `<div class="command-stats"><div><strong>${numberText(progress.total)}</strong><span>إجمالي المحاضرات</span></div><div><strong>${numberText(progress.mastered)}</strong><span>متقنة</span></div><div><strong>${numberText(counts.needsReview || 0)}</strong><span>تحتاج مراجعة</span></div><div><strong>${numberText(counts.notStarted || 0)}</strong><span>لم تبدأ</span></div><div><strong>${percentText(progress.percent)}</strong><span>نسبة الإتقان</span></div></div>${subject ? commandSubjectButton(subject) : ""}`);
+    return;
+  }
+
+  if (/(المواد|موادي|كل المواد)/.test(command) && !subject) {
+    const body = state.subjects.length ? `<ul class="command-result-list">${state.subjects.map((item) => {
+      const progress = getSubjectProgress(item.id, state.lectures);
+      return `<li><div><strong>${escapeHTML(item.name)}</strong><span>${numberText(progress.mastered)} من ${numberText(progress.total)} متقنة · ${percentText(progress.percent)}</span></div><button type="button" data-action="command-open-subject" data-id="${escapeHTML(item.id)}">فتح</button></li>`;
+    }).join("")}</ul>` : '<p class="command-empty">لم تضف أي مادة بعد.</p>';
+    result("موادك الدراسية", body);
+    return;
+  }
+
+  if (/(اخر محاضره|اخر درس|اخر محاضره درستها)/.test(command)) {
+    const latest = [...subjectLectures].filter((item) => item.updatedAt || item.createdAt)
+      .sort((a, b) => Date.parse(b.updatedAt || b.createdAt) - Date.parse(a.updatedAt || a.createdAt))[0];
+    const owner = latest && getSubject(latest.subjectId);
+    result("آخر محاضرة تم تحديثها", latest
+      ? `<p><strong>${escapeHTML(latest.title)}</strong> · ${escapeHTML(owner?.name || "")}</p>${owner ? commandSubjectButton(owner) : ""}<p class="command-footnote">اعتمدنا على آخر تاريخ تحديث محفوظ للمحاضرة، وليس على سجل وقت الدراسة الفعلي.</p>`
+      : '<p class="command-empty">لا توجد محاضرات مسجلة بعد.</p>');
+    return;
+  }
+
+  if (/(مواد متاخره|المواد المتاخره|انقطاع عن الدراسه)/.test(command)) {
+    const cutoff = Date.now() - 20 * 24 * 60 * 60 * 1000;
+    const delayed = state.subjects.filter((item) => {
+      const items = getSubjectLectures(item.id, state.lectures);
+      if (!items.some((lecture) => lecture.status !== "mastered")) return false;
+      const timestamps = items.map((lecture) => Date.parse(lecture.updatedAt || lecture.createdAt)).filter(Number.isFinite);
+      return timestamps.length > 0 && Math.max(...timestamps) < cutoff;
+    });
+    const body = delayed.length ? `<ul class="command-result-list">${delayed.map((item) => `<li><div><strong>${escapeHTML(item.name)}</strong><span>لا يوجد تحديث لمحاضراتها منذ 20 يوماً على الأقل.</span></div><button type="button" data-action="command-open-subject" data-id="${escapeHTML(item.id)}">فتح</button></li>`).join("")}</ul>` : '<p class="command-empty">لم نعثر على مادة تنطبق عليها هذه الحالة.</p>';
+    result("مواد تحتاج متابعة", body);
+    return;
+  }
+
+  if (subject) {
+    const matches = subjectLectures.filter((lecture) => normalizeCommand(lecture.title).includes(command));
+    result(`نتائج البحث في ${escapeHTML(subject.name)}`, matches.length
+      ? commandLectureList(matches, "لا توجد محاضرات مطابقة.")
+      : `<p class="command-empty">لم أجد محاضرة مطابقة. يمكنك فتح المادة واستعراض محاضراتها.</p>${commandSubjectButton(subject)}`);
+    return;
+  }
+
+  const matchedSubjects = state.subjects.filter((item) => normalizeCommand(item.name).includes(command));
+  if (matchedSubjects.length) {
+    result("مواد مطابقة لبحثك", `<ul class="command-result-list">${matchedSubjects.map((item) => `<li><div><strong>${escapeHTML(item.name)}</strong></div><button type="button" data-action="command-open-subject" data-id="${escapeHTML(item.id)}">فتح</button></li>`).join("")}</ul>`);
+    return;
+  }
+
+  result("لم أفهم الأمر بعد", '<p class="command-hint">جرّب صياغة مثل: «اعرض المحاضرات التي لم أبدأ بها»، «ما أقرب امتحان؟»، أو «اعرض ملخص تقدمي في مادة ...».</p>');
+}
+
 function renderApp() {
   const isSettings = location.hash === "#settings";
   const isAlerts = location.hash === "#alerts";
@@ -1393,9 +1546,34 @@ document.addEventListener("click", (event) => {
     if (routeLink.dataset.route === "subjects") document.querySelector("#subjects-section")?.scrollIntoView();
     return;
   }
+  const suggestion = event.target.closest("[data-command-suggestion]");
+  if (suggestion) {
+    const input = document.querySelector("#command-input");
+    if (input) {
+      input.value = suggestion.dataset.commandSuggestion;
+      document.querySelector("#command-form")?.requestSubmit();
+    }
+    return;
+  }
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const { action, id, type, source, subjectId } = button.dataset;
+  if (action === "open-command-center") {
+    const commandDialog = document.querySelector("#command-dialog");
+    if (commandDialog && !commandDialog.open) commandDialog.showModal();
+    document.querySelector("#command-input")?.focus();
+    return;
+  }
+  if (action === "close-command-center") {
+    document.querySelector("#command-dialog")?.close();
+    return;
+  }
+  if (action === "command-open-subject") {
+    document.querySelector("#command-dialog")?.close();
+    navigateTo(`subject=${encodeURIComponent(id)}`);
+    renderApp();
+    return;
+  }
   if (action === "edit-lecture" || action === "delete-lecture" || action === "open-lecture-file" || action === "download-lecture-file") {
     button.closest(".lecture-menu")?.removeAttribute("open");
   }
@@ -1519,6 +1697,21 @@ document.addEventListener("click", (event) => {
   } else if (action === "dismiss-welcome") {
     runMutation(() => setSetting("timoWelcomeDismissed", true), "تم إخفاء رسالة الترحيب.");
   } else if (action === "export-legacy") downloadLegacyArchive();
+});
+
+document.querySelector("#command-form")?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const input = document.querySelector("#command-input");
+  executeAcademicCommand(input?.value || "");
+});
+
+document.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    const commandDialog = document.querySelector("#command-dialog");
+    if (commandDialog && !commandDialog.open) commandDialog.showModal();
+    document.querySelector("#command-input")?.focus();
+  }
 });
 
 form.addEventListener("submit", async (event) => {
