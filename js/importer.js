@@ -498,7 +498,7 @@ export async function importFilesFromDirectory({ rootHandle, subjects, lectures,
         if (!contents.files.length) break;
         const file = await contents.files[0].getFile();
         const now = new Date(Date.now() + nextPosition).toISOString();
-        const title = file.name.replace(/\\.[^.]+$/, "").trim() || ("محاضرة " + nextPosition);
+        const title = "محاضرة " + nextPosition;
         const record = {
           id: globalThis.crypto?.randomUUID?.() || ("lecture-" + Date.now() + "-" + Math.random().toString(16).slice(2)),
           subjectId: subject.id,
