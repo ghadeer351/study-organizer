@@ -163,13 +163,13 @@ async def scan_chat(raw_chat_id: str) -> None:
             state = read_state()
             state["queue"].append({
                 "id": entry_id,
-            "chat_id": key,
-            "message_id": message.id,
-            "date": message.date.astimezone(timezone.utc).isoformat() if message.date else None,
-            "sender_id": str(message.sender_id) if message.sender_id else None,
-            "text": (message.message or "")[:12000],
-            "attachment": attachment,
-            "status": "pending",
+                "chat_id": key,
+                "message_id": message.id,
+                "date": message.date.astimezone(timezone.utc).isoformat() if message.date else None,
+                "sender_id": str(message.sender_id) if message.sender_id else None,
+                "text": (message.message or "")[:12000],
+                "attachment": attachment,
+                "status": "pending",
                 "received_at": utc_now(),
             })
             state["cursors"][key] = message.id
