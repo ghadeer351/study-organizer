@@ -29,9 +29,25 @@ READ_ONLY_BLOCKED_METHODS = (
     "create_channel", "create_group", "edit_admin", "edit_title", "edit_about",
     "edit_photo", "update_profile", "update_username", "log_out",
 )
+READ_ONLY_BLOCKED_RPC_REQUESTS = {
+    "SendMessageRequest", "SendMediaRequest", "SendMultiMediaRequest",
+    "ForwardMessagesRequest", "EditMessageRequest", "DeleteMessagesRequest",
+    "DeleteHistoryRequest", "SendReactionRequest", "SendVoteRequest",
+    "CreateChatRequest", "AddChatUserRequest", "DeleteChatUserRequest",
+    "EditChatTitleRequest", "EditChatAdminRequest", "UpdatePinnedMessageRequest",
+    "UnpinAllMessagesRequest", "InviteToChannelRequest", "JoinChannelRequest",
+    "LeaveChannelRequest", "EditBannedRequest", "EditAdminRequest",
+    "EditTitleRequest", "EditAboutRequest", "EditPhotoRequest",
+    "DeleteChannelRequest", "CreateChannelRequest",
+}
 
 
 class ReadOnlyTelegramClient(TelegramClient):
+    async def __call__(self, request: Any, *args: Any, **kwargs: Any) -> Any:
+        if type(request).__name__ in READ_ONLY_BLOCKED_RPC_REQUESTS:
+            raise PermissionError("StudyFlow Telegram integration is read-only; write RPC requests are disabled.")
+        return await super().__call__(request, *args, **kwargs)
+
     def _deny_write(self, *args: Any, **kwargs: Any) -> None:
         raise PermissionError("StudyFlow Telegram integration is read-only; Telegram write actions are disabled.")
 
@@ -226,14 +242,16 @@ async def scan_chat(raw_chat_id: str) -> None:
 
     cursor = int(state["cursors"][key])
     added = 0
+    scanned = 0
     try:
         chat_entity = await client.get_entity(chat_id)
         chat_title = str(getattr(chat_entity, "title", "") or getattr(chat_entity, "username", "") or chat_id)[:160]
     except Exception:
         chat_title = str(chat_id)
     async for message in client.iter_messages(chat_id, min_id=cursor, reverse=True):
-        if added >= MAX_MESSAGES_PER_CHAT_PER_CYCLE:
+        if scanned >= MAX_MESSAGES_PER_CHAT_PER_CYCLE:
             break
+        scanned += 1
         # Persist each cursor advance together with its queue item. A restart cannot silently skip it.
         entry_id = str(uuid.uuid4())
         attachment = None
@@ -316,6 +334,7 @@ async def scan_chat(raw_chat_id: str) -> None:
         "status": "connected",
         "last_checked": utc_now(),
         "new_messages": added,
+        "scanned_messages": scanned,
         "cursor": read_state()["cursors"].get(key, cursor),
     }
 
