@@ -5174,3 +5174,10 @@ html {
 }
 .storage-largest-list li > span { display: grid; overflow-wrap: anywhere; }
 .storage-note { line-height: 1.7; margin: .8rem 0; }
+
+.storage-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+@media (max-width: 640px) {
+  .storage-tools { padding: .9rem; }
+  .storage-tools .section-heading { align-items: flex-start; flex-direction: column; }
+  .storage-actions { width: 100%; }
+}
