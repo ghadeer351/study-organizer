@@ -19,10 +19,10 @@ function scoreRecord(query, values) {
   return terms.reduce((score, term) => score + (haystack.includes(term) ? (haystack === term ? 4 : 1) : 0), 0);
 }
 
-function selectRelevant(records, query, getValues, limit = MAX_CONTEXT_LECTURES) {
+function selectRelevant(records, query, getValues, limit = MAX_CONTEXT_LECTURES, fallback = true) {
   const ranked = records.map((record) => ({ record, score: scoreRecord(query, getValues(record)) }));
   const matches = ranked.filter((item) => item.score > 0).sort((a, b) => b.score - a.score);
-  return (matches.length ? matches : ranked).slice(0, limit).map((item) => item.record);
+  return (matches.length ? matches : fallback ? ranked : []).slice(0, limit).map((item) => item.record);
 }
 
 function intentFor(question) {
@@ -47,10 +47,15 @@ export function buildRelevantAIContext({ question, state, conversation = [], doc
   );
   const matchedSubjectIds = new Set(state.subjects.filter((subject) => scoreRecord(question, [subject.name, subject.code, subject.description]) > 0).map((item) => item.id));
   const relevantSubjectIds = matchedSubjectIds.size ? matchedSubjectIds : new Set(state.subjects.map((item) => item.id));
-  const lectures = intent.broad || intent.lectures || intent.documents
-    ? selectRelevant(state.lectures, question, (item) => [
-      item.title, subjectNames.get(item.subjectId), item.type, item.source, item.status
-    ], MAX_CONTEXT_LECTURES).map((lecture) => ({
+  let selectedLectures = [];
+  if (intent.broad) selectedLectures = state.lectures.slice(0, MAX_CONTEXT_LECTURES);
+  else if (/تحتاج مراجعة|راجع/.test(normalize(question))) selectedLectures = state.lectures.filter((item) => item.status === "needsReview");
+  else if (/متقن/.test(normalize(question))) selectedLectures = state.lectures.filter((item) => item.status === "mastered");
+  else if (/لم ابدا|ما درست|لسا ما|ما بلشت/.test(normalize(question))) selectedLectures = state.lectures.filter((item) => item.status === "notStarted");
+  else if (intent.lectures || intent.documents) selectedLectures = selectRelevant(state.lectures, question, (item) => [
+    item.title, subjectNames.get(item.subjectId), item.type, item.source, item.status
+  ], MAX_CONTEXT_LECTURES, false);
+  const lectures = selectedLectures.map((lecture) => ({
       id: lecture.id,
       subjectId: lecture.subjectId,
       subject: subjectNames.get(lecture.subjectId) || "مادة غير معروفة",
