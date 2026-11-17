@@ -9,6 +9,8 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - Track lecture study status and subject progress
 - Record and update grades
 - Attach files to lectures and subject/course records
+- Import lecture files automatically from a linked local folder on Chrome/Edge desktop, mapped by subject, source, type, and lecture IDs
+- Export and restore a complete local database backup, including stored file contents
 - View overall and per-subject progress summaries
 - Export supported records to PDF
 - Store data locally in the browser using IndexedDB
