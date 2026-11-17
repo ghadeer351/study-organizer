@@ -875,9 +875,20 @@ function renderFolderImportReport(report) {
     ...report.conflicts.map((item) => `<li><strong>${escapeHTML(item.subject ? `${item.subject} — ${item.lecture}` : item.lecture)}</strong>: ${escapeHTML(item.reason)} الملفات: ${escapeHTML(item.items.join("، "))}</li>`),
     ...report.errors.map((item) => `<li><strong>${escapeHTML(item.lecture)}</strong>: ${escapeHTML(item.reason)}</li>`)
   ];
+  const inspected = (report.inspectedFolders || []).map((item) => {
+    const contents = item.files.length
+      ? `الملفات: ${item.files.map(escapeHTML).join("، ")}`
+      : "لا توجد ملفات مباشرة";
+    const subfolders = item.subfolders.length
+      ? ` — مجلدات فرعية: ${item.subfolders.map(escapeHTML).join("، ")}`
+      : "";
+    return `<li><strong>${escapeHTML(item.subject)} — ${escapeHTML(item.lecture)}</strong> ← ${escapeHTML(item.folder)}: ${contents}${subfolders}</li>`;
+  });
   return `<div class="folder-import-report" role="status">
     <strong>نتيجة آخر عملية استيراد</strong>
     <div class="folder-import-stats">
+      <span>المحاضرات المفحوصة: ${numberText(report.checkedLectures || 0)}</span>
+      <span>الملفات المكتشفة: ${numberText(report.discoveredFiles || 0)}</span>
       <span>تم استيراد: ${numberText(report.imported)}</span>
       <span>لديها مرفق مسبقاً: ${numberText(report.alreadyAttached)}</span>
       <span>مجلدات فارغة: ${numberText(report.empty)}</span>
@@ -885,6 +896,7 @@ function renderFolderImportReport(report) {
       <span>أخطاء: ${numberText(report.errors.length)}</span>
     </div>
     ${details.length ? `<details><summary>تفاصيل التجاوزات والأخطاء</summary><ul>${details.join("")}</ul></details>` : ""}
+    ${inspected.length ? `<details><summary>المجلدات التي فحصها StudyFlow وأسماء الملفات التي وجدها</summary><ul>${inspected.join("")}</ul></details>` : ""}
   </div>`;
 }
 
