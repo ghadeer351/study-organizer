@@ -14,7 +14,7 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - Export and restore a complete local database backup, including stored file contents
 - View overall and per-subject progress summaries
 - Export supported records to PDF
-- Store data locally in the browser using IndexedDB
+- Store data locally in the browser using IndexedDB (schema version 9)\n- Timo selects relevant records per question and includes a bounded recent conversation context\n- Extract selectable text from attached PDF, TXT, Markdown, CSV, JSON, and XML lecture files on demand; extracted text is cached separately from originals\n- Review local storage estimates, largest attachments, possible duplicate candidates, and persistent-storage status from Settings\n- Export and restore extracted document text as part of complete database backups
 - Responsive dashboard with subject navigation and forms
 
 ## Tech Stack
@@ -26,7 +26,7 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - PDF-Lib for PDF export
 - Web App Manifest and service-worker-related assets
 
-## Getting Started
+## Development checks\n\n- Run `npm test` with Node.js 22 or newer to execute the context and memory tests.\n- PDF text extraction loads PDF.js from a CDN on first use; scanned PDFs need OCR, which is not currently included.\n- The Cloudflare Worker source and deployment settings are managed outside this repository and are not included here.\n\n## Getting Started
 
 1. Clone or download this repository.
 2. Open the project through a local development server (recommended because the app uses JavaScript modules and browser APIs).
