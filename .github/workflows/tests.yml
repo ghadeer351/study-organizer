@@ -20,3 +20,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m compileall -q telegram-sync
+      - run: python -m unittest discover -s telegram-sync -p "test_*.py"
