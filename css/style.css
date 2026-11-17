@@ -5181,3 +5181,33 @@ html {
   .storage-tools .section-heading { align-items: flex-start; flex-direction: column; }
   .storage-actions { width: 100%; }
 }
+
+
+/* Timo activity log */
+.timo-activity-panel {
+  margin-top: 1rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border-color, #dbe3f0);
+  border-radius: 1rem;
+  background: var(--surface, #fff);
+}
+.timo-activity-panel > summary { cursor: pointer; font-weight: 700; }
+.timo-activity-list { list-style: none; padding: 0; margin: .75rem 0 0; }
+.timo-activity-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: .75rem;
+  align-items: center;
+  padding: .7rem 0;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+}
+.timo-activity-list li > div { display: grid; gap: .2rem; }
+.timo-activity-list small, .timo-activity-list time, .timo-activity-empty { color: var(--text-muted, #64748b); font-size: .82rem; }
+.timo-activity-status { font-size: .78rem; font-weight: 700; white-space: nowrap; }
+.timo-activity-status.status-completed { color: #166534; }
+.timo-activity-status.status-failed, .timo-activity-status.status-partial { color: #b45309; }
+.timo-activity-status.status-cancelled { color: #64748b; }
+@media (max-width: 640px) {
+  .timo-activity-list li { grid-template-columns: 1fr auto; }
+  .timo-activity-list time { grid-column: 1 / -1; }
+}
