@@ -5068,3 +5068,15 @@ html {
 .timo-chat-title-group p { flex-basis:100%; }
 .timo-page-badge { margin-inline-start:.35rem; transform:translateY(-.12rem); }
 .timo-chat-avatar img,.chat-avatar img { display:block; width:100%; height:100%; object-fit:cover; border-radius:inherit; }
+
+
+/* Timo chat clarity and avatar fallback */
+.timo-page .chat-message-assistant .chat-bubble { border-color:#93c5fd; background:#e8f1ff; }
+.timo-page .chat-message-user .chat-bubble { border-color:#86efac; background:#dcfce7; }
+.timo-page .chat-message-assistant .chat-speaker { color:#1d4ed8; }
+.timo-page .chat-message-user .chat-speaker { color:#15803d; }
+.timo-logo-fallback { display:grid; place-items:center; background:linear-gradient(135deg,#1d4ed8,#0f766e); color:#fff; font-size:.78rem; font-weight:900; }
+.timo-logo-fallback::after { content:"T"; }
+.timo-chat-avatar.timo-logo-fallback { font-size:1.1rem; }
+.timo-page .chat-suggestions { margin-top:.1rem; padding-top:.2rem; }
+.timo-page .chat-suggestions button { border-color:#7dd3fc; background:#e0f2fe; color:#075985; }
