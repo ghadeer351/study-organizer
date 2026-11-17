@@ -14,7 +14,12 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - Export and restore a complete local database backup, including stored file contents
 - View overall and per-subject progress summaries
 - Export supported records to PDF
-- Store data locally in the browser using IndexedDB
+- Store data locally in the browser using IndexedDB (schema version 9)
+- Timo selects relevant records per question, resolves ordinal lecture references, and includes a bounded recent conversation context
+- Timo supports confirmed batches of 2–5 allow-listed actions and keeps a bounded local activity log
+- Extract selectable text from attached PDF, TXT, Markdown, CSV, JSON, and XML lecture files on demand; extracted text is cached separately from originals
+- Review local storage estimates, largest attachments, possible duplicate candidates, and persistent-storage status from Settings
+- Export and restore extracted document text as part of complete database backups
 - Responsive dashboard with subject navigation and forms
 
 ## Tech Stack
@@ -25,6 +30,12 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - IndexedDB for browser-side data storage
 - PDF-Lib for PDF export
 - Web App Manifest and service-worker-related assets
+
+## Development checks
+
+- Run `npm test` with Node.js 22 or newer to execute the context and memory tests.
+- PDF text extraction loads PDF.js from a CDN on first use; scanned PDFs need OCR, which is not currently included.
+- The Cloudflare Worker source and deployment settings are managed outside this repository and are not included here.
 
 ## Getting Started
 
@@ -41,6 +52,14 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - `css/` — stylesheets
 - `js/app.js` — application UI and interaction logic
 - `js/storage.js` — local database operations
+- `js/ai/ai-client.js` — AI request and response validation
+- `js/ai/context-manager.js` — question-aware context selection
+- `js/ai/memory-manager.js` — bounded local chat history and conversation context
+- `js/ai/document-manager.js` — on-demand file extraction and local text retrieval
+- `js/ai/pdf-extractor.js` — PDF.js text extraction
+- `js/ai/storage-manager.js` — browser storage diagnostics
+- `js/ai/activity-manager.js` — local action activity history
+- `js/backup.js` — complete database backup and restore
 - `js/progress.js` — progress calculations and lecture status helpers
 - `js/navigation.js` — in-app navigation
 - `js/validation.js` — form validation

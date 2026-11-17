@@ -10,6 +10,7 @@ import {
   deleteSubject,
   getGrades,
   getLectureAttachment,
+  clearLectureContents,
   getLectureAttachments,
   getLectures,
   getAppointments,
@@ -40,10 +41,15 @@ import {
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
 import { askStudyFlowAI } from "./ai/ai-client.js";
+import { buildRelevantAIContext } from "./ai/context-manager.js";
+import { loadChatHistory, appendChatHistory, getConversationContext, clearChatHistory } from "./ai/memory-manager.js";
+import { getRelevantLectureDocuments } from "./ai/document-manager.js";
+import { getStorageReport, formatBytes } from "./ai/storage-manager.js";
+import { loadAIActivity, appendAIActivity } from "./ai/activity-manager.js";
 
 const TIMO_LOGO_URL = new URL("../timo-logo.svg", import.meta.url).href;
 
-const chatHistory = (() => { try { const saved = JSON.parse(localStorage.getItem("studyFlowTimoChat") || "[]"); return Array.isArray(saved) ? saved.filter((item) => item && ["user", "assistant"].includes(item.role) && typeof item.text === "string").slice(-80) : []; } catch { return []; } })();
+const chatHistory = loadChatHistory();
 
 const state = {
   subjects: [],
@@ -449,10 +455,32 @@ function renderPageFooter() {
   return `<footer class="dashboard-footer"><span>StudyFlow</span><span>بياناتك محفوظة محلياً في هذا المتصفح ولا تتم مزامنتها مع أجهزة أخرى.</span></footer>`;
 }
 
+function renderTimoActivityItems() {
+  const labels = {
+    set_lecture_status: "تغيير حالة محاضرة", set_subject_grade: "تعديل علامة",
+    delete_subject: "حذف مادة", add_exam: "إضافة امتحان", add_lecture: "إضافة محاضرة",
+    delete_lecture: "حذف محاضرة", update_exam: "تعديل امتحان", delete_exam: "حذف امتحان", batch: "مجموعة عمليات"
+  };
+  const statuses = { completed: "تم", failed: "فشل", cancelled: "أُلغي", partial: "اكتمل جزئياً" };
+  const entries = loadAIActivity().slice().reverse().slice(0, 15);
+  if (!entries.length) return '<p class="timo-activity-empty">لم ينفذ تيمو أي عمليات بعد.</p>';
+  return `<ul class="timo-activity-list">${entries.map((item) => `<li><div><strong>${escapeHTML(labels[item.action] || item.action)}</strong><small>${escapeHTML(item.message || "")}</small></div><span class="timo-activity-status status-${escapeHTML(item.status)}">${escapeHTML(statuses[item.status] || item.status)}</span><time>${escapeHTML(new Date(item.at).toLocaleString("ar"))}</time></li>`).join("")}</ul>`;
+}
+
+function renderTimoActivityPanel() {
+  return `<details class="timo-activity-panel"><summary>سجل نشاط تيمو</summary><div id="timo-activity-content">${renderTimoActivityItems()}</div></details>`;
+}
+
+function refreshTimoActivityPanel() {
+  const content = document.querySelector("#timo-activity-content");
+  if (content) content.innerHTML = renderTimoActivityItems();
+}
+
 function renderTimoPage() {
   return `<section class="page-view timo-page" aria-labelledby="timo-page-title">
     <header class="page-heading timo-page-heading"><div><p class="eyebrow">StudyFlow AI</p><h1 id="timo-page-title">المساعد الذكي <span class="timo-name-badge timo-page-badge">Timo</span></h1><p class="page-subtitle">اسأل عن تقدمك، محاضراتك، مواعيدك، أو اطلب تنفيذ إجراء داخل StudyFlow.</p></div></header>
     ${renderTimoChat()}
+    ${renderTimoActivityPanel()}
     ${renderPageFooter()}
   </section>`;
 }
@@ -517,11 +545,72 @@ function renderFolderImportTools() {
 }
 
 
+function renderStorageTools() {
+  return `<section class="storage-tools" aria-labelledby="storage-tools-title">
+    <div class="section-heading"><div><p class="eyebrow">المساحة والملفات</p><h2 id="storage-tools-title">إدارة التخزين</h2><p class="section-description">تقديرات المتصفح وأحجام المرفقات والنصوص المستخرجة. لا يتم حذف أي ملف من هنا تلقائياً.</p></div><div class="storage-actions"><button class="button button-secondary button-small" type="button" data-action="refresh-storage-report">تحديث الإحصائيات</button><button class="button button-secondary button-small" type="button" data-action="request-persistent-storage">طلب حماية التخزين</button><button class="button button-secondary button-small" type="button" data-action="clear-extracted-content">حذف النصوص المستخرجة</button></div></div>
+    <div id="storage-report" class="storage-report" aria-live="polite"><p>اضغط «تحديث الإحصائيات» لقراءة تقديرات التخزين الحالية.</p></div>
+  </section>`;
+}
+
+async function requestPersistentStorage() {
+  if (!navigator.storage?.persist) {
+    showNotice("هذا المتصفح لا يدعم طلب حماية التخزين الدائم.", true);
+    return;
+  }
+  try {
+    const granted = await navigator.storage.persist();
+    showNotice(granted ? "وافق المتصفح على حماية بيانات StudyFlow من الإزالة التلقائية." : "لم يمنح المتصفح صلاحية التخزين الدائم. احتفظ بنسخة احتياطية دورية.", !granted);
+    await refreshStorageReport();
+  } catch (error) {
+    showNotice(error.message || "تعذّر طلب حماية التخزين.", true);
+  }
+}
+
+async function clearExtractedContent() {
+  const report = await getStorageReport().catch(() => null);
+  if (!report?.extractedDocuments) {
+    showNotice("لا توجد نصوص مستخرجة لحذفها.");
+    return;
+  }
+  if (!confirm("حذف جميع النصوص المستخرجة من ملفات المحاضرات؟ لن تُحذف ملفات PDF الأصلية، ويمكن استخراج النصوص مجدداً عند الحاجة.")) return;
+  try {
+    await clearLectureContents();
+    showNotice("تم حذف النصوص المستخرجة فقط. بقيت ملفات المحاضرات الأصلية كما هي.");
+    await refreshStorageReport();
+  } catch (error) {
+    showNotice(error.message || "تعذّر حذف النصوص المستخرجة.", true);
+  }
+}
+
+async function refreshStorageReport() {
+  const output = document.querySelector("#storage-report");
+  if (!output) return;
+  output.textContent = "جارٍ فحص أحجام التخزين...";
+  try {
+    const report = await getStorageReport();
+    const largest = report.largestFiles.length
+      ? `<ul class="storage-largest-list">${report.largestFiles.map((file) => `<li><span>${escapeHTML(file.fileName || "ملف بلا اسم")} <small>${escapeHTML(file.category)}</small></span><strong>${formatBytes(Number(file.size) || 0)}</strong></li>`).join("")}</ul>`
+      : "<p>لا توجد ملفات مرفقة حالياً.</p>";
+    output.innerHTML = `<div class="storage-stat-grid">
+      <article><span>استهلاك المتصفح</span><strong>${escapeHTML(report.browserUsageLabel)}</strong><small>من ${escapeHTML(report.browserQuotaLabel)}</small></article>
+      <article><span>أحجام الملفات الأصلية</span><strong>${escapeHTML(report.fileBytesLabel)}</strong><small>${numberText(report.filesCount)} ملف</small></article>
+      <article><span>النصوص المستخرجة</span><strong>${escapeHTML(report.extractedTextLabel)}</strong><small>${numberText(report.extractedDocuments)} مستند</small></article>
+      <article><span>مرشحات تكرار محتملة</span><strong>${numberText(report.duplicateCandidates)}</strong><small>اسم الملف والحجم متطابقان؛ يلزم فحص البصمة للتأكيد</small></article>
+    </div>
+    ${report.usagePercent === null ? "" : `<div class="storage-usage"><div><span>استخدام الحصة المقدرة</span><strong>${numberText(report.usagePercent)}٪</strong></div><progress max="100" value="${report.usagePercent}"></progress></div>`}
+    <p class="storage-note">${report.persistent ? "التخزين المحلي مُعلّم كمساحة دائمة من المتصفح." : "لم يؤكد المتصفح أن التخزين دائم؛ احتفظ بنسخة احتياطية دورية."} هذه الأرقام تقديرية وقد تختلف عن المساحة الفعلية.</p>
+    <h3>أكبر الملفات</h3>${largest}`;
+  } catch (error) {
+    output.textContent = error.message || "تعذّر قراءة إحصائيات التخزين.";
+  }
+}
+
 function renderSettings() {
   return `<section class="page-view settings-view" id="settings" aria-labelledby="page-title">
     <header class="page-heading"><div><p class="eyebrow">إدارة StudyFlow</p><h1 id="page-title">الإعدادات</h1><p class="page-subtitle">إدارة مجلدات المحاضرات والنسخ الاحتياطية لبياناتك.</p></div><span class="heading-mark" aria-hidden="true">⚙</span></header>
     ${renderFolderImportTools()}
     ${renderDatabaseBackupTools()}
+    ${renderStorageTools()}
     ${renderPageFooter()}
   </section>`;
 }
@@ -1505,8 +1594,7 @@ document.addEventListener("click", (event) => {
   const { action, id, type, source, subjectId } = button.dataset;
   if (action === "clear-timo-chat") {
     if (!window.confirm("هل أنت متأكد من حذف سجل محادثة تيمو بالكامل؟ لا يمكن التراجع عن هذا الإجراء.")) return;
-    chatHistory.length = 0;
-    saveChatHistory();
+    clearChatHistory(chatHistory);
     renderChatMessages();
     return;
   }
@@ -1557,7 +1645,10 @@ document.addEventListener("click", (event) => {
     void syncFolderImportStructure();
   } else if (action === "import-directory-files") {
     void runFolderImport();
-  } else if (action === "export-database-backup") downloadDatabaseBackup();
+  } else if (action === "refresh-storage-report") void refreshStorageReport();
+  else if (action === "request-persistent-storage") void requestPersistentStorage();
+  else if (action === "clear-extracted-content") void clearExtractedContent();
+  else if (action === "export-database-backup") downloadDatabaseBackup();
   else if (action === "choose-database-backup") pageContent.querySelector("[data-database-backup-file]")?.click();
   else if (action === "close-dialog") closeDialog();
   else if (action === "choose-attachment") form.elements.namedItem("attachment")?.click();
@@ -1651,61 +1742,71 @@ document.addEventListener("click", (event) => {
   } else if (action === "export-legacy") downloadLegacyArchive();
 });
 
-function buildAIContext() {
-  const subjectNames = new Map(state.subjects.map((subject) => [subject.id, subject.name]));
-  const statusCounts = Object.fromEntries(LECTURE_STATUSES.map((item) => [
-    item.id,
-    state.lectures.filter((lecture) => lecture.status === item.id).length
-  ]));
-  return {
-    generatedAt: new Date().toISOString(),
-    statistics: {
-      subjects: state.subjects.length,
-      lectures: state.lectures.length,
-      lectureStatuses: statusCounts,
-      completedPercent: state.lectures.length ? Math.round((statusCounts.mastered / state.lectures.length) * 100) : 0,
-      grades: state.subjects.length
-    },
-    subjects: state.subjects.map((subject) => ({
-      id: subject.id,
-      name: subject.name,
-      code: subject.code || "",
-      description: subject.description || "",
-      theoryGrade: subject.theoryGrade ?? null,
-      practicalGrade: subject.practicalGrade ?? null
-    })),
-    lectures: state.lectures.map((lecture) => ({
-      id: lecture.id,
-      subjectId: lecture.subjectId,
-      subject: subjectNames.get(lecture.subjectId) || "مادة غير معروفة",
-      title: lecture.title,
-      type: lecture.type === "practical" ? "عملي" : "نظري",
-      source: lecture.source === "library" ? "مكتبات" : "الدكتور",
-      statusId: lecture.status,
-      status: LECTURE_STATUSES.find((item) => item.id === lecture.status)?.label || lecture.status
-    })),
-    exams: state.appointments
-      .filter((item) => appointmentType(item) !== "personal")
-      .map((item) => ({
-        id: item.id,
-        subjectId: item.subjectId,
-        subject: subjectNames.get(item.subjectId) || "مادة غير معروفة",
-        kind: appointmentType(item),
-        title: appointmentTitle(item),
-        date: item.date || "",
-        time: item.time || "",
-        location: item.location || "",
-        details: item.details || ""
-      }))
-  };
+async function buildAIContext(question) {
+  const documentContents = await getRelevantLectureDocuments(question, state);
+  return buildRelevantAIContext({
+    question,
+    state,
+    conversation: getConversationContext(chatHistory.slice(0, -1)),
+    documentContents
+  });
 }
 
-function saveChatHistory() { try { localStorage.setItem("studyFlowTimoChat", JSON.stringify(chatHistory.slice(-80))); } catch {} }
 function renderChatMessages() { const box = document.querySelector("#chat-messages"); if (!box) return; const welcome = box.querySelector(".chat-message-assistant"); const welcomeHTML = welcome ? welcome.outerHTML : ""; const items = chatHistory.map((item) => `<article class="chat-message ${item.role === "user" ? "chat-message-user" : "chat-message-assistant"}">${item.role === "assistant" ? timoAvatarMarkup() : ""}<div class="chat-bubble"><span class="chat-speaker">${item.role === "user" ? "أنت" : "المساعد الذكي"}</span><p>${escapeHTML(item.text)}</p></div></article>`).join(""); box.innerHTML = welcomeHTML + items; box.scrollTop = box.scrollHeight; }
-function appendChatMessage(role, message) { chatHistory.push({ role, text: String(message), at: new Date().toISOString() }); if (chatHistory.length > 80) chatHistory.splice(0, chatHistory.length - 80); saveChatHistory(); renderChatMessages(); }
+function appendChatMessage(role, message) { appendChatHistory(chatHistory, role, message); renderChatMessages(); }
 function renderAICommandResult(title, message, isError = false) { appendChatMessage("assistant", isError ? title + ": " + message : message); }
 
 async function executeAIAction(action) {
+  if (!action || typeof action !== "object" || typeof action.name !== "string" || !action.args || typeof action.args !== "object") {
+    throw new Error("وصل أمر غير صالح من المساعد.");
+  }
+  if (action.name === "batch") {
+    const actions = action.args.actions;
+    const allowed = new Set(["set_lecture_status", "set_subject_grade", "delete_subject", "add_exam", "add_lecture", "delete_lecture", "update_exam", "delete_exam"]);
+    if (!Array.isArray(actions) || actions.length < 2 || actions.length > 5
+      || actions.some((item) => !item || !allowed.has(item.name) || !item.args || typeof item.args !== "object")) {
+      throw new Error("مجموعة العمليات غير صالحة. يمكن تنفيذ عمليتين إلى خمس عمليات معروفة فقط.");
+    }
+    const preview = actions.map((item, index) => (index + 1) + ". " + item.name).join("\n");
+    if (!confirm("تأكيد تنفيذ العمليات التالية بالترتيب؟\n\n" + preview + "\n\nقد تبقى العمليات السابقة محفوظة إذا فشلت عملية لاحقة.")) {
+      appendAIActivity("batch", "cancelled", "رفض المستخدم تنفيذ مجموعة العمليات.");
+      refreshTimoActivityPanel();
+      return false;
+    }
+    let completed = 0;
+    for (const item of actions) {
+      try {
+        const result = await executeAIActionSingle(item, { confirmed: true });
+        if (result === false) {
+          appendAIActivity(item.name, "failed", "لم تكتمل العملية ضمن المجموعة.");
+          break;
+        }
+        completed += 1;
+        appendAIActivity(item.name, "completed", "تم تنفيذ العملية ضمن مجموعة.");
+      } catch (error) {
+        appendAIActivity(item.name, "failed", error.message || "فشلت العملية.");
+        break;
+      }
+    }
+    const status = completed === actions.length ? "completed" : completed ? "partial" : "failed";
+    appendAIActivity("batch", status, "اكتمل " + completed + " من " + actions.length + " عمليات.");
+    refreshTimoActivityPanel();
+    if (completed !== actions.length) showNotice("توقفت مجموعة العمليات بعد تنفيذ " + completed + " من " + actions.length + ". راجع سجل نشاط تيمو.", true);
+    return completed === actions.length;
+  }
+  try {
+    const result = await executeAIActionSingle(action);
+    appendAIActivity(action.name, result === false ? "cancelled" : "completed", result === false ? "لم يتم إكمال العملية." : "تم تنفيذ العملية.");
+    refreshTimoActivityPanel();
+    return result;
+  } catch (error) {
+    appendAIActivity(action.name, "failed", error.message || "فشلت العملية.");
+    refreshTimoActivityPanel();
+    throw error;
+  }
+}
+
+async function executeAIActionSingle(action, options = {}) {
   if (!action || typeof action !== "object" || typeof action.name !== "string" || !action.args || typeof action.args !== "object") {
     throw new Error("وصل أمر غير صالح من المساعد.");
   }
@@ -1742,7 +1843,7 @@ async function executeAIAction(action) {
     const exams = state.appointments.filter((item) => item.subjectId === subject.id).length;
     const grades = state.grades.filter((item) => item.subjectId === subject.id).length;
     const courseFiles = state.subjectCourseAttachments.filter((item) => item.subjectId === subject.id).length;
-    const confirmed = confirm(
+    const confirmed = options.confirmed === true || confirm(
       `تأكيد حذف المادة «${subject.name}»؟\n\nسيتم حذف ${lectures} محاضرة، و${exams} موعد/امتحان، و${grades} تقييماً، و${courseFiles} ملف دورة، إضافةً إلى مرفقات المحاضرات وبيانات المادة.\n\nلا يمكن التراجع عن هذا الإجراء.`
     );
     if (!confirmed) {
@@ -1779,6 +1880,50 @@ async function executeAIAction(action) {
     return runMutation(() => save(record), `تمت إضافة موعد ${record.title} لمادة «${subject.name}».`);
   }
 
+  if (action.name === "add_lecture") {
+    const subject = getSubject(args.subjectId);
+    const title = typeof args.title === "string" ? args.title.trim() : "";
+    if (!subject) throw new Error("لم أجد المادة المطلوبة لإضافة المحاضرة.");
+    if (!title || title.length > 120) throw new Error("عنوان المحاضرة مطلوب وبحد أقصى 120 حرفاً.");
+    if (!["theory", "practical"].includes(args.type)) throw new Error("نوع المحاضرة غير صالح.");
+    if (!["doctor", "library"].includes(args.source || "doctor")) throw new Error("مصدر المحاضرة غير صالح.");
+    if (!["notStarted", "needsReview", "mastered"].includes(args.status || "notStarted")) throw new Error("حالة المحاضرة غير صالحة.");
+    if (state.lectures.some((item) => item.subjectId === subject.id && item.title.trim() === title)) throw new Error("توجد محاضرة بالعنوان نفسه ضمن هذه المادة.");
+    const now = new Date().toISOString();
+    const record = { id: makeId(), subjectId: subject.id, title, type: args.type, source: args.source || "doctor", status: args.status || "notStarted", description: "", createdAt: now, updatedAt: now };
+    return runMutation(() => addLecture(record), "تمت إضافة «" + title + "» إلى مادة «" + subject.name + "».");
+  }
+
+  if (action.name === "delete_lecture") {
+    const lecture = getRecord("lecture", args.lectureId);
+    if (!lecture) throw new Error("لم أجد المحاضرة المطلوبة.");
+    if (options.confirmed !== true && !confirm("حذف المحاضرة «" + lecture.title + "»؟ سيتم حذف مرفقها والنص المستخرج المرتبط بها أيضاً.")) {
+      renderAICommandResult("تم إلغاء الحذف", "لم يتم إجراء أي تغيير.");
+      return false;
+    }
+    return runMutation(() => deleteLecture(lecture.id), "تم حذف المحاضرة «" + lecture.title + "» وملفاتها المرتبطة.");
+  }
+
+  if (action.name === "update_exam") {
+    const appointment = getRecord("appointment", args.appointmentId);
+    if (!appointment || appointmentType(appointment) === "personal") throw new Error("لم أجد الامتحان المطلوب.");
+    const date = typeof args.date === "string" ? args.date : appointment.date;
+    const time = typeof args.time === "string" ? args.time : appointment.time || "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00"))) throw new Error("تاريخ الامتحان غير صالح.");
+    if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("وقت الامتحان غير صالح.");
+    const updated = { ...appointment, date, time, location: typeof args.location === "string" ? args.location.slice(0, 120) : appointment.location || "", details: typeof args.details === "string" ? args.details.slice(0, 500) : appointment.details || "", updatedAt: new Date().toISOString() };
+    return runMutation(() => updateAppointment(updated), "تم تحديث موعد " + appointmentTitle(updated) + ".");
+  }
+
+  if (action.name === "delete_exam") {
+    const appointment = getRecord("appointment", args.appointmentId);
+    if (!appointment || appointmentType(appointment) === "personal") throw new Error("لم أجد الامتحان المطلوب.");
+    if (options.confirmed !== true && !confirm("حذف موعد " + appointmentTitle(appointment) + "؟")) {
+      renderAICommandResult("تم إلغاء الحذف", "لم يتم إجراء أي تغيير.");
+      return false;
+    }
+    return runMutation(() => deleteAppointment(appointment.id), "تم حذف موعد الامتحان.");
+  }
   throw new Error("هذا النوع من العمليات غير مسموح به حالياً.");
 }
 
@@ -1791,7 +1936,7 @@ async function handleAICommand(event) {
   appendChatMessage("user", question); input.value = ""; input.disabled = true; if (submitButton) submitButton.disabled = true;
   const pending = document.createElement("article"); pending.className = "chat-message chat-message-assistant chat-pending"; pending.innerHTML = `${timoAvatarMarkup()}<div class="chat-bubble"><span class="chat-speaker">المساعد الذكي</span><p>عم فكّر بالطلب...</p></div>`;
   document.querySelector("#chat-messages")?.append(pending);
-  try { const result = await askStudyFlowAI(question, buildAIContext()); pending.remove(); if (result.type === "answer") renderAICommandResult("المساعد الذكي", result.answer); else if (result.type === "clarification") renderAICommandResult("المساعد الذكي", result.question); else if (result.type === "action") { if (typeof result.message === "string" && result.message.trim()) renderAICommandResult("المساعد الذكي", result.message); await executeAIAction(result.action); } else throw new Error("نوع الاستجابة من المساعد غير معروف."); }
+  try { const context = await buildAIContext(question); const result = await askStudyFlowAI(question, context); pending.remove(); if (result.type === "answer") renderAICommandResult("المساعد الذكي", result.answer); else if (result.type === "clarification") renderAICommandResult("المساعد الذكي", result.question); else if (result.type === "action") { if (typeof result.message === "string" && result.message.trim()) renderAICommandResult("المساعد الذكي", result.message); await executeAIAction(result.action); } else throw new Error("نوع الاستجابة من المساعد غير معروف."); }
   catch (error) { pending.remove(); renderAICommandResult("المساعد الذكي", error.message || "حدث خطأ غير متوقع.", true); }
   finally { if (submitButton) submitButton.disabled = false; if (input) { input.disabled = false; input.focus(); } }
 }
