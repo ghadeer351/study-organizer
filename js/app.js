@@ -446,6 +446,7 @@ function renderDashboard() {
           <strong>استيراد ملفات المحاضرات</strong>
           <span>اربط مجلد Telegram مرة واحدة، وبعدها ضع ملف كل محاضرة في مجلدها واضغط استيراد.</span>
           <small>${state.importDirectoryName ? `المجلد المرتبط: ${escapeHTML(state.importDirectoryName)}` : "لم يتم ربط مجلد بعد."}</small>
+          <small>المسار: المادة ← الدكتور/المكتبات ← نظري/عملي ← اسم المحاضرة.</small>
           <small>كل مجلد محاضرة يجب أن يحتوي ملفاً واحداً فقط. لن يتم استبدال أي مرفق موجود.</small>
         </div>
         <div class="folder-import-actions">
