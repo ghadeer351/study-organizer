@@ -521,11 +521,42 @@ function renderFolderImportTools() {
 }
 
 
+function renderStorageTools() {
+  return `<section class="storage-tools" aria-labelledby="storage-tools-title">
+    <div class="section-heading"><div><p class="eyebrow">المساحة والملفات</p><h2 id="storage-tools-title">إدارة التخزين</h2><p class="section-description">تقديرات المتصفح وأحجام المرفقات والنصوص المستخرجة. لا يتم حذف أي ملف من هنا تلقائياً.</p></div><button class="button button-secondary button-small" type="button" data-action="refresh-storage-report">تحديث الإحصائيات</button></div>
+    <div id="storage-report" class="storage-report" aria-live="polite"><p>اضغط «تحديث الإحصائيات» لقراءة تقديرات التخزين الحالية.</p></div>
+  </section>`;
+}
+
+async function refreshStorageReport() {
+  const output = document.querySelector("#storage-report");
+  if (!output) return;
+  output.textContent = "جارٍ فحص أحجام التخزين...";
+  try {
+    const report = await getStorageReport();
+    const largest = report.largestFiles.length
+      ? `<ul class="storage-largest-list">${report.largestFiles.map((file) => `<li><span>${escapeHTML(file.fileName || "ملف بلا اسم")} <small>${escapeHTML(file.category)}</small></span><strong>${formatBytes(Number(file.size) || 0)}</strong></li>`).join("")}</ul>`
+      : "<p>لا توجد ملفات مرفقة حالياً.</p>";
+    output.innerHTML = `<div class="storage-stat-grid">
+      <article><span>استهلاك المتصفح</span><strong>${escapeHTML(report.browserUsageLabel)}</strong><small>من ${escapeHTML(report.browserQuotaLabel)}</small></article>
+      <article><span>أحجام الملفات الأصلية</span><strong>${escapeHTML(report.fileBytesLabel)}</strong><small>${numberText(report.filesCount)} ملف</small></article>
+      <article><span>النصوص المستخرجة</span><strong>${escapeHTML(report.extractedTextLabel)}</strong><small>${numberText(report.extractedDocuments)} مستند</small></article>
+      <article><span>مرشحات تكرار محتملة</span><strong>${numberText(report.duplicateCandidates)}</strong><small>اسم الملف والحجم متطابقان؛ يلزم فحص البصمة للتأكيد</small></article>
+    </div>
+    ${report.usagePercent === null ? "" : `<div class="storage-usage"><div><span>استخدام الحصة المقدرة</span><strong>${numberText(report.usagePercent)}٪</strong></div><progress max="100" value="${report.usagePercent}"></progress></div>`}
+    <p class="storage-note">${report.persistent ? "التخزين المحلي مُعلّم كمساحة دائمة من المتصفح." : "لم يؤكد المتصفح أن التخزين دائم؛ احتفظ بنسخة احتياطية دورية."} هذه الأرقام تقديرية وقد تختلف عن المساحة الفعلية.</p>
+    <h3>أكبر الملفات</h3>${largest}`;
+  } catch (error) {
+    output.textContent = error.message || "تعذّر قراءة إحصائيات التخزين.";
+  }
+}
+
 function renderSettings() {
   return `<section class="page-view settings-view" id="settings" aria-labelledby="page-title">
     <header class="page-heading"><div><p class="eyebrow">إدارة StudyFlow</p><h1 id="page-title">الإعدادات</h1><p class="page-subtitle">إدارة مجلدات المحاضرات والنسخ الاحتياطية لبياناتك.</p></div><span class="heading-mark" aria-hidden="true">⚙</span></header>
     ${renderFolderImportTools()}
     ${renderDatabaseBackupTools()}
+    ${renderStorageTools()}
     ${renderPageFooter()}
   </section>`;
 }
@@ -1560,7 +1591,8 @@ document.addEventListener("click", (event) => {
     void syncFolderImportStructure();
   } else if (action === "import-directory-files") {
     void runFolderImport();
-  } else if (action === "export-database-backup") downloadDatabaseBackup();
+  } else if (action === "refresh-storage-report") void refreshStorageReport();
+  else if (action === "export-database-backup") downloadDatabaseBackup();
   else if (action === "choose-database-backup") pageContent.querySelector("[data-database-backup-file]")?.click();
   else if (action === "close-dialog") closeDialog();
   else if (action === "choose-attachment") form.elements.namedItem("attachment")?.click();
