@@ -93,7 +93,8 @@ export function buildRelevantAIContext({ question, state, conversation = [], doc
     lectureTitle: document.lectureTitle,
     subject: document.subject,
     fileName: document.fileName,
-    text: String(document.text || "").slice(0, MAX_DOCUMENT_CHARS),\n    truncated: document.truncated === true
+    text: String(document.text || "").slice(0, MAX_DOCUMENT_CHARS),
+    truncated: document.truncated === true
   }));
   return {
     generatedAt: new Date().toISOString(),
