@@ -5013,7 +5013,7 @@ html {
 .summary-label { font-size:.88rem; }
 .summary-value { margin-top:.28rem; font-size:clamp(1.65rem,2.4vw,2rem); line-height:1.2; }
 .summary-progress { margin-top:.55rem; height:.5rem; }
-.timo-chat-panel { display:grid; grid-template-rows:auto minmax(16rem,25rem) auto auto auto; gap:.85rem; margin:0 0 2rem; padding:1rem; border:1px solid #cbd5e1; border-radius:1.1rem; background:#fff; box-shadow:0 8px 28px rgb(30 58 138 / 7%); }
+.timo-chat-panel { display:grid; grid-template-rows:auto minmax(0,1fr) auto auto auto; gap:.65rem; height:26rem; margin:0 0 1.5rem; padding:.85rem; border:1px solid #cbd5e1; border-radius:1.1rem; background:#fff; box-shadow:0 8px 28px rgb(30 58 138 / 7%); overflow:hidden; }
 .timo-chat-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.15rem .15rem .85rem; border-bottom:1px solid #e2e8f0; }
 .timo-chat-identity { display:flex; align-items:center; gap:.7rem; }
 .timo-chat-avatar,.chat-avatar { display:grid; flex:0 0 auto; place-items:center; border-radius:50%; background:#1e3a8a; color:#fff; font-weight:800; direction:ltr; }
@@ -5021,7 +5021,7 @@ html {
 .timo-chat-identity h2 { color:#172554; font-size:1.05rem; line-height:1.35; }
 .timo-chat-identity p { margin-top:.1rem; color:#64748b; font-size:.75rem; }
 .chat-status { display:inline-flex; align-items:center; gap:.4rem; color:#166534; font-size:.72rem; font-weight:700; }
-.chat-messages { display:flex; flex-direction:column; gap:.9rem; overflow-y:auto; padding:.9rem .4rem; scroll-behavior:smooth; }
+.chat-messages { display:flex; min-height:0; flex-direction:column; gap:.7rem; overflow-y:auto; overscroll-behavior:contain; padding:.65rem .4rem; scroll-behavior:smooth; }
 .chat-message { display:flex; align-items:flex-end; gap:.55rem; max-width:min(88%,48rem); }
 .chat-message-user { align-self:flex-start; }
 .chat-message-assistant { align-self:flex-end; }
@@ -5049,8 +5049,8 @@ html {
  .summary-card { min-height:7rem; }
  .summary-label { font-size:.72rem; }
  .summary-value { font-size:1.55rem; }
- .timo-chat-panel { gap:.65rem; padding:.7rem; }
- .chat-messages { min-height:17rem; max-height:25rem; padding:.6rem .1rem; }
+ .timo-chat-panel { height:23rem; gap:.5rem; padding:.65rem; }
+ .chat-messages { min-height:0; max-height:none; padding:.5rem .1rem; }
  .chat-message { max-width:96%; }
  .chat-bubble p { font-size:.8rem; }
  .chat-composer { flex-direction:row; }
