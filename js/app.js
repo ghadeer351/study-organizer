@@ -193,7 +193,6 @@ function renderTimoWelcome() {
 
 function renderSummary() {
   const progress = getOverallProgress(state.lectures);
-  const counts = getLectureCounts(state.lectures);
   const theoryCount = state.lectures.filter((lecture) => lecture.type === "theory").length;
   const practicalCount = state.lectures.filter((lecture) => lecture.type === "practical").length;
   return `<section class="summary-grid" aria-label="ملخص الرحلة الدراسية">
@@ -1791,7 +1790,7 @@ async function executeAIAction(action) {
     if (!subject) throw new Error("لم أجد المادة المطلوبة.");
     if (!["theoryGrade", "practicalGrade"].includes(args.gradeType)) throw new Error("نوع الدرجة غير صالح.");
     const grade = args.value === null || args.value === "" ? null : Number(args.value);
-    if (grade !== null && (!Number.isFinite(grade) || grade < 0 || grade > 100)) throw new Error("يجب أن تكون الدرجة رقماً بين 0 و100.");
+    if (grade !== null && (!Number.isFinite(grade) || grade < 0)) throw new Error("يجب أن تكون الدرجة رقماً يساوي صفراً أو أكثر.");
     const updated = { ...subject, updatedAt: new Date().toISOString() };
     if (grade === null) delete updated[args.gradeType];
     else updated[args.gradeType] = grade;
@@ -1820,8 +1819,8 @@ async function executeAIAction(action) {
     const subject = getSubject(args.subjectId);
     if (!subject) throw new Error("لم أجد المادة المرتبطة بالامتحان.");
     if (!["theoryExam", "practicalExam"].includes(args.kind)) throw new Error("نوع الامتحان غير صالح.");
-    if (typeof args.date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(args.date)) throw new Error("تاريخ الامتحان غير صالح أو غير محدد.");
-    if (args.time && !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(args.time)) throw new Error("وقت الامتحان غير صالح.");
+    if (typeof args.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(args.date) || Number.isNaN(Date.parse(`${args.date}T00:00:00`)) || new Date(`${args.date}T00:00:00`).toISOString().slice(0, 10) !== args.date) throw new Error("تاريخ الامتحان غير صالح أو غير محدد.");
+    if (args.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(args.time)) throw new Error("وقت الامتحان غير صالح.");
     if (state.appointments.some((item) => item.subjectId === subject.id && appointmentType(item) === args.kind && item.date)) {
       throw new Error("يوجد امتحان مسجل من النوع نفسه لهذه المادة. عدّله من الجدول بدلاً من إضافة نسخة مكررة.");
     }
