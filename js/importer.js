@@ -185,9 +185,22 @@ async function prepareFolderStructure(root, subjects, lectures) {
       const usedLectureNames = new Set();
       const mappedLectureNames = new Set();
 
-      const orderedSectionLectures = [...sectionLectures].sort((left, right) =>
-        (Date.parse(left.createdAt) || 0) - (Date.parse(right.createdAt) || 0)
+      const subjectLectures = lectures
+        .map((lecture, originalIndex) => ({ lecture, originalIndex }))
+        .filter(({ lecture }) => lecture.subjectId === subject.id);
+      const allSubjectDatesValid = subjectLectures.every(({ lecture }) =>
+        Number.isFinite(Date.parse(lecture.createdAt))
       );
+      if (allSubjectDatesValid) {
+        subjectLectures.sort((left, right) =>
+          Date.parse(left.lecture.createdAt) - Date.parse(right.lecture.createdAt)
+          || left.originalIndex - right.originalIndex
+        );
+      }
+      const sectionLectureIds = new Set(sectionLectures.map((lecture) => lecture.id));
+      const orderedSectionLectures = subjectLectures
+        .map(({ lecture }) => lecture)
+        .filter((lecture) => sectionLectureIds.has(lecture.id));
 
       for (const [index, lecture] of orderedSectionLectures.entries()) {
         // The lecture's position in StudyFlow is its folder number.
@@ -366,6 +379,8 @@ export async function importFilesFromDirectory({ rootHandle, subjects, lectures,
     errors: [],
     createdFolders: prepared.createdFolders,
     checkedLectures: activeLectures.length,
+    inspectedFolders: [],
+    discoveredFiles: 0,
     preservedHiddenSections: prepared.preservedHiddenSections.length
   };
 
@@ -378,6 +393,16 @@ export async function importFilesFromDirectory({ rootHandle, subjects, lectures,
 
     try {
       const contents = await inspectLectureDirectory(directory);
+      const subjectName = subjects.find((subject) => subject.id === lecture.subjectId)?.name || "";
+      const folderName = prepared.folderMap.lectures[lecture.id]?.folderName || directory.name;
+      report.discoveredFiles += contents.files.length;
+      report.inspectedFolders.push({
+        subject: subjectName,
+        lecture: lecture.title,
+        folder: folderName,
+        files: contents.files.map((file) => file.name),
+        subfolders: contents.directories
+      });
       if (contents.directories.length || contents.files.length > 1) {
         const items = [...contents.files.map((file) => file.name), ...contents.directories.map((name) => `مجلد: ${name}`)];
         report.conflicts.push({
