@@ -14,7 +14,11 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - Export and restore a complete local database backup, including stored file contents
 - View overall and per-subject progress summaries
 - Export supported records to PDF
-- Store data locally in the browser using IndexedDB (schema version 9)\n- Timo selects relevant records per question and includes a bounded recent conversation context\n- Extract selectable text from attached PDF, TXT, Markdown, CSV, JSON, and XML lecture files on demand; extracted text is cached separately from originals\n- Review local storage estimates, largest attachments, possible duplicate candidates, and persistent-storage status from Settings\n- Export and restore extracted document text as part of complete database backups
+- Store data locally in the browser using IndexedDB (schema version 9)
+- Timo selects relevant records per question and includes a bounded recent conversation context
+- Extract selectable text from attached PDF, TXT, Markdown, CSV, JSON, and XML lecture files on demand; extracted text is cached separately from originals
+- Review local storage estimates, largest attachments, possible duplicate candidates, and persistent-storage status from Settings
+- Export and restore extracted document text as part of complete database backups
 - Responsive dashboard with subject navigation and forms
 
 ## Tech Stack
@@ -26,7 +30,13 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - PDF-Lib for PDF export
 - Web App Manifest and service-worker-related assets
 
-## Development checks\n\n- Run `npm test` with Node.js 22 or newer to execute the context and memory tests.\n- PDF text extraction loads PDF.js from a CDN on first use; scanned PDFs need OCR, which is not currently included.\n- The Cloudflare Worker source and deployment settings are managed outside this repository and are not included here.\n\n## Getting Started
+## Development checks
+
+- Run `npm test` with Node.js 22 or newer to execute the context and memory tests.
+- PDF text extraction loads PDF.js from a CDN on first use; scanned PDFs need OCR, which is not currently included.
+- The Cloudflare Worker source and deployment settings are managed outside this repository and are not included here.
+
+## Getting Started
 
 1. Clone or download this repository.
 2. Open the project through a local development server (recommended because the app uses JavaScript modules and browser APIs).
@@ -41,6 +51,13 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - `css/` — stylesheets
 - `js/app.js` — application UI and interaction logic
 - `js/storage.js` — local database operations
+- `js/ai/ai-client.js` — AI request and response validation
+- `js/ai/context-manager.js` — question-aware context selection
+- `js/ai/memory-manager.js` — bounded local chat history and conversation context
+- `js/ai/document-manager.js` — on-demand file extraction and local text retrieval
+- `js/ai/pdf-extractor.js` — PDF.js text extraction
+- `js/ai/storage-manager.js` — browser storage diagnostics
+- `js/backup.js` — complete database backup and restore
 - `js/progress.js` — progress calculations and lecture status helpers
 - `js/navigation.js` — in-app navigation
 - `js/validation.js` — form validation
