@@ -4656,3 +4656,87 @@ html {
     flex: 1 1 auto;
   }
 }
+
+
+/* Telegram folder import. */
+.folder-import-tools {
+  margin: 0 0 1.25rem;
+  padding: 1rem;
+  border: 1px solid #cbdcf4;
+  border-radius: 0.9rem;
+  background: #f5f8ff;
+}
+.folder-import-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.folder-import-copy {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.folder-import-copy strong {
+  color: #1e3a8a;
+  font-size: 0.95rem;
+}
+.folder-import-copy span,
+.folder-import-copy small,
+.folder-import-unsupported {
+  color: #64748b;
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+.folder-import-copy small {
+  overflow-wrap: anywhere;
+}
+.folder-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+.folder-import-report {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 0.9rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid #dbe5f3;
+  color: #334155;
+  font-size: 0.8rem;
+}
+.folder-import-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+}
+.folder-import-report details summary {
+  cursor: pointer;
+  color: #1d4ed8;
+}
+.folder-import-report ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+.folder-import-report li {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.folder-import-unsupported {
+  margin: 0.8rem 0 0;
+}
+@media (max-width: 680px) {
+  .folder-import-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .folder-import-actions {
+    width: 100%;
+  }
+  .folder-import-actions .button {
+    flex: 1 1 auto;
+  }
+}
