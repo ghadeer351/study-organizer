@@ -18,7 +18,7 @@ async function loadPdfJs() {
 }
 
 export async function extractPdfText(blob, options = {}) {
-  if (!(blob instanceof Blob) || (blob.type && blob.type !== "application/pdf")) {
+  if (!(blob instanceof Blob)) {
     throw new Error("الملف المحدد ليس ملف PDF صالحاً.");
   }
   const maxPages = Math.max(1, Math.min(Number(options.maxPages) || 80, 150));
