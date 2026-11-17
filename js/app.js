@@ -1491,6 +1491,7 @@ form.addEventListener("submit", async (event) => {
     type === "subject" && !id ? `#subject=${encodeURIComponent(finalRecord.id)}` : undefined
   );
   if (saved && type === "subject" && !id && state.importRootHandle) {
+    folderImportInProgress = true;
     try {
       const result = await syncImportDirectory(
         state.importRootHandle,
@@ -1504,6 +1505,8 @@ form.addEventListener("submit", async (event) => {
         : "تمت إضافة المادة وتجهيز مجلد القسم النظري الظاهر.");
     } catch (error) {
       showNotice(`تمت إضافة المادة، لكن تعذّرت مزامنة مجلدها: ${error.message || "خطأ غير معروف"}`, true);
+    } finally {
+      folderImportInProgress = false;
     }
   }
   submitButton.disabled = false;
@@ -1535,7 +1538,7 @@ pageContent.addEventListener("change", (event) => {
   if (sectionInput instanceof HTMLInputElement) {
     const subject = getSubject(getCurrentSubjectId());
     const sectionId = sectionInput.dataset.sectionId;
-    if (!subject || !LECTURE_SECTIONS.some((section) => section.id === sectionId) || mutationInProgress) return;
+    if (!subject || !LECTURE_SECTIONS.some((section) => section.id === sectionId) || mutationInProgress || folderImportInProgress) return;
     const settings = getSectionSettings(subject);
     const updatedSubject = {
       ...subject,
@@ -1549,6 +1552,7 @@ pageContent.addEventListener("change", (event) => {
         "تم تحديث أقسام المحاضرات."
       );
       if (!saved || !state.importRootHandle) return;
+      folderImportInProgress = true;
       try {
         const syncResult = await syncImportDirectory(
           state.importRootHandle,
@@ -1562,6 +1566,8 @@ pageContent.addEventListener("change", (event) => {
           : "تم تحديث مجلدات الأقسام الظاهرة بنجاح.");
       } catch (error) {
         showNotice(`تم حفظ إعدادات الأقسام، لكن تعذّرت مزامنة المجلدات: ${error.message || "خطأ غير معروف"}`, true);
+      } finally {
+        folderImportInProgress = false;
       }
     })();
     return;
