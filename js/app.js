@@ -210,7 +210,13 @@ function renderSubjectCard(subject, index = 0) {
     <span class="subject-progress-line"><span>${label}</span><strong>${numberText(mastered)} / ${numberText(total)}</strong></span>
     <progress class="progress progress-${type}" value="${mastered}" max="${total || 1}" aria-label="${label}: ${numberText(mastered)} من ${numberText(total)}"></progress>
   </div>`;
-  const appointmentCount = state.appointments.filter((appointment) => appointment.subjectId === subject.id && appointment.date && appointment.date >= new Date().toISOString().slice(0, 10)).length;
+  const today = new Date().toISOString().slice(0, 10);
+  const appointmentCount = state.appointments.filter((appointment) =>
+    appointment.subjectId === subject.id
+    && appointmentType(appointment) !== "personal"
+    && /^\\d{4}-\\d{2}-\\d{2}$/.test(appointment.date || "")
+    && appointment.date >= today
+  ).length;
   return `<article class="subject-card ${isComplete ? "is-complete" : ""}">
     <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
     <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
@@ -219,7 +225,7 @@ function renderSubjectCard(subject, index = 0) {
       ${subjectProgress("النظري", progress.theoryMastered, progress.theory, "theory")}
       ${subjectProgress("العملي", progress.practicalMastered, progress.practical, "practical")}
     </div>
-    </a><a class="subject-schedule-link" href="#schedule=${encodeURIComponent(subject.id)}">المواعيد${appointmentCount ? ` (${numberText(appointmentCount)})` : ""}</a>
+    </a><a class="subject-schedule-link" href="#schedule">المواعيد${appointmentCount ? ` (${numberText(appointmentCount)})` : ""}</a>
   </article>`;
 }
 
