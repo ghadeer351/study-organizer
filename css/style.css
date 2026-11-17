@@ -4472,26 +4472,26 @@ html {
   }
 }
 
-/* Slightly smaller typography in the practical-exam column only. */
-.schedules-view .exam-group:last-child .exam-appointment-row .appointment-row-main > .exam-subject-name {
+/* Both exam columns share exactly the same typography at every screen size. */
+.schedules-view .exam-group .exam-appointment-row .appointment-row-main > .exam-subject-name {
   font-size: 1.1rem;
 }
-.schedules-view .exam-group:last-child .exam-appointment-row .appointment-row-main > .appointment-time {
+.schedules-view .exam-group .exam-appointment-row .appointment-row-main > .appointment-time {
   font-size: 1rem;
 }
 @media (max-width: 760px) {
-  .schedules-view .exam-group:last-child .exam-appointment-row .appointment-row-main > .exam-subject-name {
+  .schedules-view .exam-group .exam-appointment-row .appointment-row-main > .exam-subject-name {
     font-size: 1.02rem;
   }
-  .schedules-view .exam-group:last-child .exam-appointment-row .appointment-row-main > .appointment-time {
+  .schedules-view .exam-group .exam-appointment-row .appointment-row-main > .appointment-time {
     font-size: 0.95rem;
   }
 }
 @media (max-width: 420px) {
-  .schedules-view .exam-group:last-child .exam-appointment-row .appointment-row-main > .exam-subject-name {
+  .schedules-view .exam-group .exam-appointment-row .appointment-row-main > .exam-subject-name {
     font-size: 0.98rem;
   }
-  .schedules-view .exam-group:last-child .exam-appointment-row .appointment-row-main > .appointment-time {
+  .schedules-view .exam-group .exam-appointment-row .appointment-row-main > .appointment-time {
     font-size: 0.9rem;
   }
 }
@@ -4574,5 +4574,41 @@ html {
   .details-view .exam-countdown-badge:not(.exam-countdown-due):not(.exam-outcome-badge) .exam-countdown-number {
     font-size: 1.35rem;
   }
+}
+
+/* Make theory and practical exam columns visually identical; outcome colors remain distinct. */
+.schedules-view .exam-group:first-child,
+.schedules-view .exam-group:last-child {
+  border-top-color: #7c3aed;
+  background: #fbfaff;
+}
+.schedules-view .exam-group:first-child h2,
+.schedules-view .exam-group:last-child h2 {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+.schedules-view .exam-group:first-child .exam-appointment-row:not(.exam-outcome-submitted):not(.exam-outcome-failed),
+.schedules-view .exam-group:last-child .exam-appointment-row:not(.exam-outcome-submitted):not(.exam-outcome-failed) {
+  border-color: #e3dcf8;
+  border-inline-start-color: #7c3aed;
+  background: #fdfcff;
+}
+.schedules-view .exam-group:first-child .exam-gap::before,
+.schedules-view .exam-group:last-child .exam-gap::before {
+  background: #c4b5fd;
+}
+.schedules-view .exam-group:first-child .exam-gap-content,
+.schedules-view .exam-group:last-child .exam-gap-content {
+  border-color: #ddd6fe;
+  background: #fcfbff;
+}
+.schedules-view .exam-group:first-child .exam-gap-content strong,
+.schedules-view .exam-group:last-child .exam-gap-content strong {
+  color: #6d28d9;
+}
+.appointment-theoryExam .exam-card-icon,
+.appointment-practicalExam .exam-card-icon {
+  background: #ede9fe;
+  color: #6d28d9;
 }
 
