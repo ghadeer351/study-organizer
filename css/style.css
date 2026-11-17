@@ -3628,3 +3628,226 @@ html {
     font-size: 1.45rem;
   }
 }
+
+/* Compact countdown badges beside the subject title. */
+.details-view .detail-title-row {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+}
+.details-view .exam-countdown {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.exam-countdown-badge {
+  display: inline-flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  padding: 0.28rem 0.55rem;
+  border: 1px solid;
+  border-radius: 0.65rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.exam-countdown-badge.countdown-practical {
+  border-color: #b7dfc4;
+  background: #effaf2;
+  color: #166534;
+}
+.exam-countdown-badge.countdown-theory {
+  border-color: #c6d8f5;
+  background: #f1f6ff;
+  color: #1d4ed8;
+}
+.exam-countdown-badge .exam-countdown-label {
+  color: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.exam-countdown-badge .exam-countdown-number {
+  color: inherit;
+  font-size: 0.95rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.exam-countdown-badge .exam-countdown-unit {
+  color: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+@media (max-width: 560px) {
+  .details-view .detail-title-row {
+    align-items: flex-start;
+    gap: 0.4rem 0.5rem;
+  }
+  .details-view .exam-countdown {
+    flex-basis: 100%;
+  }
+  .exam-countdown-badge {
+    min-height: 1.85rem;
+    padding: 0.22rem 0.45rem;
+  }
+}
+
+/* Clearer, evenly spaced exam information in the schedule cards. */
+.schedules-view .exam-group {
+  padding: 0.75rem;
+  border-radius: 0.85rem;
+}
+.schedules-view .exam-group h2 {
+  min-height: 2.35rem;
+  margin: -0.75rem -0.75rem 0.75rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 0.85rem 0.85rem 0 0;
+  font-size: 1rem;
+  font-weight: 850;
+}
+.schedules-view .exam-group .appointment-list {
+  gap: 0.55rem;
+}
+.schedules-view .exam-appointment-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 5rem;
+  padding: 0.75rem 0.8rem;
+  border: 1px solid #dce5f0;
+  border-inline-start: 4px solid #2563eb;
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(30 55 90 / 6%);
+}
+.schedules-view .exam-group:last-child .exam-appointment-row {
+  border-inline-start-color: #15803d;
+  background: #fcfffd;
+}
+.schedules-view .exam-appointment-row .appointment-row-main {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0.5rem;
+}
+.schedules-view .exam-appointment-row .appointment-row-main > .exam-subject-name,
+.schedules-view .exam-appointment-row .appointment-row-main > .appointment-date,
+.schedules-view .exam-appointment-row .appointment-row-main > .appointment-time {
+  display: flex;
+  min-width: 0;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0.15rem 0.35rem;
+  text-align: center;
+  line-height: 1.4;
+  white-space: normal;
+}
+.schedules-view .exam-appointment-row .appointment-row-main > .exam-subject-name {
+  gap: 0.4rem;
+  color: #183153;
+  font-size: 1.08rem;
+  font-weight: 850;
+  overflow-wrap: anywhere;
+}
+.schedules-view .exam-appointment-row .appointment-row-main > .appointment-date {
+  gap: 0.4rem;
+  color: #263f62;
+  font-size: 0.98rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.schedules-view .exam-appointment-row .appointment-row-main > .appointment-time {
+  color: #334155;
+  font-size: 0.98rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.schedules-view .exam-appointment-row .appointment-row-main > .exam-details-toggle,
+.schedules-view .exam-appointment-row .appointment-row-main > .exam-details {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.schedules-view .exam-appointment-row .appointment-actions {
+  display: grid;
+  grid-template-rows: repeat(3, 1.8rem);
+  gap: 0.25rem;
+  align-self: center;
+}
+.schedules-view .exam-appointment-row .appointment-actions .icon-button {
+  width: 1.8rem;
+  height: 1.8rem;
+  min-height: 1.8rem;
+  border: 1px solid #d5dfeb;
+  border-radius: 0.45rem;
+  background: #f7faff;
+  color: #315b91;
+}
+.schedules-view .exam-appointment-row .appointment-actions .icon-button svg {
+  width: 0.82rem;
+  height: 0.82rem;
+}
+.schedules-view .exam-appointment-row .appointment-actions .danger-text {
+  border-color: #efcece;
+  background: #fff8f8;
+  color: #b45353;
+}
+@media (max-width: 760px) {
+  .schedules-view .exam-appointment-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.55rem;
+    padding: 0.7rem 0.65rem;
+  }
+  .schedules-view .exam-appointment-row .appointment-row-main {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.5rem;
+  }
+  .schedules-view .exam-appointment-row .appointment-row-main > .exam-subject-name,
+  .schedules-view .exam-appointment-row .appointment-row-main > .appointment-date,
+  .schedules-view .exam-appointment-row .appointment-row-main > .appointment-time {
+    min-height: 1.8rem;
+    justify-content: flex-start;
+    padding-inline: 0;
+    text-align: start;
+  }
+  .schedules-view .exam-appointment-row .appointment-row-main > .exam-details-toggle,
+  .schedules-view .exam-appointment-row .appointment-row-main > .exam-details {
+    grid-column: 1;
+  }
+}
+@media (max-width: 420px) {
+  .schedules-view .exam-group {
+    padding: 0.6rem;
+  }
+  .schedules-view .exam-group h2 {
+    margin: -0.6rem -0.6rem 0.6rem;
+    font-size: 0.95rem;
+  }
+  .schedules-view .exam-appointment-row {
+    padding: 0.6rem 0.5rem;
+  }
+  .schedules-view .exam-appointment-row .appointment-row-main {
+    row-gap: 0.42rem;
+  }
+  .schedules-view .exam-appointment-row .appointment-row-main > .exam-subject-name {
+    font-size: 1rem;
+  }
+  .schedules-view .exam-appointment-row .appointment-row-main > .appointment-date,
+  .schedules-view .exam-appointment-row .appointment-row-main > .appointment-time {
+    font-size: 0.9rem;
+  }
+}
