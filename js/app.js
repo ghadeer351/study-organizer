@@ -890,6 +890,7 @@ function renderFolderImportReport(report) {
       <span>المحاضرات المفحوصة: ${numberText(report.checkedLectures || 0)}</span>
       <span>الملفات المكتشفة: ${numberText(report.discoveredFiles || 0)}</span>
       <span>تم استيراد: ${numberText(report.imported)}</span>
+      <span>محاضرات أُنشئت تلقائياً: ${numberText(report.createdLectures || 0)}</span>
       <span>لديها مرفق مسبقاً: ${numberText(report.alreadyAttached)}</span>
       <span>مجلدات فارغة: ${numberText(report.empty)}</span>
       <span>تعارضات: ${numberText(report.conflicts.length)}</span>
@@ -978,7 +979,7 @@ async function runFolderImport() {
     await loadData();
     state.importReport = report;
     renderApp();
-    showNotice(`${report.inboxReset ? "تم تنظيف Inbox وإعادة بنائه. " : ""}اكتمل الاستيراد: ${numberText(report.imported)} ملف جديد، ${numberText(report.alreadyAttached)} محاضرة لديها مرفق مسبقاً، ${numberText(report.conflicts.length)} تعارضات، و${numberText(report.errors.length)} أخطاء.`);
+    showNotice(`${report.inboxReset ? "تم تنظيف Inbox وإعادة بنائه. " : ""}اكتمل الاستيراد: ${numberText(report.imported)} ملف جديد، ${numberText(report.createdLectures || 0)} محاضرات أُنشئت تلقائياً، ${numberText(report.alreadyAttached)} محاضرة لديها مرفق مسبقاً، ${numberText(report.conflicts.length)} تعارضات، و${numberText(report.errors.length)} أخطاء.`);
   } catch (error) {
     showNotice(error.message || "تعذّر إكمال عملية الاستيراد.", true);
   } finally {
