@@ -4740,3 +4740,48 @@ html {
     flex: 1 1 auto;
   }
 }
+
+
+/* Settings page layout. */
+.settings-view {
+  display: grid;
+  gap: 1.1rem;
+}
+.settings-view .page-heading {
+  margin-bottom: 0.25rem;
+}
+.settings-panel {
+  min-width: 0;
+  padding: 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.settings-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.85rem;
+}
+.settings-panel-heading h2 {
+  color: var(--navy);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.settings-panel .folder-import-tools,
+.settings-panel .database-backup-tools {
+  margin-bottom: 0;
+}
+.settings-view .dashboard-footer {
+  margin-top: 0.5rem;
+}
+@media (max-width: 560px) {
+  .settings-panel {
+    padding: 0.8rem;
+  }
+  .settings-panel-heading {
+    margin-bottom: 0.65rem;
+  }
+}
