@@ -1057,9 +1057,11 @@ function isTelegramDuplicate(item, subjectId, type, source, file) {
       && lecture.subjectId === subjectId && lecture.type === type && lectureSource(lecture) === source))) return true;
   const candidateName = normalizeTelegramText(item.lectureName || "");
   if (!candidateName) return false;
-  return state.lectures.some((lecture) => lecture.subjectId === subjectId && lecture.type === type
-    && lectureSource(lecture) === source
-    && normalizeTelegramText(lecture.description || "").includes(candidateName));
+  return state.lectures.some((lecture) => lecture.telegramSource?.chatId === item.chat_id
+    && String(lecture.telegramSource?.messageId) === String(item.message_id))
+    || state.lectures.some((lecture) => lecture.subjectId === subjectId && lecture.type === type
+      && lectureSource(lecture) === source
+      && normalizeTelegramText(lecture.description || "").includes(candidateName));
 }
 
 async function refreshTelegramReviewPanel(token) {
@@ -1106,6 +1108,10 @@ async function runTelegramImport(options = {}) {
           throw new Error(entry.attachment.status === "too_large" ? "المرفق أكبر من الحد المسموح." : "تعذّر تنزيل المرفق من تيليجرام.");
         }
         const messageText = String(entry.text || "").slice(0, 12000);
+        if (!file && !/(محاضرة|محاضره|درس|lecture|pdf|ملف|مرفق|نظري|عملي|lab|slides|سلايدات)/i.test(messageText)) {
+          await acknowledgeTelegramItem(entry.id, token);
+          ignored += 1; processed += 1; continue;
+        }
         if (!file && !messageText.trim()) {
           await markTelegramItemForReview(entry.id, "رسالة بلا نص أو مرفق قابل للتحليل.", token);
           review += 1; processed += 1; continue;
@@ -1143,7 +1149,7 @@ async function runTelegramImport(options = {}) {
           classification.lectureName,
           classification.notes,
           `المصدر: تيليجرام — ${entry.chat_title || entry.chat_id}`
-        ].filter(Boolean).join("\\n").slice(0, 500);
+        ].filter(Boolean).join("\n").slice(0, 500);
         const record = {
           id: makeId(),
           subjectId: subject.id,
@@ -1152,6 +1158,7 @@ async function runTelegramImport(options = {}) {
           source: classification.source,
           status: "notStarted",
           description: notes,
+          telegramSource: { chatId: String(entry.chat_id), messageId: String(entry.message_id) },
           createdAt: nextLectureCreatedAt(subject.id),
           updatedAt: now
         };
