@@ -22,7 +22,7 @@ function selectLectures(question, state) {
   const q = normalize(question);
   const matchedSubjects = state.subjects.filter((subject) => normalize(subject.name).split(" ").some((word) => word.length > 2 && q.includes(word)));
   let candidates = state.lectures.filter((lecture) => !matchedSubjects.length || matchedSubjects.some((subject) => subject.id === lecture.subjectId));
-  const ordinal = [...ORDINALS.entries()].find(([word]) => q.split(" ").includes(word))?.[1];
+  const ordinal = [...ORDINALS.entries()].find(([word]) => q.split(" ").includes(normalize(word)))?.[1];
   const numberMatch = q.match(/(?:محاضره|lecture)\s*(\d{1,2})/i);
   const number = numberMatch ? Number(numberMatch[1]) : ordinal;
   if (number && candidates.length) {
