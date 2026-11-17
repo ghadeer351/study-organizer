@@ -5211,3 +5211,132 @@ html {
   .timo-activity-list li { grid-template-columns: 1fr auto; }
   .timo-activity-list time { grid-column: 1 / -1; }
 }
+
+
+/* Local Telegram sync panel. */
+.telegram-sync-config {
+  display: grid;
+  gap: 0.65rem;
+  max-width: 42rem;
+  margin-top: 0.8rem;
+}
+.telegram-sync-config .form-field input {
+  direction: ltr;
+  text-align: left;
+}
+.telegram-sync-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+.telegram-sync-report,
+.telegram-sync-review {
+  margin-top: 0.8rem;
+  padding: 0.75rem;
+  border: 1px solid #dbe5f3;
+  border-radius: 0.7rem;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.82rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.telegram-sync-review:empty {
+  display: none;
+}
+.telegram-sync-review ul {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.6rem 0 0;
+  padding-inline-start: 1.2rem;
+}
+.telegram-sync-review li {
+  display: grid;
+  gap: 0.15rem;
+}
+.telegram-sync-review small {
+  color: #64748b;
+}
+@media (max-width: 680px) {
+  .telegram-sync-actions {
+    align-items: stretch;
+  }
+  .telegram-sync-actions .button {
+    flex: 1 1 auto;
+  }
+}
+
+
+.telegram-chat-picker {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.telegram-chat-picker-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.telegram-sync-chats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.5rem;
+  max-height: 20rem;
+  overflow: auto;
+  padding: 0.65rem;
+  border: 1px solid #dbe5f3;
+  border-radius: 0.75rem;
+  background: #f8fafc;
+}
+.telegram-chat-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.65rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.6rem;
+  background: #fff;
+  cursor: pointer;
+}
+.telegram-chat-option:has(input:checked) {
+  border-color: #3b82f6;
+  background: #eff6ff;
+}
+.telegram-chat-option input {
+  flex: 0 0 auto;
+  margin-top: 0.25rem;
+  accent-color: #2563eb;
+}
+.telegram-chat-option span {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.telegram-chat-option strong {
+  overflow-wrap: anywhere;
+  color: #1e293b;
+  font-size: 0.86rem;
+}
+.telegram-chat-option small {
+  color: #64748b;
+  font-size: 0.72rem;
+  direction: ltr;
+  text-align: right;
+}
+
+.telegram-readonly-notice {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 0.55rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid #bbf7d0;
+  border-radius: 0.55rem;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
