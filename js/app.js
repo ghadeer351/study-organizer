@@ -27,7 +27,7 @@ import {
   updateSubject
 } from "./storage.js";
 import { createDatabaseBackup, restoreDatabaseBackup } from "./backup.js";
-import { IMPORT_ROOT_SETTING_KEY, importFilesFromDirectory, linkImportDirectory, supportsFolderImport, syncImportDirectory } from "./importer.js";
+import { IMPORT_ROOT_SETTING_KEY, importFilesFromDirectory, isInboxInitialResetPending, linkImportDirectory, supportsFolderImport, syncImportDirectory } from "./importer.js";
 import {
   getLectureCounts,
   getNextLectureStatus,
@@ -957,9 +957,17 @@ async function syncFolderImportStructure() {
 
 async function runFolderImport() {
   if (folderImportInProgress) return;
+  if (!state.importRootHandle) {
+    showNotice("اربط مجلد StudyFlow Inbox أولاً.", true);
+    return;
+  }
+  if (await isInboxInitialResetPending()) {
+    const confirmed = confirm("سيتم تنظيف مجلد StudyFlow Inbox المرتبط بالكامل لمرة واحدة: حذف كل الملفات والمجلدات الموجودة داخله، ثم إعادة إنشاء بنية الأقسام الظاهرة و15 مجلداً لكل قسم. لن تتأثر بيانات StudyFlow أو المرفقات المحفوظة داخل المتصفح. هل تريد المتابعة؟");
+    if (!confirmed) return;
+  }
   folderImportInProgress = true;
   renderApp();
-  showNotice("جارٍ فحص مجلدات المحاضرات واستيراد الملفات...");
+  showNotice("جارٍ تجهيز بنية Inbox وفحص مجلدات المحاضرات...");
   try {
     const report = await importFilesFromDirectory({
       rootHandle: state.importRootHandle,
@@ -970,7 +978,7 @@ async function runFolderImport() {
     await loadData();
     state.importReport = report;
     renderApp();
-    showNotice(`اكتمل الاستيراد: ${numberText(report.imported)} ملف جديد، ${numberText(report.alreadyAttached)} محاضرة لديها مرفق مسبقاً، ${numberText(report.conflicts.length)} تعارضات، و${numberText(report.errors.length)} أخطاء.`);
+    showNotice(`${report.inboxReset ? "تم تنظيف Inbox وإعادة بنائه. " : ""}اكتمل الاستيراد: ${numberText(report.imported)} ملف جديد، ${numberText(report.alreadyAttached)} محاضرة لديها مرفق مسبقاً، ${numberText(report.conflicts.length)} تعارضات، و${numberText(report.errors.length)} أخطاء.`);
   } catch (error) {
     showNotice(error.message || "تعذّر إكمال عملية الاستيراد.", true);
   } finally {
