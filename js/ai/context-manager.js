@@ -46,7 +46,7 @@ function intentFor(question) {
   };
 }
 
-export function buildRelevantAIContext({ question, state, conversation = [], documentContents = [] }) {
+export function buildRelevantAIContext({ question, state, conversation = [], documentContents = [], documentNotice = "" }) {
   const intent = intentFor(question);
   const subjectNames = new Map(state.subjects.map((subject) => [subject.id, subject.name]));
   const relevantSubjects = selectRelevant(
@@ -134,6 +134,7 @@ export function buildRelevantAIContext({ question, state, conversation = [], doc
     grades: intent.grades || intent.broad ? state.grades.filter((grade) => !relevantSubjectIds.size || relevantSubjectIds.has(grade.subjectId)).slice(0, 80).map((grade) => ({ id: grade.id, subjectId: grade.subjectId, subject: subjectNames.get(grade.subjectId) || "مادة غير معروفة", name: grade.name, score: grade.score, maxScore: grade.maxScore, weight: grade.weight })) : [],
     exams,
     documentContents: docs,
+    documentNotice: String(documentNotice || "").slice(0, 500),
     conversation: conversation.slice(-10).map(({ role, text }) => ({ role, text: String(text).slice(0, 1400) }))
   };
 }
