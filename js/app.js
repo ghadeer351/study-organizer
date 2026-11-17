@@ -1711,7 +1711,9 @@ function buildAIContext() {
       id: subject.id,
       name: subject.name,
       code: subject.code || "",
-      description: subject.description || ""
+      description: subject.description || "",
+      theoryGrade: subject.theoryGrade ?? null,
+      practicalGrade: subject.practicalGrade ?? null
     })),
     lectures: state.lectures.slice(0, 400).map((lecture) => ({
       id: lecture.id,
