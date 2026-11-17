@@ -5131,3 +5131,46 @@ html {
   .timo-page .timo-chat-header-actions { gap:.4rem; }
   .timo-page .timo-clear-chat { padding:.4rem .6rem; font-size:.75rem; }
 }
+
+
+/* Timo AI storage diagnostics */
+.storage-tools {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border-color, #dbe3f0);
+  border-radius: 1rem;
+  background: var(--surface, #fff);
+}
+.storage-report { margin-top: 1rem; }
+.storage-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: .75rem;
+}
+.storage-stat-grid article {
+  display: grid;
+  gap: .35rem;
+  padding: .9rem;
+  border: 1px solid var(--border-color, #dbe3f0);
+  border-radius: .75rem;
+  background: var(--surface-soft, #f8fafc);
+}
+.storage-stat-grid article > span,
+.storage-stat-grid small,
+.storage-note,
+.storage-largest-list small { color: var(--text-muted, #64748b); font-size: .85rem; }
+.storage-stat-grid strong { font-size: 1.15rem; overflow-wrap: anywhere; }
+.storage-usage { margin: 1rem 0; }
+.storage-usage > div { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: .4rem; }
+.storage-usage progress { width: 100%; height: .7rem; }
+.storage-largest-list { list-style: none; padding: 0; margin: .5rem 0 0; }
+.storage-largest-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: .65rem 0;
+  border-bottom: 1px solid var(--border-color, #e2e8f0);
+}
+.storage-largest-list li > span { display: grid; overflow-wrap: anywhere; }
+.storage-note { line-height: 1.7; margin: .8rem 0; }
