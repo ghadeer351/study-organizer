@@ -6,15 +6,16 @@ This companion service is designed to run only on the user's laptop. It does not
 
 - Signs in to the user's Telegram account through Telethon (the first run may ask for the phone number, login code, and 2FA password in the terminal).
 - Watches only numeric chat IDs explicitly listed in the local `.env` file.
-- On the first activation, records the latest message ID in each configured group as its baseline. It does **not** import or scan older messages.
-- Checks for newer messages every 60 seconds (configurable).
+- On the first activation, starts each configured group's cursor at message ID `0` and scans the full message history that the Telegram account can access, oldest to newest. This allows Timo to discover older lectures missing from StudyFlow.
+- After the initial backfill, the saved per-group cursor means later runs process only messages newer than the last successfully queued message.
+- Checks for newer messages every 60 seconds (configurable) after the initial history backfill has been queued.
 - Downloads new message attachments up to the configured size limit.
 - Stores a durable local queue and per-group cursors in `telegram-sync/data/state.json`.
 - Exposes a token-protected loopback HTTP API for the future StudyFlow browser integration.
 
 ## Important current limitation
 
-This is the local Telegram collection foundation only. It does not yet classify messages with Gemini or write lectures into StudyFlow. Those are the next integration phase: classify queue items against the live subject/section list, then let the open StudyFlow page import validated results into its existing IndexedDB database. Until that integration is added, collected items remain in the local queue.
+This is the local Telegram collection foundation only. The first run can queue the entire accessible history of each selected group, so a large or busy group may take time and local disk space to process. It does not yet classify messages with Gemini or write lectures into StudyFlow. Those are the next integration phase: classify queue items against the live subject/section list, then let the open StudyFlow page import validated results into its existing IndexedDB database. Until that integration is added, collected items remain in the local queue.
 
 ## Install on Ubuntu
 
