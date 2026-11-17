@@ -1174,12 +1174,24 @@ async function runTelegramImport(options = {}) {
           await markTelegramItemForReview(entry.id, "المرفق من نوع غير مدعوم حالياً، ولا يمكن قراءة محتواه تلقائياً.", token);
           review += 1; processed += 1; continue;
         }
+        if (["too_large", "download_error"].includes(entry.attachment?.status)) {
+          if (!hasLectureClue) {
+            await acknowledgeTelegramItem(entry.id, token);
+            ignored += 1; processed += 1; continue;
+          }
+          const reason = entry.attachment.status === "too_large"
+            ? "المرفق يتجاوز حد الحجم المسموح به."
+            : "حدث خطأ أثناء تنزيل المرفق من تيليجرام.";
+          await markTelegramItemForReview(entry.id, reason, token);
+          review += 1; processed += 1; continue;
+        }
         let file = null, extractedText = "";
         if (entry.attachment?.status === "downloaded") {
           file = await downloadTelegramAttachment(entry.id, token);
           extractedText = await extractTelegramFileText(file);
-        } else if (entry.attachment && !["unavailable"].includes(entry.attachment.status)) {
-          throw new Error(entry.attachment.status === "too_large" ? "المرفق أكبر من الحد المسموح." : "تعذّر تنزيل المرفق من تيليجرام.");
+        } else if (entry.attachment && entry.attachment.status !== "unavailable") {
+          await markTelegramItemForReview(entry.id, "حالة المرفق غير معروفة وتحتاج إلى مراجعة.", token);
+          review += 1; processed += 1; continue;
         }
         if (!file && !entry.reply_to_message_id && !/(محاضرة|محاضره|درس|lecture|pdf|ملف|مرفق|نظري|عملي|lab|slides|سلايدات)/i.test(messageText)) {
           await acknowledgeTelegramItem(entry.id, token);
