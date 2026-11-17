@@ -1,5 +1,5 @@
 const DATABASE_NAME = "StudyFlowDB";
-const DATABASE_VERSION = 8;
+const DATABASE_VERSION = 9;
 
 const STORES = {
   subjects: "subjects",
@@ -10,7 +10,8 @@ const STORES = {
   subjectCourseFiles: "subjectCourseFiles",
   settings: "settings",
   legacyRecords: "legacyRecords",
-  appointments: "appointments"
+  appointments: "appointments",
+  lectureContents: "lectureContents"
 };
 
 const LECTURE_STATUSES = new Set(["notStarted", "needsReview", "mastered"]);
@@ -196,6 +197,7 @@ export function openDatabase() {
       createStore(db, transaction, STORES.settings);
       const legacyRecords = createStore(db, transaction, STORES.legacyRecords);
       const appointments = createStore(db, transaction, STORES.appointments);
+      const lectureContents = createStore(db, transaction, STORES.lectureContents, { keyPath: "lectureId" });
       createIndex(lectures, "subjectId", "subjectId");
       createIndex(lectures, "type", "type");
       createIndex(lectures, "status", "status");
@@ -207,6 +209,7 @@ export function openDatabase() {
       createIndex(legacyRecords, "kind", "kind");
       createIndex(appointments, "subjectId", "subjectId");
       createIndex(subjectCourseFiles, "subjectId", "subjectId");
+      createIndex(lectureContents, "subjectId", "subjectId");
       if (event.oldVersion < 2 && hadUnits) migrateVersionOne(request, transaction);
       if (event.oldVersion < 6) migrateInProgressLectures(lectures, transaction);
       if (event.oldVersion < 7) migrateAppointments(transaction.objectStore(STORES.subjects), appointments, transaction);
@@ -345,7 +348,7 @@ export function deleteSubject(id) {
     return Promise.reject(new StorageError("تعذّر حذف المادة: المعرّف غير صالح."));
   }
   return transact(
-    [STORES.subjects, STORES.lectures, STORES.grades, STORES.attachments, STORES.subjectCourseAttachments, STORES.subjectCourseFiles, STORES.appointments],
+    [STORES.subjects, STORES.lectures, STORES.grades, STORES.attachments, STORES.subjectCourseAttachments, STORES.subjectCourseFiles, STORES.appointments, STORES.lectureContents],
     "readwrite",
     "تعذّر حذف المادة وسجلاتها المرتبطة.",
     (transaction) => {
@@ -355,6 +358,7 @@ export function deleteSubject(id) {
           if (cursorRequest.result) {
             if (storeName === STORES.lectures) {
               transaction.objectStore(STORES.attachments).delete(cursorRequest.result.value.id);
+              transaction.objectStore(STORES.lectureContents).delete(cursorRequest.result.value.id);
             }
             cursorRequest.result.delete();
             cursorRequest.result.continue();
@@ -537,14 +541,49 @@ export function deleteLecture(id) {
     return Promise.reject(new StorageError("تعذّر حذف المحاضرة: المعرّف غير صالح."));
   }
   return transact(
-    [STORES.lectures, STORES.attachments],
+    [STORES.lectures, STORES.attachments, STORES.lectureContents],
     "readwrite",
     "تعذّر حذف المحاضرة وملفها المرفق.",
     (transaction) => {
       transaction.objectStore(STORES.lectures).delete(id);
       transaction.objectStore(STORES.attachments).delete(id);
+      transaction.objectStore(STORES.lectureContents).delete(id);
     }
   );
+}
+
+export function getLectureContent(lectureId) {
+  return getById(STORES.lectureContents, lectureId);
+}
+
+export function saveLectureContent(record) {
+  if (!record || typeof record.lectureId !== "string" || !record.lectureId
+    || typeof record.subjectId !== "string" || !record.subjectId
+    || typeof record.text !== "string" || !record.text.trim()
+    || record.text.length > 1500000) {
+    return Promise.reject(new StorageError("محتوى المحاضرة المستخرج غير صالح أو يتجاوز الحد المسموح."));
+  }
+  return transact([STORES.lectures, STORES.lectureContents], "readwrite", "تعذّر حفظ النص المستخرج للمحاضرة.", (transaction, setResult) => {
+    const lookup = transaction.objectStore(STORES.lectures).get(record.lectureId);
+    lookup.onsuccess = () => {
+      if (!lookup.result || lookup.result.subjectId !== record.subjectId) {
+        transaction.abort();
+        return;
+      }
+      transaction.objectStore(STORES.lectureContents).put({
+        lectureId: record.lectureId, subjectId: record.subjectId, fileName: String(record.fileName || "").slice(0, 255),
+        text: record.text, pagesExtracted: Number(record.pagesExtracted) || 0, totalPages: Number(record.totalPages) || 0,
+        truncated: record.truncated === true, characterCount: record.text.length,
+        contentHash: String(record.contentHash || "").slice(0, 128),
+        extractedAt: new Date().toISOString(), sourceModifiedAt: record.sourceModifiedAt || ""
+      });
+      setResult(record.lectureId);
+    };
+  });
+}
+
+export function deleteLectureContent(lectureId) {
+  return remove(STORES.lectureContents, lectureId, "تعذّر حذف النص المستخرج للمحاضرة.");
 }
 
 export const getGrades = () => getAll(STORES.grades);
