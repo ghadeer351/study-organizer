@@ -335,6 +335,17 @@ async def acknowledge_item(item_id: str):
             raise HTTPException(status_code=404, detail="Queue item not found.")
         item["status"] = "processed"
         item["processed_at"] = utc_now()
+        attachment = item.get("attachment") or {}
+        stored_path = attachment.get("path")
+        if stored_path:
+            candidate = Path(stored_path).resolve()
+            if DOWNLOAD_DIR.resolve() in candidate.parents and candidate.is_file():
+                candidate.unlink(missing_ok=True)
+            item["attachment"] = {
+                "status": "processed",
+                "name": attachment.get("name", ""),
+                "size": attachment.get("size", 0),
+            }
         write_state(state)
     return {"ok": True, "id": item_id}
 
