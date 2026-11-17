@@ -4295,3 +4295,8 @@ html {
     justify-content: flex-start;
   }
 }
+
+
+/* Recorded outcomes take precedence over the practical exam's violet category color. */
+.exam-countdown-badge.countdown-practical.outcome-submitted { color: #166534; }
+.exam-countdown-badge.countdown-practical.outcome-failed { color: #b91c1c; }
