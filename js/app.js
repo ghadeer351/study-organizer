@@ -41,6 +41,8 @@ import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.
 import { readFormRecord } from "./validation.js";
 import { askStudyFlowAI } from "./ai/ai-client.js";
 
+const chatHistory = (() => { try { const saved = JSON.parse(localStorage.getItem("studyFlowTimoChat") || "[]"); return Array.isArray(saved) ? saved.filter((item) => item && ["user", "assistant"].includes(item.role) && typeof item.text === "string").slice(-80) : []; } catch { return []; } })();
+
 const state = {
   subjects: [],
   lectures: [],
@@ -182,25 +184,21 @@ function statusIcon(statusId) {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle></svg>';
 }
 
-function renderTimoWelcome() {
-  if (state.welcomeDismissed) return "";
-  return `<aside class="timo-welcome" aria-label="مرحباً من تيمو">
-    <div class="timo-mascot" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M15 27c0-10 7-17 17-17s17 7 17 17v17a8 8 0 0 1-8 8H23a8 8 0 0 1-8-8V27Z"></path><path d="M24 30h.1M40 30h.1M25 40c4 4 10 4 14 0M32 10V5m0 0h8"></path></svg></div>
-    <div class="timo-copy"><strong>Hi, I'm Timo!</strong><span>Developed by Ghadeer.</span><p>أهلاً فيك! خلّينا ننظّم رحلتك الدراسية خطوة بخطوة.</p></div>
-    <button class="icon-button timo-dismiss" type="button" data-action="dismiss-welcome" aria-label="إخفاء رسالة الترحيب">×</button>
-  </aside>`;
+function renderTimoWelcome() { return ""; }
+
+function renderTimoChat() {
+  const messages = chatHistory.map((item) => "<article class=\"chat-message " + (item.role === "user" ? "chat-message-user" : "chat-message-assistant") + "\">" + (item.role === "assistant" ? "<span class=\"chat-avatar\">T</span>" : "") + "<div class=\"chat-bubble\"><span class=\"chat-speaker\">" + (item.role === "user" ? "أنت" : "Timo") + "</span><p>" + escapeHTML(item.text) + "</p></div></article>").join("");
+  return "<section class=\"timo-chat-panel\" id=\"timo-chat\"><header class=\"timo-chat-header\"><div class=\"timo-chat-identity\"><span class=\"timo-chat-avatar\">T</span><div><h2>Timo</h2><p>مساعدك الدراسي الذكي</p></div></div><span class=\"chat-status\">● متصل</span></header><div class=\"chat-messages\" id=\"chat-messages\" aria-live=\"polite\"><article class=\"chat-message chat-message-assistant\"><span class=\"chat-avatar\">T</span><div class=\"chat-bubble\"><span class=\"chat-speaker\">Timo</span><p>أهلاً فيك! أنا تيمو، مساعدك الدراسي. فيني أساعدك تفهم وضعك الدراسي وتتابع محاضراتك وامتحاناتك وتنجز بعض التعديلات. شو حابب نعمل اليوم؟</p></div></article>" + messages + "</div><div class=\"chat-suggestions\"><button type=\"button\" data-command-suggestion=\"اعرض ملخص تقدمي الدراسي\">ملخص تقدمي</button><button type=\"button\" data-command-suggestion=\"ما المحاضرات التي تحتاج إلى مراجعة؟\">محاضرات تحتاج مراجعة</button><button type=\"button\" data-command-suggestion=\"ما أقرب امتحان لدي؟\">أقرب امتحان</button></div><form id=\"command-form\" class=\"command-form chat-composer\"><label class=\"command-input-wrap\"><span>✎</span><input id=\"command-input\" name=\"command\" type=\"text\" autocomplete=\"off\" placeholder=\"اكتب رسالتك إلى تيمو...\" aria-label=\"اكتب رسالتك إلى تيمو\"></label><button class=\"button button-primary\" type=\"submit\">إرسال ➤</button></form><p class=\"chat-privacy-note\">تُحفظ المحادثة على هذا الجهاز فقط. قد يطلب تيمو تأكيدك قبل تنفيذ أي إجراء.</p></section>";
 }
 
 function renderSummary() {
   const progress = getOverallProgress(state.lectures);
   const counts = getLectureCounts(state.lectures);
-  const theoryCount = state.lectures.filter((lecture) => lecture.type === "theory").length;
-  const practicalCount = state.lectures.filter((lecture) => lecture.type === "practical").length;
   return `<section class="summary-grid" aria-label="ملخص الرحلة الدراسية">
-    <article class="summary-card"><span class="summary-icon icon-blue" aria-hidden="true">${iconBook()}</span><p class="summary-label">المواد الدراسية</p><p class="summary-value">${numberText(state.subjects.length)} <span>مواد</span></p><p class="summary-caption">موادك المسجلة في StudyFlow</p></article>
-    <article class="summary-card"><span class="summary-icon icon-neutral" aria-hidden="true">${iconLecture("theory")}</span><p class="summary-label">إجمالي المحاضرات</p><p class="summary-value">${numberText(progress.total)} <span>محاضرة</span></p><p class="summary-caption">${numberText(theoryCount)} نظرية · ${numberText(practicalCount)} عملية</p></article>
-    <article class="summary-card summary-card-mastered ${progress.total > 0 && progress.mastered === progress.total ? "has-progress" : ""}"><span class="summary-icon icon-green" aria-hidden="true">✓</span><p class="summary-label">نسبة المحاضرات المتقنة</p><p class="summary-value">${percentText(progress.percent)}</p><progress class="progress progress-mastered summary-progress" value="${progress.mastered}" max="${progress.total || 1}" aria-label="أتقنت ${progress.mastered} من ${progress.total} محاضرة">${progress.percent}%</progress><p class="summary-caption">${numberText(progress.mastered)} من ${numberText(progress.total)} جاهزة للامتحان</p></article>
-    <article class="summary-card"><span class="summary-icon icon-amber" aria-hidden="true">◷</span><p class="summary-label">تحتاج مراجعة</p><p class="summary-value">${numberText(counts.needsReview || 0)} <span>محاضرة</span></p><p class="summary-caption">من مجموع موادك الدراسية</p></article>
+    <article class="summary-card"><span class="summary-icon icon-blue" aria-hidden="true">${iconBook()}</span><p class="summary-label">المواد الدراسية</p><p class="summary-value">${numberText(state.subjects.length)} </p></article>
+    <article class="summary-card"><span class="summary-icon icon-neutral" aria-hidden="true">${iconLecture("theory")}</span><p class="summary-label">إجمالي المحاضرات</p><p class="summary-value">${numberText(progress.total)} </p></article>
+    <article class="summary-card summary-card-mastered ${progress.total > 0 && progress.mastered === progress.total ? "has-progress" : ""}"><span class="summary-icon icon-green" aria-hidden="true">✓</span><p class="summary-label">نسبة المحاضرات المتقنة</p><p class="summary-value">${percentText(progress.percent)}</p><progress class="progress progress-mastered summary-progress" value="${progress.mastered}" max="${progress.total || 1}" aria-label="أتقنت ${progress.mastered} من ${progress.total} محاضرة">${progress.percent}%</progress></article>
+    <article class="summary-card"><span class="summary-icon icon-amber" aria-hidden="true">◷</span><p class="summary-label">تحتاج مراجعة</p><p class="summary-value">${numberText(counts.needsReview || 0)} <span>محاضرة</span></p></article>
   </section>`;
 }
 
@@ -450,10 +448,10 @@ function renderDashboard() {
   const empty = state.subjects.length === 0;
   const cards = state.subjects.map((subject, index) => renderSubjectCard(subject, index)).join("");
   return `<section class="page-view dashboard-view" id="dashboard" aria-labelledby="page-title">
-    ${renderTimoWelcome()}
-    <header class="page-heading"><div><p class="eyebrow">مساحة الدراسة الشخصية</p><h1 id="page-title">رحلتي الدراسية</h1><p class="page-subtitle">تابع تقدمك وأنجز موادك خطوة بخطوة.</p></div><div class="dashboard-heading-actions">${state.importRootHandle ? `<button class="button button-secondary button-small dashboard-import-shortcut" type="button" data-action="import-directory-files" aria-label="استيراد ملفات المحاضرات" title="استيراد ملفات المحاضرات" ${!state.importSupported || folderImportInProgress ? "disabled" : ""}><span aria-hidden="true">⇧</span><span>استيراد</span></button>` : ""}<span class="heading-mark" aria-hidden="true">${iconBook()}</span></div></header>
+    <header class="page-heading dashboard-page-heading"><h1 id="page-title">الرحلة الدراسية</h1><button class="button button-secondary dashboard-import-shortcut" type="button" data-action="${state.importRootHandle ? "import-directory-files" : "link-import-directory"}" ${!state.importSupported || folderImportInProgress ? "disabled" : ""}><span aria-hidden="true">⇧</span><span>${state.importRootHandle ? "استيراد الملفات" : "ربط مجلد الاستيراد"}</span></button></header>
     ${renderLegacyNotice()}
     ${renderSummary()}
+    ${renderTimoChat()}
     <section class="subjects-section" id="subjects-section" aria-labelledby="subjects-heading">
       <div class="section-heading"><div><p class="eyebrow">موادك المسجلة</p><h2 id="subjects-heading">موادي الدراسية</h2><p class="section-description">افتح مادة لعرض محاضراتها النظرية والعملية.</p></div><div class="section-heading-actions"><span class="subject-count">${numberText(state.subjects.length)} مواد</span><button class="button button-primary" type="button" data-action="add-subject"><span class="button-plus" aria-hidden="true">+</span>إضافة مادة</button></div></div>
       <div class="subjects-grid" id="subject-list">${cards}</div>
@@ -1563,8 +1561,7 @@ document.addEventListener("click", (event) => {
   if (!button) return;
   const { action, id, type, source, subjectId } = button.dataset;
   if (action === "open-command-center") {
-    const commandDialog = document.querySelector("#command-dialog");
-    if (commandDialog && !commandDialog.open) commandDialog.showModal();
+    document.querySelector("#timo-chat")?.scrollIntoView({ behavior: "smooth", block: "center" });
     document.querySelector("#command-input")?.focus();
     return;
   }
@@ -1752,21 +1749,10 @@ function buildAIContext() {
   };
 }
 
-function renderAICommandResult(title, message, isError = false) {
-  const container = document.querySelector("#command-result");
-  if (!container) return;
-  const heading = document.createElement("div");
-  heading.className = "command-result-heading";
-  const strong = document.createElement("strong");
-  strong.textContent = title;
-  heading.append(strong);
-
-  const paragraph = document.createElement("p");
-  paragraph.className = isError ? "command-ai-error" : "command-ai-answer";
-  paragraph.textContent = message;
-  container.replaceChildren(heading, paragraph);
-}
-
+function saveChatHistory() { try { localStorage.setItem("studyFlowTimoChat", JSON.stringify(chatHistory.slice(-80))); } catch {} }
+function renderChatMessages() { const box = document.querySelector("#chat-messages"); if (!box) return; const welcome = box.querySelector(".chat-message-assistant"); const welcomeHTML = welcome ? welcome.outerHTML : ""; const items = chatHistory.map((item) => "<article class=\"chat-message " + (item.role === "user" ? "chat-message-user" : "chat-message-assistant") + "\">" + (item.role === "assistant" ? "<span class=\"chat-avatar\">T</span>" : "") + "<div class=\"chat-bubble\"><span class=\"chat-speaker\">" + (item.role === "user" ? "أنت" : "Timo") + "</span><p>" + escapeHTML(item.text) + "</p></div></article>").join(""); box.innerHTML = welcomeHTML + items; box.scrollTop = box.scrollHeight; }
+function appendChatMessage(role, message) { chatHistory.push({ role, text: String(message), at: new Date().toISOString() }); if (chatHistory.length > 80) chatHistory.splice(0, chatHistory.length - 80); saveChatHistory(); renderChatMessages(); }
+function renderAICommandResult(title, message, isError = false) { appendChatMessage("assistant", isError ? title + ": " + message : message); }
 
 async function executeAIAction(action) {
   if (!action || typeof action !== "object" || typeof action.name !== "string" || !action.args || typeof action.args !== "object") {
@@ -1848,41 +1834,18 @@ async function executeAIAction(action) {
 async function handleAICommand(event) {
   event.preventDefault();
   const input = document.querySelector("#command-input");
-  const submitButton = document.querySelector("#command-form button[type='submit']");
+  const submitButton = document.querySelector("#command-form button[type=submit]");
   const question = input?.value.trim() || "";
-  if (!question) {
-    renderAICommandResult("اكتب طلبك أولاً", "مثلاً: ما المواد التي لدي؟ أو ما المحاضرات التي تحتاج إلى مراجعة؟");
-    return;
-  }
-  if (submitButton) submitButton.disabled = true;
-  if (input) input.disabled = true;
-  renderAICommandResult("جارٍ التفكير…", "أراجع بياناتك الدراسية وأجهّز الإجابة.");
-  try {
-    const result = await askStudyFlowAI(question, buildAIContext());
-    if (result.type === "answer") {
-      renderAICommandResult("مساعد StudyFlow", result.answer);
-    } else if (result.type === "clarification") {
-      renderAICommandResult("أحتاج توضيحاً", result.question);
-    } else if (result.type === "action") {
-      if (typeof result.message === "string" && result.message.trim()) {
-        renderAICommandResult("العملية المطلوبة", result.message);
-      }
-      await executeAIAction(result.action);
-    } else {
-      throw new Error("نوع الاستجابة من المساعد غير معروف.");
-    }
-  } catch (error) {
-    renderAICommandResult("تعذّر الحصول على إجابة", error.message || "حدث خطأ غير متوقع.", true);
-  } finally {
-    if (submitButton) submitButton.disabled = false;
-    if (input) {
-      input.disabled = false;
-      input.focus();
-    }
-  }
+  if (!question || input?.disabled) return;
+  appendChatMessage("user", question); input.value = ""; input.disabled = true; if (submitButton) submitButton.disabled = true;
+  const pending = document.createElement("article"); pending.className = "chat-message chat-message-assistant chat-pending"; pending.innerHTML = '<span class="chat-avatar">T</span><div class="chat-bubble"><span class="chat-speaker">Timo</span><p>عم فكّر بالطلب...</p></div>';
+  document.querySelector("#chat-messages")?.append(pending);
+  try { const result = await askStudyFlowAI(question, buildAIContext()); pending.remove(); if (result.type === "answer") renderAICommandResult("Timo", result.answer); else if (result.type === "clarification") renderAICommandResult("Timo", result.question); else if (result.type === "action") { if (typeof result.message === "string" && result.message.trim()) renderAICommandResult("Timo", result.message); await executeAIAction(result.action); } else throw new Error("نوع الاستجابة من المساعد غير معروف."); }
+  catch (error) { pending.remove(); renderAICommandResult("Timo", error.message || "حدث خطأ غير متوقع.", true); }
+  finally { if (submitButton) submitButton.disabled = false; if (input) { input.disabled = false; input.focus(); } }
 }
 
-document.querySelector("#command-form")?.addEventListener("submit", handleAICommand);
+document.addEventListener("submit", (event) => { if (event.target?.id === "command-form") void handleAICommand(event); });
 
 document.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
