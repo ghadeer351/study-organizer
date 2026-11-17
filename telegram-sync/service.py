@@ -44,8 +44,14 @@ READ_ONLY_BLOCKED_RPC_REQUESTS = {
 
 class ReadOnlyTelegramClient(TelegramClient):
     async def __call__(self, request: Any, *args: Any, **kwargs: Any) -> Any:
-        if type(request).__name__ in READ_ONLY_BLOCKED_RPC_REQUESTS:
-            raise PermissionError("StudyFlow Telegram integration is read-only; write RPC requests are disabled.")
+        requests = request if isinstance(request, (list, tuple)) else [request]
+        for rpc in requests:
+            rpc_name = type(rpc).__name__
+            rpc_module = type(rpc).__module__
+            write_prefixes = ("Send", "Forward", "Edit", "Delete", "Create", "Add", "Invite", "Join", "Leave", "Pin", "Unpin", "SetTyping", "ReadHistory", "ReadMentions", "ReadMessageContents")
+            is_write_namespace = rpc_module.endswith((".messages", ".channels"))
+            if rpc_name in READ_ONLY_BLOCKED_RPC_REQUESTS or (is_write_namespace and rpc_name.startswith(write_prefixes)):
+                raise PermissionError("StudyFlow Telegram integration is read-only; write RPC requests are disabled.")
         return await super().__call__(request, *args, **kwargs)
 
     def _deny_write(self, *args: Any, **kwargs: Any) -> None:
@@ -430,7 +436,7 @@ async def list_available_chats():
         entity = dialog.entity
         if not (getattr(dialog, "is_group", False) or getattr(dialog, "is_channel", False)):
             continue
-        chat_id = str(getattr(entity, "id", ""))
+        chat_id = str(getattr(dialog, "id", getattr(entity, "id", "")))
         if not chat_id:
             continue
         chats.append({
