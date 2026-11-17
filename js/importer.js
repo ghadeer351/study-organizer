@@ -185,39 +185,14 @@ async function prepareFolderStructure(root, subjects, lectures) {
       const usedLectureNames = new Set();
       const mappedLectureNames = new Set();
 
-      for (const lecture of sectionLectures) {
-        const savedLecture = folderMap.lectures[lecture.id];
-        const titleMatch = String(lecture.title || "").trim().match(
-          /^محاضرة(?: (نظرية|عملية))? ([0-9٠-٩]+)$/
-        );
-        const titleNumber = titleMatch
-          && (!titleMatch[1] || titleMatch[1] === typeWord)
-          ? toNumber(titleMatch[2])
-          : 0;
+      const orderedSectionLectures = [...sectionLectures].sort((left, right) =>
+        (Date.parse(left.createdAt) || 0) - (Date.parse(right.createdAt) || 0)
+      );
 
-        const existingCandidates = titleNumber > 0
-          ? [genericPrefix + " " + titleNumber, typedPrefix + " " + titleNumber]
-          : [];
-        const existingCandidate = existingCandidates.find((name) =>
-          directoryNames.has(name) && !mappedLectureNames.has(name)
-        );
-
-        let lectureFolderName;
-        if (savedLecture?.folderName && !mappedLectureNames.has(savedLecture.folderName)) {
-          lectureFolderName = savedLecture.folderName;
-        } else if (existingCandidate) {
-          lectureFolderName = existingCandidate;
-        } else if (titleNumber > 0) {
-          lectureFolderName = genericPrefix + " " + titleNumber;
-        } else {
-          lectureFolderName = chooseFolderName(
-            undefined,
-            lecture.title,
-            lecture.id,
-            usedLectureNames
-          );
-        }
-
+      for (const [index, lecture] of orderedSectionLectures.entries()) {
+        // The lecture's position in StudyFlow is its folder number.
+        // This keeps lecture 7 connected to "محاضرة 7", even when folders 1–6 are empty.
+        const lectureFolderName = genericPrefix + " " + (index + 1);
         mappedLectureNames.add(lectureFolderName);
         usedLectureNames.add(lectureFolderName);
         const lectureDirectory = await ensureDirectory(typeDirectory.handle, lectureFolderName);
@@ -228,7 +203,8 @@ async function prepareFolderStructure(root, subjects, lectures) {
           subjectId: subject.id,
           source: section.source,
           type: section.type,
-          lectureTitle: lecture.title
+          lectureTitle: lecture.title,
+          position: index + 1
         };
         lectureFolders.set(lecture.id, lectureDirectory.handle);
       }
