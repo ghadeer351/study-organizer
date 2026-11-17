@@ -1743,12 +1743,19 @@ document.addEventListener("click", (event) => {
 });
 
 async function buildAIContext(question) {
-  const documentContents = await getRelevantLectureDocuments(question, state);
+  let documentContents = [];
+  let documentNotice = "";
+  try {
+    documentContents = await getRelevantLectureDocuments(question, state);
+  } catch (error) {
+    documentNotice = error.message || "تعذّر استخراج محتوى الملف المرفق.";
+  }
   return buildRelevantAIContext({
     question,
     state,
     conversation: getConversationContext(chatHistory.slice(0, -1)),
-    documentContents
+    documentContents,
+    documentNotice
   });
 }
 
