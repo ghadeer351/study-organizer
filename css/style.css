@@ -4869,3 +4869,79 @@ html {
     margin-top: 0.18rem;
   }
 }
+
+
+/* Exam schedule rows: three aligned columns — subject, date/countdown, time. */
+.schedules-view .exam-appointment-row {
+  align-items: center;
+}
+.schedules-view .exam-appointment-row .appointment-row-main.exam-row-columns {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1.35fr) minmax(8.5rem, 1fr) minmax(7rem, 0.8fr);
+  align-items: center;
+  gap: 0.65rem 1rem;
+}
+.schedules-view .exam-row-columns > .exam-subject-name {
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: start;
+}
+.schedules-view .exam-date-column {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  text-align: center;
+}
+.schedules-view .exam-date-column .appointment-date {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+.schedules-view .exam-date-column .exam-days-remaining {
+  margin-top: 0;
+  justify-content: center;
+}
+.schedules-view .exam-row-columns > .appointment-time {
+  justify-self: center;
+  white-space: nowrap;
+  text-align: center;
+}
+.schedules-view .exam-details-cell {
+  grid-column: 1 / -1;
+}
+.schedules-view .exam-details-cell .exam-details {
+  display: grid;
+  gap: 0.2rem;
+}
+@media (max-width: 560px) {
+  .schedules-view .exam-appointment-row {
+    gap: 0.45rem;
+    padding: 0.55rem;
+  }
+  .schedules-view .exam-appointment-row .appointment-row-main.exam-row-columns {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 0.8fr);
+    gap: 0.45rem;
+  }
+  .schedules-view .exam-row-columns > .exam-subject-name {
+    font-size: 0.9rem;
+  }
+  .schedules-view .exam-date-column .appointment-date {
+    font-size: 0.72rem;
+  }
+  .schedules-view .exam-row-columns > .appointment-time {
+    font-size: 0.75rem;
+  }
+  .schedules-view .exam-row-columns .exam-days-remaining {
+    gap: 0.16rem;
+    padding: 0.2rem 0.35rem;
+    font-size: 0.68rem;
+  }
+}
