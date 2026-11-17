@@ -2,6 +2,7 @@ import { getSetting, setSetting, updateLecture } from "./storage.js";
 
 export const IMPORT_ROOT_SETTING_KEY = "studyFlowImportRootHandle";
 const IMPORT_MAP_SETTING_KEY = "studyFlowImportFolderMap";
+const IMPORT_INITIAL_RESET_SETTING_KEY = "studyFlowInboxInitialResetV1";
 const FOLDER_SECTIONS = [
   { source: "doctor", sourceName: "الدكتور", type: "theory", typeName: "نظري" },
   { source: "doctor", sourceName: "الدكتور", type: "practical", typeName: "عملي" },
@@ -104,6 +105,29 @@ async function removeEmptyDirectoryTree(parent, name) {
   for await (const entry of directory.values()) return false;
   if (typeof parent.removeEntry !== "function") return false;
   await parent.removeEntry(name);
+  return true;
+}
+
+async function clearDirectoryContents(directory) {
+  const entries = [];
+  for await (const entry of directory.values()) entries.push(entry);
+  for (const entry of entries) {
+    if (entry.kind === "directory") {
+      await clearDirectoryContents(await directory.getDirectoryHandle(entry.name));
+    }
+    await directory.removeEntry(entry.name);
+  }
+}
+
+export async function isInboxInitialResetPending() {
+  return (await getSetting(IMPORT_INITIAL_RESET_SETTING_KEY)) !== true;
+}
+
+async function resetInboxContentsOnce(root) {
+  if (!(await isInboxInitialResetPending())) return false;
+  await clearDirectoryContents(root);
+  await setSetting(IMPORT_MAP_SETTING_KEY, emptyFolderMap());
+  await setSetting(IMPORT_INITIAL_RESET_SETTING_KEY, true);
   return true;
 }
 
@@ -253,10 +277,8 @@ async function prepareFolderStructure(root, subjects, lectures) {
       );
       let nextNumber = highestExistingNumber || directoryNames.size;
 
-      while (directoryNames.size < 15) {
-        nextNumber += 1;
-        const placeholderName = folderPrefix + " " + nextNumber;
-        if (directoryNames.has(placeholderName)) continue;
+      for (let number = 1; number <= 15; number += 1) {
+        const placeholderName = genericPrefix + " " + number;
         const placeholderDirectory = await ensureDirectory(typeDirectory.handle, placeholderName);
         if (placeholderDirectory.created) createdFolders += 1;
         directoryNames.add(placeholderName);
@@ -368,6 +390,7 @@ export async function importFilesFromDirectory({ rootHandle, subjects, lectures,
     throw new Error("لم يتم منح StudyFlow صلاحية الوصول إلى المجلد. اسمح بالوصول ثم أعد المحاولة.");
   }
 
+  const inboxReset = await resetInboxContentsOnce(root);
   const prepared = await prepareFolderStructure(root, subjects, lectures);
   const attached = new Set(attachedLectureIds);
   const activeLectures = lectures.filter((lecture) => prepared.lectureFolders.has(lecture.id));
@@ -381,7 +404,8 @@ export async function importFilesFromDirectory({ rootHandle, subjects, lectures,
     checkedLectures: activeLectures.length,
     inspectedFolders: [],
     discoveredFiles: 0,
-    preservedHiddenSections: prepared.preservedHiddenSections.length
+    preservedHiddenSections: prepared.preservedHiddenSections.length,
+    inboxReset
   };
 
   for (const lecture of activeLectures) {
