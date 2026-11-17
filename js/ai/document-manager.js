@@ -11,6 +11,7 @@ const ORDINALS = new Map([
 function normalize(value = "") {
   return String(value).toLocaleLowerCase("ar").replace(/[\u064B-\u065F\u0670]/g, "")
     .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
     .replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
 }
 
@@ -23,7 +24,7 @@ function selectLectures(question, state) {
   const matchedSubjects = state.subjects.filter((subject) => normalize(subject.name).split(" ").some((word) => word.length > 2 && q.includes(word)));
   let candidates = state.lectures.filter((lecture) => !matchedSubjects.length || matchedSubjects.some((subject) => subject.id === lecture.subjectId));
   const ordinal = [...ORDINALS.entries()].find(([word]) => q.split(" ").includes(normalize(word)))?.[1];
-  const numberMatch = q.match(/(?:محاضره|lecture)\s*(\d{1,2})/i);
+  const numberMatch = q.match(/(?:المحاضره|محاضره|lecture)\s*(\d{1,2})/i);
   const number = numberMatch ? Number(numberMatch[1]) : ordinal;
   if (number && !matchedSubjects.length && state.subjects.length > 1) return [];
   if (number && candidates.length) {
