@@ -274,7 +274,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
       : appointment.examOutcome === "failed" ? "رسبت" : "";
     return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}">
       <div class="appointment-row-main">
-        <strong class="exam-subject-name"><span class="exam-card-icon" aria-hidden="true">${type === "theoryExam" ? "▣" : "⚒"}</span><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
+        <strong class="exam-subject-name"><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
         <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatAppointmentDate(appointment.date)}</span>
         <span class="appointment-time">🕒 ${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
         ${(appointment.details || appointment.location) ? `<button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div>` : ""}
@@ -354,16 +354,17 @@ function renderSchedules(subjectId = null) {
 
 function renderExamOutcomePicker(appointment) {
   const choices = [
-    { value: "submitted", label: "قدّمتها" },
-    { value: "failed", label: "رسبت" }
+    { value: "submitted", symbol: "✓", label: "قدّمت الامتحان" },
+    { value: "failed", symbol: "✕", label: "رسبت بالامتحان" }
   ];
   return `<div class="exam-outcome-picker" role="radiogroup" aria-label="حالة ${appointmentKind(appointment)}">
-    ${choices.map((choice) => `<label class="exam-outcome-option outcome-${choice.value} ${appointment.examOutcome === choice.value ? "is-selected" : ""}" title="${choice.value === "submitted" ? "قدّمت الامتحان وأنتظر النتيجة" : "متأكد من الرسوب في الامتحان"}">
-      <input type="radio" name="exam-outcome-${escapeHTML(appointment.id)}" value="${choice.value}" data-action="set-exam-outcome" data-id="${escapeHTML(appointment.id)}" data-status="${choice.value}" ${appointment.examOutcome === choice.value ? "checked" : ""}>
-      <span class="exam-outcome-check" aria-hidden="true"></span><span>${choice.label}</span>
+    ${choices.map((choice) => `<label class="exam-outcome-option outcome-${choice.value} ${appointment.examOutcome === choice.value ? "is-selected" : ""}" title="${choice.label}">
+      <input type="radio" name="exam-outcome-${escapeHTML(appointment.id)}" value="${choice.value}" aria-label="${choice.label}" data-action="set-exam-outcome" data-id="${escapeHTML(appointment.id)}" data-status="${choice.value}" ${appointment.examOutcome === choice.value ? "checked" : ""}>
+      <span class="exam-outcome-symbol" aria-hidden="true">${choice.symbol}</span>
     </label>`).join("")}
   </div>`;
 }
+
 
 function renderExamCountdown(subjectId) {
   const today = new Date().toISOString().slice(0, 10);
@@ -390,18 +391,10 @@ function renderExamCountdown(subjectId) {
     const days = dateDifference(today, item.date);
     const typeClass = `countdown-${appointmentType(item)}`;
 
-    if (item.examOutcome) {
-      return `<div class="exam-countdown-badge ${typeClass} exam-outcome-badge outcome-${item.examOutcome}">
+    if (item.examOutcome || days <= 0) {
+      const outcomeClass = item.examOutcome ? ` exam-outcome-badge outcome-${item.examOutcome}` : " exam-countdown-due";
+      return `<div class="exam-countdown-badge ${typeClass}${outcomeClass}">
         <span class="exam-countdown-label">${appointmentKind(item)}</span>
-        <span class="exam-countdown-due-label">حالة الامتحان</span>
-        ${renderExamOutcomePicker(item)}
-      </div>`;
-    }
-
-    if (days <= 0) {
-      return `<div class="exam-countdown-badge ${typeClass} exam-countdown-due">
-        <span class="exam-countdown-label">${appointmentKind(item)}</span>
-        <span class="exam-countdown-due-label">سجّل حالتك</span>
         ${renderExamOutcomePicker(item)}
       </div>`;
     }
