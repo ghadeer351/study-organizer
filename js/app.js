@@ -27,7 +27,7 @@ import {
   updateSubject
 } from "./storage.js";
 import { createDatabaseBackup, restoreDatabaseBackup } from "./backup.js";
-import { IMPORT_ROOT_SETTING_KEY, importFilesFromDirectory, linkImportDirectory, supportsFolderImport } from "./importer.js";
+import { IMPORT_ROOT_SETTING_KEY, importFilesFromDirectory, linkImportDirectory, supportsFolderImport, syncImportDirectory } from "./importer.js";
 import {
   getLectureCounts,
   getNextLectureStatus,
@@ -89,9 +89,9 @@ function lectureSource(lecture) {
 function getSectionSettings(subject) {
   return {
     "doctor-theory": true,
-    "doctor-practical": true,
-    "library-theory": true,
-    "library-practical": true,
+    "doctor-practical": false,
+    "library-theory": false,
+    "library-practical": false,
     ...(subject.lectureSections || {})
   };
 }
@@ -432,6 +432,23 @@ function renderDashboard() {
   return `<section class="page-view dashboard-view" id="dashboard" aria-labelledby="page-title">
     ${renderTimoWelcome()}
     <header class="page-heading"><div><p class="eyebrow">مساحة الدراسة الشخصية</p><h1 id="page-title">رحلتي الدراسية</h1><p class="page-subtitle">تابع تقدمك وأنجز موادك خطوة بخطوة.</p></div><span class="heading-mark" aria-hidden="true">${iconBook()}</span></header>
+    ${renderLegacyNotice()}
+    ${renderSummary()}
+    <section class="subjects-section" id="subjects-section" aria-labelledby="subjects-heading">
+      <div class="section-heading"><div><p class="eyebrow">موادك المسجلة</p><h2 id="subjects-heading">موادي الدراسية</h2><p class="section-description">افتح مادة لعرض محاضراتها النظرية والعملية.</p></div><div class="section-heading-actions"><span class="subject-count">${numberText(state.subjects.length)} مواد</span><button class="button button-primary" type="button" data-action="add-subject"><span class="button-plus" aria-hidden="true">+</span>إضافة مادة</button></div></div>
+      <div class="subjects-grid" id="subject-list">${cards}</div>
+      ${empty ? `<div class="empty-state"><span class="empty-icon" aria-hidden="true">${iconBook()}</span><h3>لا توجد مواد دراسية بعد</h3><p>أضف أول مادة لتبدأ تنظيم محاضراتك. لا نضيف بيانات تجريبية.</p></div>` : ""}
+    </section>
+    ${renderPageFooter()}
+  </section>`;
+}
+
+
+function renderDatabaseBackupTools() {
+  return `<section class="settings-panel" aria-labelledby="backup-settings-heading">
+    <div class="settings-panel-heading">
+      <div><p class="eyebrow">حماية بياناتك</p><h2 id="backup-settings-heading">النسخ الاحتياطي</h2><p class="section-description">نزّل نسخة كاملة أو استعد بياناتك من ملف سابق.</p></div>
+    </div>
     <div class="database-backup-tools">
       <div class="database-backup-copy"><strong>نسخة احتياطية لبياناتك</strong><span>تشمل المواد والمحاضرات والدرجات والمواعيد والمرفقات. عند الاستعادة ستحتاج ربط مجلد الملفات مجدداً.</span></div>
       <div class="database-backup-actions">
@@ -440,14 +457,22 @@ function renderDashboard() {
         <input class="visually-hidden" type="file" accept=".json,application/json" data-database-backup-file aria-label="اختيار ملف النسخة الاحتياطية">
       </div>
     </div>
+  </section>`;
+}
+
+function renderFolderImportTools() {
+  return `<section class="settings-panel" aria-labelledby="folder-import-settings-heading">
+    <div class="settings-panel-heading">
+      <div><p class="eyebrow">ملفات المحاضرات</p><h2 id="folder-import-settings-heading">استيراد الملفات من المجلد</h2><p class="section-description">اربط مجلد StudyFlow Inbox مرة واحدة، ثم استورد ملفات المحاضرات إلى التخزين المحلي.</p></div>
+    </div>
     <section class="folder-import-tools" aria-label="استيراد ملفات المحاضرات">
       <div class="folder-import-heading">
         <div class="folder-import-copy">
-          <strong>استيراد ملفات المحاضرات</strong>
-          <span>اربط مجلد Telegram مرة واحدة. سنحافظ على 15 مجلداً إجمالاً في كل قسم، مع احتساب مجلدات المحاضرات الموجودة وإضافة المجلدات الناقصة فقط. يمكنك وضع الملفات قبل إضافة المحاضرات إلى StudyFlow.</span>
+          <strong>مجلد StudyFlow Inbox</strong>
+          <span>ينشئ StudyFlow مجلدات الأقسام الظاهرة فقط، ويحافظ على 15 مجلداً في كل قسم مفعّل. عند إخفاء قسم تُحذف مجلداته الفارغة فقط؛ أي مجلد يحتوي ملفات يبقى كما هو ولا يتم استيراده حتى تعيد إظهار القسم.</span>
           <small>${state.importDirectoryName ? `المجلد المرتبط: ${escapeHTML(state.importDirectoryName)}` : "لم يتم ربط مجلد بعد."}</small>
-          <small>المسار: المادة ← الدكتور/المكتبات ← نظري/عملي ← محاضرة نظرية أو عملية 1–15.</small>
-          <small>كل مجلد محاضرة يجب أن يحتوي ملفاً واحداً فقط. لن يتم استبدال أي مرفق موجود.</small>
+          <small>المسار: المادة ← الدكتور/المكتبات ← نظري/عملي ← محاضرة 1–15، بحسب الأقسام الظاهرة.</small>
+          <small>كل مجلد محاضرة يجب أن يحتوي ملفاً واحداً فقط. لن يتم استبدال أي مرفق موجود أو حذف ملفات المصدر.</small>
         </div>
         <div class="folder-import-actions">
           <button class="button button-secondary button-small" type="button" data-action="link-import-directory" ${!state.importSupported || folderImportInProgress ? "disabled" : ""}>${state.importDirectoryName ? "تغيير المجلد" : "ربط مجلد الملفات"}</button>
@@ -457,13 +482,14 @@ function renderDashboard() {
       ${!state.importSupported ? '<p class="folder-import-unsupported">هذه الميزة تحتاج Chrome أو Edge على الكمبيوتر، ولا تعمل من متصفح الهاتف.</p>' : ""}
       ${state.importReport ? renderFolderImportReport(state.importReport) : ""}
     </section>
-    ${renderLegacyNotice()}
-    ${renderSummary()}
-    <section class="subjects-section" id="subjects-section" aria-labelledby="subjects-heading">
-      <div class="section-heading"><div><p class="eyebrow">موادك المسجلة</p><h2 id="subjects-heading">موادي الدراسية</h2><p class="section-description">افتح مادة لعرض محاضراتها النظرية والعملية.</p></div><div class="section-heading-actions"><span class="subject-count">${numberText(state.subjects.length)} مواد</span><button class="button button-primary" type="button" data-action="add-subject"><span class="button-plus" aria-hidden="true">+</span>إضافة مادة</button></div></div>
-      <div class="subjects-grid" id="subject-list">${cards}</div>
-      ${empty ? `<div class="empty-state"><span class="empty-icon" aria-hidden="true">${iconBook()}</span><h3>لا توجد مواد دراسية بعد</h3><p>أضف أول مادة لتبدأ تنظيم محاضراتك. لا نضيف بيانات تجريبية.</p></div>` : ""}
-    </section>
+  </section>`;
+}
+
+function renderSettings() {
+  return `<section class="page-view settings-view" id="settings" aria-labelledby="page-title">
+    <header class="page-heading"><div><p class="eyebrow">إدارة StudyFlow</p><h1 id="page-title">الإعدادات</h1><p class="page-subtitle">إدارة مجلدات المحاضرات والنسخ الاحتياطية لبياناتك.</p></div><span class="heading-mark" aria-hidden="true">⚙</span></header>
+    ${renderFolderImportTools()}
+    ${renderDatabaseBackupTools()}
     ${renderPageFooter()}
   </section>`;
 }
@@ -576,20 +602,43 @@ function renderSubjectDetails(subject) {
 }
 
 function renderApp() {
+  const isSettings = location.hash === "#settings";
   const isSchedule = location.hash.startsWith("#schedule");
-  const subject = getSubject(getCurrentSubjectId());
-  pageContent.innerHTML = isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
-  updateNavigation(Boolean(subject) && !isSchedule);
-  if (subject && !isSchedule) refreshPdfExportSummaries(subject.id);
+  const subject = isSettings ? null : getSubject(getCurrentSubjectId());
+  pageContent.innerHTML = isSettings
+    ? renderSettings()
+    : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
+  updateNavigation(Boolean(subject) && !isSchedule, isSettings);
+  if (subject && !isSchedule && !isSettings) refreshPdfExportSummaries(subject.id);
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
 }
 
 async function loadData() {
   await openDatabase();
-  const [subjects, lectures, grades, appointments, legacyRecords, welcomeDismissed, attachments, subjectCourseAttachments, importRoot] = await Promise.all([
+  let [subjects, lectures, grades, appointments, legacyRecords, welcomeDismissed, attachments, subjectCourseAttachments, importRoot] = await Promise.all([
     getSubjects(), getLectures(), getGrades(), getAppointments(), getLegacyRecords(), getSetting("timoWelcomeDismissed"),
     getLectureAttachments(), getSubjectCourseAttachments(), getSetting(IMPORT_ROOT_SETTING_KEY)
   ]);
+
+  const sectionDefaultsApplied = await getSetting("studyFlowSectionDefaultsV1Applied");
+  if (sectionDefaultsApplied !== true) {
+    const initialSections = {
+      "doctor-theory": true,
+      "doctor-practical": false,
+      "library-theory": false,
+      "library-practical": false
+    };
+    for (const subject of subjects) {
+      await updateSubject({
+        ...subject,
+        lectureSections: { ...initialSections },
+        updatedAt: new Date().toISOString()
+      });
+    }
+    await setSetting("studyFlowSectionDefaultsV1Applied", true);
+    subjects = await getSubjects();
+  }
+
   state.subjects = subjects;
   state.lectures = lectures;
   state.grades = grades;
@@ -836,6 +885,15 @@ function renderFolderImportReport(report) {
   </div>`;
 }
 
+function requestImportWritePermission() {
+  if (!state.importRootHandle || typeof state.importRootHandle.requestPermission !== "function") return null;
+  try {
+    return state.importRootHandle.requestPermission({ mode: "readwrite" });
+  } catch (error) {
+    return Promise.reject(error);
+  }
+}
+
 async function linkFolderImport() {
   if (folderImportInProgress) return;
   if (state.importDirectoryName && !confirm("هل تريد تغيير مجلد الاستيراد المرتبط؟")) return;
@@ -844,7 +902,8 @@ async function linkFolderImport() {
     const result = await linkImportDirectory(state.subjects, state.lectures);
     await loadData();
     renderApp();
-    showNotice(`تم ربط المجلد «${result.name}» وإنشاء ${numberText(result.createdFolders)} مجلداً. أصبحت مجلدات المحاضرات جاهزة.`);
+    const retained = result.preservedHiddenSections?.length || 0;
+    showNotice(`تم ربط المجلد «${result.name}» وإنشاء ${numberText(result.createdFolders)} مجلداً للأقسام الظاهرة.${retained ? ` أبقينا ${numberText(retained)} مجلداً مخفياً لاحتوائه على ملفات.` : ""}`);
   } catch (error) {
     if (error?.name !== "AbortError") showNotice(error.message || "تعذّر ربط مجلد الملفات.", true);
   } finally {
@@ -1280,14 +1339,6 @@ document.addEventListener("click", (event) => {
   } else if (action === "add-lecture") {
     openRecordDialog("lecture", { type, source }, subjectId, type);
   }
-  else if (action === "toggle-lecture-section-enabled") {
-    const subject = getSubject(getCurrentSubjectId());
-    const sectionId = button.dataset.sectionId;
-    if (!subject || !LECTURE_SECTIONS.some((section) => section.id === sectionId)) return;
-    const settings = getSectionSettings(subject);
-    const updatedSubject = { ...subject, lectureSections: { ...settings, [sectionId]: !settings[sectionId] }, updatedAt: new Date().toISOString() };
-    runMutation(() => updateSubject(updatedSubject), "تم تحديث أقسام المحاضرات.");
-  }
   else if (action === "toggle-lecture-section") {
     const content = button.closest(".lecture-section")?.querySelector(".lecture-section-content");
     if (!content) return;
@@ -1377,7 +1428,7 @@ form.addEventListener("submit", async (event) => {
   if (type === "subject" && !oldRecord) {
     finalRecord.lectureSections = {
       "doctor-theory": true,
-      "doctor-practical": true,
+      "doctor-practical": false,
       "library-theory": false,
       "library-practical": false
     };
@@ -1385,8 +1436,21 @@ form.addEventListener("submit", async (event) => {
   const attachmentFile = type === "lecture" ? form.elements.namedItem("attachment").files?.[0] : undefined;
   const removeAttachment = type === "lecture" && Boolean(form.elements.namedItem("removeAttachment")?.checked);
   const appointmentRecordExists = type === "appointment" && state.appointments.some((item) => item.id === finalRecord.id);
+  const importPermissionRequest = type === "subject" && !oldRecord && state.importRootHandle
+    ? requestImportWritePermission()
+    : null;
   const operations = {
-    subject: id ? () => updateSubject(finalRecord) : () => addSubject(finalRecord),
+    subject: id ? () => updateSubject(finalRecord) : async () => {
+      await addSubject(finalRecord);
+      if (state.importRootHandle) {
+        await syncImportDirectory(
+          state.importRootHandle,
+          [...state.subjects, finalRecord],
+          state.lectures,
+          importPermissionRequest
+        );
+      }
+    },
     lecture: id
       ? () => updateLecture(finalRecord, { file: attachmentFile, removeAttachment })
       : () => addLecture(finalRecord, attachmentFile),
@@ -1397,9 +1461,12 @@ form.addEventListener("submit", async (event) => {
   submitButton.disabled = true;
   form.querySelectorAll("[data-action=close-dialog]").forEach((control) => { control.disabled = true; });
   closeDialog();
+  const successMessage = type === "subject" && !id && state.importRootHandle
+    ? "تمت إضافة المادة وتجهيز مجلد القسم النظري الظاهر."
+    : id ? "تم حفظ التعديلات." : "تمت إضافة السجل.";
   await runMutation(
     operations[type],
-    id ? "تم حفظ التعديلات." : "تمت إضافة السجل.",
+    successMessage,
     type === "subject" && !id ? `#subject=${encodeURIComponent(finalRecord.id)}` : undefined
   );
   submitButton.disabled = false;
@@ -1431,10 +1498,32 @@ pageContent.addEventListener("change", (event) => {
   if (sectionInput instanceof HTMLInputElement) {
     const subject = getSubject(getCurrentSubjectId());
     const sectionId = sectionInput.dataset.sectionId;
-    if (!subject || !LECTURE_SECTIONS.some((section) => section.id === sectionId)) return;
+    if (!subject || !LECTURE_SECTIONS.some((section) => section.id === sectionId) || mutationInProgress) return;
     const settings = getSectionSettings(subject);
-    const updatedSubject = { ...subject, lectureSections: { ...settings, [sectionId]: sectionInput.checked }, updatedAt: new Date().toISOString() };
-    runMutation(() => updateSubject(updatedSubject), "تم تحديث أقسام المحاضرات.");
+    const updatedSubject = {
+      ...subject,
+      lectureSections: { ...settings, [sectionId]: sectionInput.checked },
+      updatedAt: new Date().toISOString()
+    };
+    const updatedSubjects = state.subjects.map((item) => item.id === subject.id ? updatedSubject : item);
+    const permissionRequest = requestImportWritePermission();
+    let syncResult = null;
+    void (async () => {
+      await runMutation(async () => {
+        await updateSubject(updatedSubject);
+        if (state.importRootHandle) {
+          syncResult = await syncImportDirectory(
+            state.importRootHandle,
+            updatedSubjects,
+            state.lectures,
+            permissionRequest
+          );
+        }
+      }, "تم تحديث أقسام المحاضرات ومزامنة مجلداتها.");
+      if (syncResult?.preservedHiddenSections?.length) {
+        showNotice(`تم تحديث الأقسام. أبقينا ${numberText(syncResult.preservedHiddenSections.length)} مجلداً مخفياً لأنه يحتوي ملفات؛ لن نحذف ملفات المصدر.`);
+      }
+    })();
     return;
   }
   const gradeInput = event.target.closest("[data-subject-grade]");
