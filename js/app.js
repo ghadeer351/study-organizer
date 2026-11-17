@@ -1766,7 +1766,7 @@ function updateAttachmentControls() {
   if (removeCheckbox) removeCheckbox.disabled = Boolean(selected);
 }
 
-document.addEventListener("click", (event) => {
+document.addEventListener("click", async (event) => {
   const routeSubject = event.target.closest("[data-subject-route]");
   if (routeSubject) {
     event.preventDefault();
