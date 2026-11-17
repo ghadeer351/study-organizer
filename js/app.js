@@ -50,6 +50,7 @@ const state = {
   legacyRecords: [],
   welcomeDismissed: false,
   importDirectoryName: "",
+  importRootHandle: null,
   importSupported: false,
   importReport: null
 };
@@ -432,7 +433,7 @@ function renderDashboard() {
     ${renderTimoWelcome()}
     <header class="page-heading"><div><p class="eyebrow">مساحة الدراسة الشخصية</p><h1 id="page-title">رحلتي الدراسية</h1><p class="page-subtitle">تابع تقدمك وأنجز موادك خطوة بخطوة.</p></div><span class="heading-mark" aria-hidden="true">${iconBook()}</span></header>
     <div class="database-backup-tools">
-      <div class="database-backup-copy"><strong>نسخة احتياطية لبياناتك</strong><span>تشمل المواد والمحاضرات والدرجات والمواعيد وجميع الملفات المرفقة.</span></div>
+      <div class="database-backup-copy"><strong>نسخة احتياطية لبياناتك</strong><span>تشمل المواد والمحاضرات والدرجات والمواعيد والمرفقات. عند الاستعادة ستحتاج ربط مجلد الملفات مجدداً.</span></div>
       <div class="database-backup-actions">
         <button class="button button-secondary button-small" type="button" data-action="export-database-backup">تنزيل نسخة احتياطية</button>
         <button class="button button-secondary button-small" type="button" data-action="choose-database-backup">استعادة نسخة</button>
@@ -595,6 +596,7 @@ async function loadData() {
   state.legacyRecords = legacyRecords;
   state.welcomeDismissed = welcomeDismissed === true;
   state.importDirectoryName = importRoot?.kind === "directory" ? importRoot.name : "";
+  state.importRootHandle = importRoot?.kind === "directory" ? importRoot : null;
   state.importSupported = supportsFolderImport();
   state.attachments = attachments;
   state.subjectCourseAttachments = subjectCourseAttachments;
@@ -857,6 +859,7 @@ async function runFolderImport() {
   showNotice("جارٍ فحص مجلدات المحاضرات واستيراد الملفات...");
   try {
     const report = await importFilesFromDirectory({
+      rootHandle: state.importRootHandle,
       subjects: state.subjects,
       lectures: state.lectures,
       attachedLectureIds: state.attachments.map((item) => item.lectureId)
