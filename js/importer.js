@@ -102,29 +102,63 @@ async function prepareFolderStructure(root, subjects, lectures) {
         && lecture.type === section.type
         && (lecture.source === "library" ? "library" : "doctor") === section.source
       );
-      const prefix = section.type === "theory" ? "محاضرة نظرية" : "محاضرة عملية";
-      const usedLectureNames = new Set();
-      const mappedLectureNames = new Set();
+      const typeWord = section.type === "theory" ? "نظرية" : "عملية";
+      const typedPrefix = "محاضرة " + typeWord;
+      const genericPrefix = "محاضرة";
       const toNumber = (value) => Number(value.replace(/[٠-٩]/g, (digit) =>
         String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))
       ));
-      const titlePattern = new RegExp("^" + prefix + " ([0-9٠-٩]+)$");
+      const numberedFolderMatch = (name) =>
+        String(name).match(/^محاضرة(?: (نظرية|عملية))? ([0-9٠-٩]+)$/);
+      const getNumber = (name) => {
+        const match = numberedFolderMatch(name);
+        if (!match || (match[1] && match[1] !== typeWord)) return null;
+        const number = toNumber(match[2]);
+        return number > 0 ? number : null;
+      };
+      const getDirectoryNames = async () => {
+        const names = new Set();
+        for await (const entry of typeDirectory.handle.values()) {
+          if (entry.kind === "directory") names.add(entry.name);
+        }
+        return names;
+      };
+      const isEmptyDirectory = async (directory) => {
+        for await (const entry of directory.values()) return false;
+        return true;
+      };
 
-      // Map existing StudyFlow lectures first. Their current folders are part
-      // of the 15-folder total and must never be duplicated or renamed.
+      let directoryNames = await getDirectoryNames();
+      const usedLectureNames = new Set();
+      const mappedLectureNames = new Set();
+
+      // Keep each existing lecture linked to its current folder. If no saved
+      // mapping exists, match numbered titles to an already-existing folder
+      // such as "محاضرة 7" or "محاضرة نظرية 7".
       for (const lecture of sectionLectures) {
         const savedLecture = folderMap.lectures[lecture.id];
-        const titleMatch = String(lecture.title || "").trim().match(titlePattern);
-        const titleNumber = titleMatch ? toNumber(titleMatch[1]) : 0;
-        const defaultFolderName = titleNumber >= 1 && titleNumber <= 15
-          ? prefix + " " + titleNumber
-          : null;
+        const titleMatch = String(lecture.title || "").trim().match(
+          /^محاضرة(?: (نظرية|عملية))? ([0-9٠-٩]+)$/
+        );
+        const titleNumber = titleMatch
+          && (!titleMatch[1] || titleMatch[1] === typeWord)
+          ? toNumber(titleMatch[2])
+          : 0;
+
+        const existingCandidates = titleNumber > 0
+          ? [genericPrefix + " " + titleNumber, typedPrefix + " " + titleNumber]
+          : [];
+        const existingCandidate = existingCandidates.find((name) =>
+          directoryNames.has(name) && !mappedLectureNames.has(name)
+        );
 
         let lectureFolderName;
         if (savedLecture?.folderName && !mappedLectureNames.has(savedLecture.folderName)) {
           lectureFolderName = savedLecture.folderName;
-        } else if (defaultFolderName && !mappedLectureNames.has(defaultFolderName)) {
-          lectureFolderName = defaultFolderName;
+        } else if (existingCandidate) {
+          lectureFolderName = existingCandidate;
+        } else if (titleNumber > 0) {
+          lectureFolderName = genericPrefix + " " + titleNumber;
         } else {
           lectureFolderName = chooseFolderName(
             undefined,
@@ -138,6 +172,7 @@ async function prepareFolderStructure(root, subjects, lectures) {
         usedLectureNames.add(lectureFolderName);
         const lectureDirectory = await ensureDirectory(typeDirectory.handle, lectureFolderName);
         if (lectureDirectory.created) createdFolders += 1;
+        directoryNames.add(lectureFolderName);
         folderMap.lectures[lecture.id] = {
           folderName: lectureFolderName,
           subjectId: subject.id,
@@ -148,69 +183,12 @@ async function prepareFolderStructure(root, subjects, lectures) {
         lectureFolders.set(lecture.id, lectureDirectory.handle);
       }
 
-      const getDirectoryNames = async () => {
-        const names = new Set();
-        for await (const entry of typeDirectory.handle.values()) {
-          if (entry.kind === "directory") names.add(entry.name);
-        }
-        return names;
-      };
-      const isEmptyDirectory = async (directory) => {
-        for await (const entry of directory.values()) {
-          return false;
-        }
-        return true;
-      };
-      const placeholderNumber = (name) => {
-        const match = String(name).match(titlePattern);
-        if (!match) return null;
-        const number = toNumber(match[1]);
-        return number >= 1 && number <= 15 ? number : null;
-      };
-
-      // Keep exactly 15 lecture folders in total, counting existing lecture
-      // folders. Prefer slots after the highest numbered lecture so the next
-      // automatically named lecture already has a matching folder.
-      const highestTitleNumber = sectionLectures.reduce((highest, lecture) => {
-        const match = String(lecture.title || "").trim().match(titlePattern);
-        return match ? Math.max(highest, toNumber(match[1])) : highest;
-      }, 0);
-      const preferredPlaceholderNames = [
-        ...Array.from(
-          { length: Math.max(0, 15 - highestTitleNumber) },
-          (_, index) => prefix + " " + (highestTitleNumber + index + 1)
-        ),
-        ...Array.from(
-          { length: Math.min(15, highestTitleNumber) },
-          (_, index) => prefix + " " + (index + 1)
-        )
-      ];
-
-      let directoryNames = await getDirectoryNames();
-      const fixedFolderCount = [...directoryNames].filter((name) =>
-        placeholderNumber(name) === null || mappedLectureNames.has(name)
-      ).length;
-      const neededPlaceholderCount = Math.max(0, 15 - fixedFolderCount);
-      const desiredPlaceholderNames = new Set(
-        preferredPlaceholderNames
-          .filter((name) => !mappedLectureNames.has(name))
-          .slice(0, neededPlaceholderCount)
-      );
-
-      // The previous version could leave 15 new placeholders beside folders
-      // that already belonged to existing lectures. Remove only surplus,
-      // empty generated placeholders; never remove a folder containing data.
-      if (directoryNames.size > 15 && typeof typeDirectory.handle.removeEntry === "function") {
-        const surplusPlaceholders = [...directoryNames]
-          .filter((name) =>
-            placeholderNumber(name) !== null
-            && !mappedLectureNames.has(name)
-            && !desiredPlaceholderNames.has(name)
-          )
-          .sort((a, b) => placeholderNumber(b) - placeholderNumber(a));
-
-        for (const name of surplusPlaceholders) {
-          if (directoryNames.size <= 15) break;
+      // Remove only empty, unlinked placeholders created by the previous
+      // "محاضرة نظرية/عملية 1..15" scheme. Never remove folders containing files.
+      if (typeof typeDirectory.handle.removeEntry === "function") {
+        for (const name of [...directoryNames]) {
+          const match = numberedFolderMatch(name);
+          if (!match || match[1] !== typeWord || mappedLectureNames.has(name)) continue;
           const existing = await ensureDirectory(typeDirectory.handle, name);
           if (await isEmptyDirectory(existing.handle)) {
             await typeDirectory.handle.removeEntry(name);
@@ -219,14 +197,36 @@ async function prepareFolderStructure(root, subjects, lectures) {
         }
       }
 
-      // Add only the missing slots. Existing non-empty folders are preserved,
-      // even if that means the section temporarily contains more than 15.
-      for (const name of [...desiredPlaceholderNames, ...preferredPlaceholderNames]) {
-        if (directoryNames.size >= 15) break;
-        if (directoryNames.has(name)) continue;
-        const placeholderDirectory = await ensureDirectory(typeDirectory.handle, name);
+      directoryNames = await getDirectoryNames();
+
+      // Continue the numbering already used in this section. Existing folders
+      // count toward the 15 total, regardless of whether their names are custom.
+      const existingNumberedNames = [...directoryNames]
+        .filter((name) => getNumber(name) !== null);
+      const hasGenericNumbering = existingNumberedNames.some((name) =>
+        name.startsWith(genericPrefix + " ")
+      );
+      const hasTypedNumbering = existingNumberedNames.some((name) =>
+        name.startsWith(typedPrefix + " ")
+      );
+      const folderPrefix = hasGenericNumbering || !hasTypedNumbering
+        ? genericPrefix
+        : typedPrefix;
+      const highestExistingNumber = existingNumberedNames.reduce(
+        (highest, name) => Math.max(highest, getNumber(name) || 0),
+        0
+      );
+      let nextNumber = highestExistingNumber || directoryNames.size;
+
+      // Add only enough folders to reach 15. The next folder continues after
+      // the highest existing lecture number (e.g. 7 after folders 1 through 6).
+      while (directoryNames.size < 15) {
+        nextNumber += 1;
+        const placeholderName = folderPrefix + " " + nextNumber;
+        if (directoryNames.has(placeholderName)) continue;
+        const placeholderDirectory = await ensureDirectory(typeDirectory.handle, placeholderName);
         if (placeholderDirectory.created) createdFolders += 1;
-        directoryNames.add(name);
+        directoryNames.add(placeholderName);
       }
     }
   }
