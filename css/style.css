@@ -3968,3 +3968,96 @@ html {
     font-size: 0.98rem;
   }
 }
+
+
+/* Vertical timeline marker showing the number of days between exams. */
+.schedules-view .exam-group .appointment-list {
+  gap: 0;
+}
+.schedules-view .exam-gap {
+  position: relative;
+  display: flex;
+  min-height: 3.6rem;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-align: center;
+}
+.schedules-view .exam-gap::before {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: 50%;
+  width: 2px;
+  height: auto;
+  margin: 0;
+  transform: translateX(50%);
+  border: 0;
+  border-radius: 2px;
+  background: #b9c9dc;
+  content: "";
+}
+.schedules-view .exam-group:last-child .exam-gap::before {
+  background: #b9d9c2;
+}
+.schedules-view .exam-gap::after {
+  display: none;
+}
+.schedules-view .exam-gap-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  min-width: 4.8rem;
+  min-height: 2.15rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid #cbd8e7;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  box-shadow: 0 1px 4px rgb(30 55 90 / 7%);
+  direction: rtl;
+  white-space: nowrap;
+}
+.schedules-view .exam-gap-content strong {
+  color: #1e3a5f;
+  font-size: 1rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.schedules-view .exam-gap-content > span {
+  color: #64748b;
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.schedules-view .exam-group:last-child .exam-gap-content {
+  border-color: #c6dfce;
+  background: #fbfffc;
+}
+.schedules-view .exam-group:last-child .exam-gap-content strong {
+  color: #166534;
+}
+@media (max-width: 560px) {
+  .schedules-view .exam-gap {
+    min-height: 3.2rem;
+  }
+  .schedules-view .exam-gap-content {
+    min-height: 2rem;
+    padding: 0.22rem 0.55rem;
+  }
+  .schedules-view .exam-gap-content strong {
+    font-size: 0.95rem;
+  }
+  .schedules-view .exam-gap-content > span {
+    font-size: 0.72rem;
+  }
+}
