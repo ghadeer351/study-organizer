@@ -39,6 +39,7 @@ import {
 } from "./progress.js";
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
+import { askStudyFlowAI } from "./ai/ai-client.js";
 
 const state = {
   subjects: [],
@@ -1702,11 +1703,79 @@ document.addEventListener("click", (event) => {
   } else if (action === "export-legacy") downloadLegacyArchive();
 });
 
-document.querySelector("#command-form")?.addEventListener("submit", (event) => {
+function buildAIContext() {
+  const subjectNames = new Map(state.subjects.map((subject) => [subject.id, subject.name]));
+  return {
+    generatedAt: new Date().toISOString(),
+    subjects: state.subjects.map((subject) => ({
+      id: subject.id,
+      name: subject.name,
+      code: subject.code || "",
+      description: subject.description || ""
+    })),
+    lectures: state.lectures.slice(0, 400).map((lecture) => ({
+      id: lecture.id,
+      subject: subjectNames.get(lecture.subjectId) || "مادة غير معروفة",
+      title: lecture.title,
+      type: lecture.type === "practical" ? "عملي" : "نظري",
+      source: lecture.source === "library" ? "مكتبات" : "الدكتور",
+      status: LECTURE_STATUSES.find((item) => item.id === lecture.status)?.label || lecture.status
+    })),
+    exams: state.appointments
+      .filter((item) => appointmentType(item) !== "personal")
+      .slice(0, 100)
+      .map((item) => ({
+        subject: subjectNames.get(item.subjectId) || "مادة غير معروفة",
+        title: appointmentTitle(item),
+        date: item.date || "",
+        time: item.time || "",
+        location: item.location || ""
+      }))
+  };
+}
+
+function renderAICommandResult(title, message, isError = false) {
+  const container = document.querySelector("#command-result");
+  if (!container) return;
+  const heading = document.createElement("div");
+  heading.className = "command-result-heading";
+  const strong = document.createElement("strong");
+  strong.textContent = title;
+  heading.append(strong);
+
+  const paragraph = document.createElement("p");
+  paragraph.className = isError ? "command-ai-error" : "command-ai-answer";
+  paragraph.textContent = message;
+  container.replaceChildren(heading, paragraph);
+}
+
+async function handleAICommand(event) {
   event.preventDefault();
   const input = document.querySelector("#command-input");
-  executeAcademicCommand(input?.value || "");
-});
+  const submitButton = document.querySelector("#command-form button[type='submit']");
+  const question = input?.value.trim() || "";
+  if (!question) {
+    renderAICommandResult("اكتب طلبك أولاً", "مثلاً: ما المواد التي لدي؟ أو ما المحاضرات التي تحتاج إلى مراجعة؟");
+    return;
+  }
+  if (submitButton) submitButton.disabled = true;
+  if (input) input.disabled = true;
+  renderAICommandResult("جارٍ التفكير…", "أراجع بياناتك الدراسية وأجهّز الإجابة.");
+  try {
+    const answer = await askStudyFlowAI(question, buildAIContext());
+    renderAICommandResult("مساعد StudyFlow", answer);
+  } catch (error) {
+    renderAICommandResult("تعذّر الحصول على إجابة", error.message || "حدث خطأ غير متوقع.", true);
+  } finally {
+    if (submitButton) submitButton.disabled = false;
+    if (input) {
+      input.disabled = false;
+      input.focus();
+    }
+  }
+}
+
+document.querySelector("#command-form")?.addEventListener("submit", handleAICommand);
 
 document.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
