@@ -25,7 +25,8 @@ function selectLectures(question, state) {
   const ordinal = [...ORDINALS.entries()].find(([word]) => q.split(" ").includes(normalize(word)))?.[1];
   const numberMatch = q.match(/(?:محاضره|lecture)\s*(\d{1,2})/i);
   const number = numberMatch ? Number(numberMatch[1]) : ordinal;
-  if (number && !matchedSubjects.length && state.subjects.length > 1) return [];\n  if (number && candidates.length) {
+  if (number && !matchedSubjects.length && state.subjects.length > 1) return [];
+  if (number && candidates.length) {
     const sorted = [...candidates].sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
     const numbered = sorted.find((lecture) => new RegExp(`(?:^|\\D)${number}(?:\\D|$)`).test(normalize(lecture.title)));
     return numbered ? [numbered] : sorted[number - 1] ? [sorted[number - 1]] : [];
@@ -39,7 +40,8 @@ function selectLectures(question, state) {
 }
 
 function selectRelevantText(text, question, maxLength = 16000) {
-  const paragraphs = String(text).split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
+  const paragraphs = String(text).split(/
+{2,}/).map((part) => part.trim()).filter(Boolean);
   const terms = normalize(question).split(" ").filter((term) => term.length > 2);
   const ranked = paragraphs.map((paragraph, index) => ({
     paragraph, index,
@@ -49,7 +51,9 @@ function selectRelevantText(text, question, maxLength = 16000) {
   const source = chosen.length ? chosen : ranked.slice(0, 8);
   let output = "";
   for (const item of source) {
-    const next = `\n\n${item.paragraph}`;
+    const next = `
+
+${item.paragraph}`;
     if (output.length + next.length > maxLength) continue;
     output += next;
   }
