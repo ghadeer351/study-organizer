@@ -102,16 +102,46 @@ async function prepareFolderStructure(root, subjects, lectures) {
         && lecture.type === section.type
         && (lecture.source === "library" ? "library" : "doctor") === section.source
       );
-      const usedLectureNames = new Set();
+      const prefix = section.type === "theory" ? "محاضرة نظرية" : "محاضرة عملية";
+      const placeholderNames = Array.from({ length: 15 }, (_, index) => `${prefix} ${index + 1}`);
+      const usedLectureNames = new Set(placeholderNames);
+      const mappedLectureNames = new Set();
+
+      // Keep 15 ready-to-use folders in every source/type section, even before
+      // the matching lecture records are added inside StudyFlow.
+      for (const placeholderName of placeholderNames) {
+        const placeholderDirectory = await ensureDirectory(typeDirectory.handle, placeholderName);
+        if (placeholderDirectory.created) createdFolders += 1;
+      }
 
       for (const lecture of sectionLectures) {
         const savedLecture = folderMap.lectures[lecture.id];
-        const lectureFolderName = chooseFolderName(
-          savedLecture?.folderName,
-          lecture.title,
-          lecture.id,
-          usedLectureNames
-        );
+        const titleMatch = String(lecture.title || "").trim().match(/^محاضرة (نظرية|عملية) ([0-9٠-٩]+)$/);
+        const titleNumber = titleMatch
+          ? Number(titleMatch[2].replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))))
+          : 0;
+        const defaultFolderName = titleMatch
+          && titleMatch[1] === (section.type === "theory" ? "نظرية" : "عملية")
+          && titleNumber >= 1 && titleNumber <= 15
+          ? `${prefix} ${titleNumber}`
+          : null;
+
+        let lectureFolderName;
+        if (savedLecture?.folderName && !mappedLectureNames.has(savedLecture.folderName)) {
+          lectureFolderName = savedLecture.folderName;
+          usedLectureNames.add(lectureFolderName);
+        } else if (defaultFolderName && !mappedLectureNames.has(defaultFolderName)) {
+          lectureFolderName = defaultFolderName;
+        } else {
+          lectureFolderName = chooseFolderName(
+            undefined,
+            lecture.title,
+            lecture.id,
+            usedLectureNames
+          );
+        }
+
+        mappedLectureNames.add(lectureFolderName);
         const lectureDirectory = await ensureDirectory(typeDirectory.handle, lectureFolderName);
         if (lectureDirectory.created) createdFolders += 1;
         folderMap.lectures[lecture.id] = {
