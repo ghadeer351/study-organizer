@@ -9,7 +9,7 @@ import {
   deleteAppointment,
   deleteSubject,
   getGrades,
-  getLectureAttachment,
+  getLectureAttachment,\n  clearLectureContents,
   getLectureAttachments,
   getLectures,
   getAppointments,
@@ -523,9 +523,39 @@ function renderFolderImportTools() {
 
 function renderStorageTools() {
   return `<section class="storage-tools" aria-labelledby="storage-tools-title">
-    <div class="section-heading"><div><p class="eyebrow">المساحة والملفات</p><h2 id="storage-tools-title">إدارة التخزين</h2><p class="section-description">تقديرات المتصفح وأحجام المرفقات والنصوص المستخرجة. لا يتم حذف أي ملف من هنا تلقائياً.</p></div><button class="button button-secondary button-small" type="button" data-action="refresh-storage-report">تحديث الإحصائيات</button></div>
+    <div class="section-heading"><div><p class="eyebrow">المساحة والملفات</p><h2 id="storage-tools-title">إدارة التخزين</h2><p class="section-description">تقديرات المتصفح وأحجام المرفقات والنصوص المستخرجة. لا يتم حذف أي ملف من هنا تلقائياً.</p></div><div class="storage-actions"><button class="button button-secondary button-small" type="button" data-action="refresh-storage-report">تحديث الإحصائيات</button><button class="button button-secondary button-small" type="button" data-action="request-persistent-storage">طلب حماية التخزين</button><button class="button button-secondary button-small" type="button" data-action="clear-extracted-content">حذف النصوص المستخرجة</button></div></div>
     <div id="storage-report" class="storage-report" aria-live="polite"><p>اضغط «تحديث الإحصائيات» لقراءة تقديرات التخزين الحالية.</p></div>
   </section>`;
+}
+
+async function requestPersistentStorage() {
+  if (!navigator.storage?.persist) {
+    showNotice("هذا المتصفح لا يدعم طلب حماية التخزين الدائم.", true);
+    return;
+  }
+  try {
+    const granted = await navigator.storage.persist();
+    showNotice(granted ? "وافق المتصفح على حماية بيانات StudyFlow من الإزالة التلقائية." : "لم يمنح المتصفح صلاحية التخزين الدائم. احتفظ بنسخة احتياطية دورية.", !granted);
+    await refreshStorageReport();
+  } catch (error) {
+    showNotice(error.message || "تعذّر طلب حماية التخزين.", true);
+  }
+}
+
+async function clearExtractedContent() {
+  const report = await getStorageReport().catch(() => null);
+  if (!report?.extractedDocuments) {
+    showNotice("لا توجد نصوص مستخرجة لحذفها.");
+    return;
+  }
+  if (!confirm("حذف جميع النصوص المستخرجة من ملفات المحاضرات؟ لن تُحذف ملفات PDF الأصلية، ويمكن استخراج النصوص مجدداً عند الحاجة.")) return;
+  try {
+    await clearLectureContents();
+    showNotice("تم حذف النصوص المستخرجة فقط. بقيت ملفات المحاضرات الأصلية كما هي.");
+    await refreshStorageReport();
+  } catch (error) {
+    showNotice(error.message || "تعذّر حذف النصوص المستخرجة.", true);
+  }
 }
 
 async function refreshStorageReport() {
@@ -1592,6 +1622,8 @@ document.addEventListener("click", (event) => {
   } else if (action === "import-directory-files") {
     void runFolderImport();
   } else if (action === "refresh-storage-report") void refreshStorageReport();
+  else if (action === "request-persistent-storage") void requestPersistentStorage();
+  else if (action === "clear-extracted-content") void clearExtractedContent();
   else if (action === "export-database-backup") downloadDatabaseBackup();
   else if (action === "choose-database-backup") pageContent.querySelector("[data-database-backup-file]")?.click();
   else if (action === "close-dialog") closeDialog();
