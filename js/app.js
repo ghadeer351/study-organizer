@@ -187,8 +187,8 @@ function statusIcon(statusId) {
 function renderTimoWelcome() { return ""; }
 
 function renderTimoChat() {
-  const messages = chatHistory.map((item) => "<article class=\"chat-message " + (item.role === "user" ? "chat-message-user" : "chat-message-assistant") + "\">" + (item.role === "assistant" ? "<span class=\"chat-avatar\">T</span>" : "") + "<div class=\"chat-bubble\"><span class=\"chat-speaker\">" + (item.role === "user" ? "أنت" : "Timo") + "</span><p>" + escapeHTML(item.text) + "</p></div></article>").join("");
-  return "<section class=\"timo-chat-panel\" id=\"timo-chat\"><header class=\"timo-chat-header\"><div class=\"timo-chat-identity\"><span class=\"timo-chat-avatar\">T</span><div><h2>Timo</h2><p>مساعدك الدراسي الذكي</p></div></div><span class=\"chat-status\">● متصل</span></header><div class=\"chat-messages\" id=\"chat-messages\" aria-live=\"polite\"><article class=\"chat-message chat-message-assistant\"><span class=\"chat-avatar\">T</span><div class=\"chat-bubble\"><span class=\"chat-speaker\">Timo</span><p>أهلاً فيك! أنا تيمو، مساعدك الدراسي. فيني أساعدك تفهم وضعك الدراسي وتتابع محاضراتك وامتحاناتك وتنجز بعض التعديلات. شو حابب نعمل اليوم؟</p></div></article>" + messages + "</div><div class=\"chat-suggestions\"><button type=\"button\" data-command-suggestion=\"اعرض ملخص تقدمي الدراسي\">ملخص تقدمي</button><button type=\"button\" data-command-suggestion=\"ما المحاضرات التي تحتاج إلى مراجعة؟\">محاضرات تحتاج مراجعة</button><button type=\"button\" data-command-suggestion=\"ما أقرب امتحان لدي؟\">أقرب امتحان</button></div><form id=\"command-form\" class=\"command-form chat-composer\"><label class=\"command-input-wrap\"><span>✎</span><input id=\"command-input\" name=\"command\" type=\"text\" autocomplete=\"off\" placeholder=\"اكتب رسالتك إلى تيمو...\" aria-label=\"اكتب رسالتك إلى تيمو\"></label><button class=\"button button-primary\" type=\"submit\">إرسال ➤</button></form><p class=\"chat-privacy-note\">تُحفظ المحادثة على هذا الجهاز فقط. قد يطلب تيمو تأكيدك قبل تنفيذ أي إجراء.</p></section>";
+  const messages = chatHistory.map((item) => "<article class=\\"chat-message " + (item.role === "user" ? "chat-message-user" : "chat-message-assistant") + "\\">" + (item.role === "assistant" ? "<span class=\\"chat-avatar\\"><img src=\\"timo-logo.svg\\" alt=\\"\\"></span>" : "") + "<div class=\\"chat-bubble\\"><span class=\\"chat-speaker\\">" + (item.role === "user" ? "أنت" : "المساعد الذكي") + "</span><p>" + escapeHTML(item.text) + "</p></div></article>").join("");
+  return "<section class=\\"timo-chat-panel\\" id=\\"timo-chat\\"><header class=\\"timo-chat-header\\"><div class=\\"timo-chat-identity\\"><span class=\\"timo-chat-avatar\\"><img src=\\"timo-logo.svg\\" alt=\\"شعار تيمو\\"></span><div class=\\"timo-chat-title-group\\"><h2>المساعد الذكي</h2><span class=\\"timo-name-badge\\">Timo</span><p>مساعدك الدراسي في StudyFlow</p></div></div><span class=\\"chat-status\\">● متصل</span></header><div class=\\"chat-messages\\" id=\\"chat-messages\\" aria-live=\\"polite\\"><article class=\\"chat-message chat-message-assistant\\"><span class=\\"chat-avatar\\"><img src=\\"timo-logo.svg\\" alt=\\"\\"></span><div class=\\"chat-bubble\\"><span class=\\"chat-speaker\\">المساعد الذكي</span><p>أهلاً فيك! أنا مساعدك الدراسي الذكي. فيني أساعدك تفهم وضعك الدراسي وتتابع محاضراتك وامتحاناتك وتنجز بعض التعديلات. شو حابب نعمل اليوم؟</p></div></article>" + messages + "</div><div class=\\"chat-suggestions\\"><button type=\\"button\\" data-command-suggestion=\\"اعرض ملخص تقدمي الدراسي\\">ملخص تقدمي</button><button type=\\"button\\" data-command-suggestion=\\"ما المحاضرات التي تحتاج إلى مراجعة؟\\">محاضرات تحتاج مراجعة</button><button type=\\"button\\" data-command-suggestion=\\"ما أقرب امتحان لدي؟\\">أقرب امتحان</button></div><form id=\\"command-form\\" class=\\"command-form chat-composer\\"><label class=\\"command-input-wrap\\"><span>✎</span><input id=\\"command-input\\" name=\\"command\\" type=\\"text\\" autocomplete=\\"off\\" placeholder=\\"اكتب رسالتك إلى المساعد الذكي...\\" aria-label=\\"اكتب رسالتك إلى المساعد الذكي\\"></label><button class=\\"button button-primary\\" type=\\"submit\\">إرسال ➤</button></form><p class=\\"chat-privacy-note\\">تُحفظ المحادثة على هذا الجهاز فقط. قد يطلب المساعد الذكي تأكيدك قبل تنفيذ أي إجراء.</p></section>";
 }
 
 function renderSummary() {
@@ -446,7 +446,7 @@ function renderPageFooter() {
 
 function renderTimoPage() {
   return `<section class="page-view timo-page" aria-labelledby="timo-page-title">
-    <header class="page-heading timo-page-heading"><div><p class="eyebrow">مساعدك الدراسي</p><h1 id="timo-page-title">تحدث مع تيمو</h1><p class="page-subtitle">اسأل عن تقدمك، محاضراتك، مواعيدك، أو اطلب تنفيذ إجراء داخل StudyFlow.</p></div></header>
+    <header class="page-heading timo-page-heading"><div><p class="eyebrow">StudyFlow AI</p><h1 id="timo-page-title">المساعد الذكي <span class="timo-name-badge timo-page-badge">Timo</span></h1><p class="page-subtitle">اسأل عن تقدمك، محاضراتك، مواعيدك، أو اطلب تنفيذ إجراء داخل StudyFlow.</p></div></header>
     ${renderTimoChat()}
     ${renderPageFooter()}
   </section>`;
@@ -511,75 +511,6 @@ function renderFolderImportTools() {
   </section>`;
 }
 
-
-function getAcademicAlerts() {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayKey = today.toISOString().slice(0, 10);
-  const alerts = [];
-  for (const subject of state.subjects) {
-    const lectures = getSubjectLectures(subject.id, state.lectures);
-    const progress = getSubjectProgress(subject.id, state.lectures);
-    const pending = lectures.filter((lecture) => lecture.status !== "mastered").length;
-    const notStarted = lectures.filter((lecture) => lecture.status === "notStarted").length;
-    const timestamps = lectures.flatMap((lecture) => [lecture.updatedAt, lecture.createdAt])
-      .map((value) => Date.parse(value)).filter(Number.isFinite);
-    const lastStudy = timestamps.length ? Math.max(...timestamps) : null;
-    const daysSinceStudy = lastStudy === null ? null : Math.floor((today.getTime() - new Date(lastStudy).setHours(0,0,0,0)) / 86400000);
-    const exams = state.appointments.filter((item) => item.subjectId === subject.id
-      && appointmentType(item) !== "personal" && item.date && item.date >= todayKey)
-      .sort((a,b) => a.date.localeCompare(b.date));
-    const nextExam = exams[0] || null;
-    const daysToExam = nextExam ? dateDifference(todayKey, nextExam.date) : null;
-
-    if (daysSinceStudy !== null && daysSinceStudy >= 20 && pending > 0) {
-      alerts.push({ level: "warning", subject, title: "انقطاع عن دراسة المادة",
-        detail: `مرّ ${numberText(daysSinceStudy)} يوماً منذ آخر تحديث لمحاضرات هذه المادة، وما زال لديك ${numberText(pending)} محاضرة غير متقنة.`,
-        advice: "ابدأ اليوم بمحاضرة واحدة فقط، وحدّث حالتها بعد الانتهاء حتى يعود تقدم المادة للظهور." });
-    }
-    if (nextExam && daysToExam <= 14 && progress.percent < 50 && pending > 0) {
-      alerts.push({ level: daysToExam <= 5 ? "critical" : "warning", subject, title: "امتحان قريب مع إنجاز منخفض",
-        detail: `باقي ${numberText(daysToExam)} يوم على الامتحان، ونسبة الإتقان الحالية ${percentText(progress.percent)} فقط.`,
-        advice: `قسّم ${numberText(pending)} محاضرة متبقية على الأيام المتاحة، وابدأ بالمحاضرات التي لم تبدأ بها.` });
-    }
-    if (notStarted >= 5 && lectures.length && notStarted / lectures.length >= 0.5) {
-      alerts.push({ level: "warning", subject, title: "تراكم محاضرات غير مدروسة",
-        detail: `لديك ${numberText(notStarted)} محاضرات لم تبدأ بها من أصل ${numberText(lectures.length)}.`,
-        advice: "لا تنتظر إنهاء المادة دفعة واحدة؛ أنجز محاضرتين في كل جلسة ووزّعهما على أيام الأسبوع." });
-    }
-    if (nextExam && daysToExam >= 0 && pending > 0) {
-      const requiredPerDay = pending / Math.max(daysToExam, 1);
-      if (requiredPerDay > 2) {
-        alerts.push({ level: "critical", subject, title: "الخطة الحالية قد لا تكفي قبل الامتحان",
-          detail: `تحتاج إلى إنهاء نحو ${numberText(Math.ceil(requiredPerDay))} محاضرات يومياً للوصول إلى الإتقان قبل الامتحان، وفق عدد المحاضرات المتبقية فقط.`,
-          advice: "راجع أولوياتك الآن: ركّز على المحاضرات الأساسية، وزِد وقت الدراسة اليومي أو اطلب تقليل الالتزامات خلال هذه الفترة." });
-      }
-    }
-  }
-  const order = { critical: 0, warning: 1, info: 2 };
-  return alerts.sort((a,b) => order[a.level] - order[b.level]);
-}
-
-function renderAcademicAlerts() {
-  const alerts = getAcademicAlerts();
-  const critical = alerts.filter((item) => item.level === "critical").length;
-  const warning = alerts.filter((item) => item.level === "warning").length;
-  return `<section class="page-view alerts-view" aria-labelledby="alerts-title">
-    <header class="page-heading"><div><p class="eyebrow">راقب وضعك قبل فوات الأوان</p><h1 id="alerts-title">الإنذار الأكاديمي</h1><p class="page-subtitle">تحليل تلقائي لبيانات موادك ومحاضراتك وامتحاناتك، مع خطوات عملية لمعالجة المشاكل.</p></div><span class="heading-mark" aria-hidden="true">♧</span></header>
-    <div class="alerts-overview">
-      <article class="alert-overview-card"><span>تنبيهات عاجلة</span><strong class="alert-number-critical">${numberText(critical)}</strong></article>
-      <article class="alert-overview-card"><span>تنبيهات تحتاج انتباه</span><strong class="alert-number-warning">${numberText(warning)}</strong></article>
-      <article class="alert-overview-card"><span>المواد التي تم تحليلها</span><strong>${numberText(state.subjects.length)}</strong></article>
-    </div>
-    <div class="alerts-explainer"><strong>كيف يعمل التحليل؟</strong><p>يفحص آخر تحديثات المحاضرات، وحالات إنجازها، ومواعيد الامتحانات المسجلة. لا يغيّر بياناتك ولا يرسلها إلى أي جهة.</p><small>ملاحظة: لا يحتفظ التطبيق حالياً بسجل يومي للنشاط؛ لذلك لا يمكن قياس انخفاض النشاط مقارنةً بفترة سابقة بدقة. كما أن تقدير ضغط الدراسة يعتمد على عدد المحاضرات المتبقية وليس على مدة كل محاضرة.</small></div>
-    ${alerts.length ? `<div class="alerts-list">${alerts.map((item) => `<article class="academic-alert alert-${item.level}">
-      <div class="academic-alert-top"><span class="alert-severity">${item.level === "critical" ? "عاجل" : "يحتاج انتباه"}</span><span class="alert-subject">${escapeHTML(item.subject.name)}</span></div>
-      <h2>${item.title}</h2><p class="alert-detail">${item.detail}</p><div class="alert-advice"><strong>الخطوة المقترحة</strong><p>${item.advice}</p></div>
-      <a class="button button-secondary button-small" href="#subject=${encodeURIComponent(item.subject.id)}" data-subject-route="${escapeHTML(item.subject.id)}">فتح المادة</a>
-    </article>`).join("")}</div>` : `<div class="alerts-clear"><span aria-hidden="true">✓</span><h2>لا توجد إنذارات حالياً</h2><p>حسب البيانات المسجلة، لا توجد مشكلة تستدعي تنبيهاً الآن. استمر بتحديث حالات المحاضرات ومواعيد الامتحانات لتحصل على تحليل أدق.</p></div>`}
-    ${renderPageFooter()}
-  </section>`;
-}
 
 function renderSettings() {
   return `<section class="page-view settings-view" id="settings" aria-labelledby="page-title">
@@ -855,15 +786,13 @@ function executeAcademicCommand(rawCommand) {
 
 function renderApp() {
   const isSettings = location.hash === "#settings";
-  const isAlerts = location.hash === "#alerts";
   const isTimo = location.hash === "#timo";
   const isSchedule = location.hash.startsWith("#schedule");
   const subject = isSettings || isTimo ? null : getSubject(getCurrentSubjectId());
   pageContent.innerHTML = isSettings ? renderSettings()
-    : isAlerts ? renderAcademicAlerts()
     : isTimo ? renderTimoPage()
     : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
-  updateNavigation(Boolean(subject) && !isSchedule && !isAlerts, isSettings, isAlerts, isTimo);
+  updateNavigation(Boolean(subject) && !isSchedule, isSettings, isTimo);
   if (subject && !isSchedule && !isSettings) refreshPdfExportSummaries(subject.id);
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
 }
@@ -1850,8 +1779,8 @@ async function handleAICommand(event) {
   appendChatMessage("user", question); input.value = ""; input.disabled = true; if (submitButton) submitButton.disabled = true;
   const pending = document.createElement("article"); pending.className = "chat-message chat-message-assistant chat-pending"; pending.innerHTML = '<span class="chat-avatar"><img src="timo-logo.svg" alt=""></span><div class="chat-bubble"><span class="chat-speaker">Timo</span><p>عم فكّر بالطلب...</p></div>';
   document.querySelector("#chat-messages")?.append(pending);
-  try { const result = await askStudyFlowAI(question, buildAIContext()); pending.remove(); if (result.type === "answer") renderAICommandResult("Timo", result.answer); else if (result.type === "clarification") renderAICommandResult("Timo", result.question); else if (result.type === "action") { if (typeof result.message === "string" && result.message.trim()) renderAICommandResult("Timo", result.message); await executeAIAction(result.action); } else throw new Error("نوع الاستجابة من المساعد غير معروف."); }
-  catch (error) { pending.remove(); renderAICommandResult("Timo", error.message || "حدث خطأ غير متوقع.", true); }
+  try { const result = await askStudyFlowAI(question, buildAIContext()); pending.remove(); if (result.type === "answer") renderAICommandResult("المساعد الذكي", result.answer); else if (result.type === "clarification") renderAICommandResult("المساعد الذكي", result.question); else if (result.type === "action") { if (typeof result.message === "string" && result.message.trim()) renderAICommandResult("المساعد الذكي", result.message); await executeAIAction(result.action); } else throw new Error("نوع الاستجابة من المساعد غير معروف."); }
+  catch (error) { pending.remove(); renderAICommandResult("المساعد الذكي", error.message || "حدث خطأ غير متوقع.", true); }
   finally { if (submitButton) submitButton.disabled = false; if (input) { input.disabled = false; input.focus(); } }
 }
 
