@@ -256,6 +256,10 @@ async def scan_chat(raw_chat_id: str) -> None:
         return
 
     cursor = int(state["cursors"][key])
+    queued_message_keys = {
+        (str(item.get("chat_id")), str(item.get("message_id")))
+        for item in state["queue"]
+    }
     added = 0
     scanned = 0
     try:
@@ -269,11 +273,7 @@ async def scan_chat(raw_chat_id: str) -> None:
         scanned += 1
         # A one-time history migration can revisit messages already present in
         # the local queue. Preserve their existing status and never duplicate them.
-        existing_state = read_state()
-        already_queued = any(
-            item.get("chat_id") == key and str(item.get("message_id")) == str(message.id)
-            for item in existing_state["queue"]
-        )
+        already_queued = (key, str(message.id)) in queued_message_keys
         if already_queued:
             async with state_lock:
                 latest_state = read_state()
@@ -356,6 +356,7 @@ async def scan_chat(raw_chat_id: str) -> None:
             })
             state["cursors"][key] = message.id
             write_state(state)
+        queued_message_keys.add((key, str(message.id)))
         added += 1
 
     runtime["chat_status"][key] = {
