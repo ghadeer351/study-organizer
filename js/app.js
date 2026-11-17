@@ -40,7 +40,12 @@ import {
 } from "./progress.js";
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
-import { askStudyFlowAI } from "./ai/ai-client.js";
+import { askStudyFlowAI, classifyTelegramLecture } from "./ai/ai-client.js";
+import { extractPdfText } from "./ai/pdf-extractor.js";
+import {
+  getTelegramSyncStatus, getTelegramQueue, getTelegramReviewQueue,
+  downloadTelegramAttachment, acknowledgeTelegramItem, markTelegramItemForReview
+} from "./ai/telegram-sync.js";
 import { buildRelevantAIContext } from "./ai/context-manager.js";
 import { loadChatHistory, appendChatHistory, getConversationContext, clearChatHistory } from "./ai/memory-manager.js";
 import { getRelevantLectureDocuments } from "./ai/document-manager.js";
@@ -63,7 +68,8 @@ const state = {
   importDirectoryName: "",
   importRootHandle: null,
   importSupported: false,
-  importReport: null
+  importReport: null,
+  telegramSyncToken: ""
 };
 const pageContent = document.querySelector("#page-content");
 const loadingState = document.querySelector("#loading-state");
@@ -605,9 +611,27 @@ async function refreshStorageReport() {
   }
 }
 
+function renderTelegramSyncTools() {
+  return `<section class="folder-import-tools telegram-sync-tools" aria-labelledby="telegram-sync-heading">
+    <div class="section-heading"><div><p class="eyebrow">مزامنة محلية</p><h2 id="telegram-sync-heading">مزامنة مجموعات تيليجرام</h2><p class="section-description">يفحص Timo الرسائل التي جمعتها الخدمة المحلية، ويحلل المحاضرات عبر Gemini، ثم يضيف النتائج الواضحة إلى المواد المناسبة.</p></div></div>
+    <div class="telegram-sync-config">
+      <label class="form-field"><span>رمز الاتصال بالخدمة المحلية</span><input id="telegram-sync-token" type="password" autocomplete="off" placeholder="${state.telegramSyncToken ? "يوجد رمز محفوظ — أدخل رمزاً جديداً لتغييره" : "أدخل LOCAL_SYNC_TOKEN من ملف telegram-sync/.env"}"></label>
+      <div class="telegram-sync-actions">
+        <button class="button button-secondary" type="button" data-action="save-telegram-token">حفظ الرمز</button>
+        <button class="button button-primary" type="button" data-action="run-telegram-sync">مزامنة الآن</button>
+        ${state.telegramSyncToken ? '<button class="text-button danger-text" type="button" data-action="clear-telegram-token">مسح الرمز</button>' : ""}
+      </div>
+    </div>
+    <p class="section-description">تأكد من تشغيل خدمة Telegram المحلية على اللابتوب، وضبط APP_ORIGINS في ملف .env على عنوان StudyFlow الدقيق. أول تشغيل يفحص كامل سجل المجموعات المحددة في ملف الخدمة.</p>
+    <div id="telegram-sync-report" class="telegram-sync-report" role="status">لم يتم تشغيل فحص من هذه الصفحة بعد.</div>
+    <div id="telegram-sync-review" class="telegram-sync-review"></div>
+  </section>`;
+}
+
 function renderSettings() {
   return `<section class="page-view settings-view" id="settings" aria-labelledby="page-title">
     <header class="page-heading"><div><p class="eyebrow">إدارة StudyFlow</p><h1 id="page-title">الإعدادات</h1><p class="page-subtitle">إدارة مجلدات المحاضرات والنسخ الاحتياطية لبياناتك.</p></div><span class="heading-mark" aria-hidden="true">⚙</span></header>
+    ${renderTelegramSyncTools()}
     ${renderFolderImportTools()}
     ${renderDatabaseBackupTools()}
     ${renderStorageTools()}
@@ -926,6 +950,7 @@ async function loadData() {
   state.importDirectoryName = importRoot?.kind === "directory" ? importRoot.name : "";
   state.importRootHandle = importRoot?.kind === "directory" ? importRoot : null;
   state.importSupported = supportsFolderImport();
+  state.telegramSyncToken = await getSetting("telegramSyncToken") || "";
   state.attachments = attachments;
   state.subjectCourseAttachments = subjectCourseAttachments;
 }
@@ -991,6 +1016,175 @@ async function refreshPdfExportSummaries(subjectId) {
   }
 }
 
+let telegramSyncInProgress = false;
+let telegramSyncTimer;
+
+function normalizeTelegramText(value = "") {
+  return String(value).toLocaleLowerCase("ar").replace(/[\\u064B-\\u065F\\u0670]/g, "")
+    .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+    .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+}
+
+async function extractTelegramFileText(file) {
+  const name = file.name.toLowerCase();
+  if (/\\.pdf$/.test(name)) return (await extractPdfText(file, { maxPages: 60, maxCharacters: 90000 })).text;
+  if (/\\.(txt|md|csv|json|xml)$/.test(name)) {
+    if (file.size > 5 * 1024 * 1024) throw new Error("الملف النصي أكبر من حد التحليل (5 ميغابايت).");
+    return (await file.text()).slice(0, 90000);
+  }
+  throw new Error("نوع الملف لا يدعم استخراج النص حالياً. يحتاج إلى مراجعة يدوية.");
+}
+
+function telegramSubjectsContext() {
+  return state.subjects.map((subject) => ({
+    id: subject.id,
+    name: subject.name,
+    description: subject.description || "",
+    code: subject.code || "",
+    enabledSections: LECTURE_SECTIONS.filter((section) => getSectionSettings(subject)[section.id])
+      .map((section) => ({ source: section.source, type: section.type, label: section.label })),
+    existingLectures: getSubjectLectures(subject.id, state.lectures).map((lecture) => ({
+      title: lecture.title, type: lecture.type, source: lectureSource(lecture),
+      notes: lecture.description || ""
+    }))
+  }));
+}
+
+function isTelegramDuplicate(item, subjectId, type, source, file) {
+  if (file && state.attachments.some((attachment) =>
+    attachment.fileName === file.name && attachment.size === file.size
+    && state.lectures.some((lecture) => lecture.id === attachment.lectureId
+      && lecture.subjectId === subjectId && lecture.type === type && lectureSource(lecture) === source))) return true;
+  const candidateName = normalizeTelegramText(item.lectureName || "");
+  if (!candidateName) return false;
+  return state.lectures.some((lecture) => lecture.subjectId === subjectId && lecture.type === type
+    && lectureSource(lecture) === source
+    && normalizeTelegramText(lecture.description || "").includes(candidateName));
+}
+
+async function refreshTelegramReviewPanel(token) {
+  const container = document.querySelector("#telegram-sync-review");
+  if (!container) return;
+  try {
+    const result = await getTelegramReviewQueue(token);
+    const items = result.items || [];
+    container.innerHTML = items.length
+      ? `<strong>عناصر تحتاج مراجعة (${numberText(items.length)})</strong><ul>${items.slice(0, 12).map((item) =>
+        `<li><span>${escapeHTML(item.chat_title || item.chat_id)} — ${escapeHTML(item.attachment?.name || "رسالة نصية")}</span><small>${escapeHTML(item.review_reason || item.text || "تحتاج إلى تحديد المادة والقسم.")}</small></li>`
+      ).join("")}</ul>`
+      : "";
+  } catch (error) {
+    container.textContent = error.message || "تعذّر تحميل عناصر المراجعة.";
+  }
+}
+
+async function runTelegramImport(options = {}) {
+  if (telegramSyncInProgress || !state.telegramSyncToken) return;
+  telegramSyncInProgress = true;
+  const token = state.telegramSyncToken;
+  const report = document.querySelector("#telegram-sync-report");
+  if (report) report.textContent = "جارٍ الاتصال بخدمة تيليجرام المحلية…";
+  let imported = 0, ignored = 0, review = 0, duplicates = 0, processed = 0;
+  try {
+    const status = await getTelegramSyncStatus(token);
+    if (!status.connected) throw new Error("خدمة تيليجرام غير متصلة بالحساب. تحقق من تشغيل الخدمة وتسجيل الدخول.");
+    const queue = await getTelegramQueue(token);
+    const items = (queue.items || []).slice(0, 8);
+    if (!items.length) {
+      if (report) report.textContent = `لا توجد رسائل بانتظار التحليل. العناصر التي تحتاج مراجعة: ${numberText(status.needs_review_items || 0)}.`;
+      await refreshTelegramReviewPanel(token);
+      return;
+    }
+
+    for (const entry of items) {
+      try {
+        let file = null, extractedText = "";
+        if (entry.attachment?.status === "downloaded") {
+          file = await downloadTelegramAttachment(entry.id, token);
+          extractedText = await extractTelegramFileText(file);
+        } else if (entry.attachment && !["unavailable"].includes(entry.attachment.status)) {
+          throw new Error(entry.attachment.status === "too_large" ? "المرفق أكبر من الحد المسموح." : "تعذّر تنزيل المرفق من تيليجرام.");
+        }
+        const messageText = String(entry.text || "").slice(0, 12000);
+        if (!file && !messageText.trim()) {
+          await markTelegramItemForReview(entry.id, "رسالة بلا نص أو مرفق قابل للتحليل.", token);
+          review += 1; processed += 1; continue;
+        }
+        const classification = await classifyTelegramLecture({
+          chatTitle: entry.chat_title || entry.chat_id,
+          messageText,
+          fileName: file?.name || entry.attachment?.name || "",
+          fileText: extractedText.slice(0, 90000),
+          messageDate: entry.date || ""
+        }, telegramSubjectsContext());
+
+        if (classification.status === "not_lecture") {
+          await acknowledgeTelegramItem(entry.id, token);
+          ignored += 1; processed += 1; continue;
+        }
+        const subject = state.subjects.find((item) => item.id === classification.subjectId);
+        const sectionId = `${classification.source}-${classification.type}`;
+        const sectionEnabled = subject && getSectionSettings(subject)[sectionId];
+        if (classification.status !== "lecture" || !subject || !sectionEnabled
+          || !classification.lectureName || classification.confidence < 0.82) {
+          const reason = !subject ? "لم يتم تحديد مادة موجودة بشكل موثوق."
+            : !sectionEnabled ? "القسم المستنتج غير مفعّل لهذه المادة."
+            : !classification.lectureName ? "لم يتم استخراج اسم واضح للمحاضرة."
+            : `ثقة التصنيف منخفضة (${classification.confidence}).`;
+          await markTelegramItemForReview(entry.id, reason, token);
+          review += 1; processed += 1; continue;
+        }
+        if (isTelegramDuplicate(classification, subject.id, classification.type, classification.source, file)) {
+          await acknowledgeTelegramItem(entry.id, token);
+          duplicates += 1; processed += 1; continue;
+        }
+        const now = new Date().toISOString();
+        const notes = [
+          classification.lectureName,
+          classification.notes,
+          `المصدر: تيليجرام — ${entry.chat_title || entry.chat_id}`
+        ].filter(Boolean).join("\\n").slice(0, 500);
+        const record = {
+          id: makeId(),
+          subjectId: subject.id,
+          title: defaultLectureTitle(subject.id, classification.type, classification.source),
+          type: classification.type,
+          source: classification.source,
+          status: "notStarted",
+          description: notes,
+          createdAt: nextLectureCreatedAt(subject.id),
+          updatedAt: now
+        };
+        await addLecture(record, file || undefined);
+        state.lectures.push(record);
+        if (file) state.attachments.push({ lectureId: record.id, fileName: file.name, size: file.size });
+        await acknowledgeTelegramItem(entry.id, token);
+        imported += 1; processed += 1;
+      } catch (error) {
+        if (/نوع الملف|حجم الملف|حد التحليل|مراجعة يدوية|تعذّر قراءة PDF|نصاً قابلاً للاستخراج/i.test(error.message || "")) {
+          await markTelegramItemForReview(entry.id, error.message, token);
+          review += 1; processed += 1;
+          continue;
+        }
+        throw error;
+      }
+    }
+    if (imported) {
+      await loadData();
+      renderApp();
+    }
+    const summary = `تم فحص ${numberText(processed)} رسالة: أُضيفت ${numberText(imported)} محاضرة، تم تجاهل ${numberText(ignored)} رسالة غير تعليمية، تكرارات ${numberText(duplicates)}، وتحتاج مراجعة ${numberText(review)}.`;
+    if (report) report.textContent = summary;
+    if (!options.quiet) showNotice(summary);
+    await refreshTelegramReviewPanel(token);
+  } catch (error) {
+    if (report) report.textContent = error.message || "تعذّرت مزامنة رسائل تيليجرام.";
+    if (!options.quiet) showNotice(error.message || "تعذّرت مزامنة رسائل تيليجرام.", true);
+  } finally {
+    telegramSyncInProgress = false;
+  }
+}
+
 async function startApplication() {
   loadingState.hidden = false;
   errorState.hidden = true;
@@ -1000,6 +1194,13 @@ async function startApplication() {
     loadingState.hidden = true;
     appContent.hidden = false;
     renderApp();
+    if (state.telegramSyncToken) {
+      void runTelegramImport({ quiet: true });
+      clearInterval(telegramSyncTimer);
+      telegramSyncTimer = setInterval(() => {
+        if (document.visibilityState === "visible") void runTelegramImport({ quiet: true });
+      }, 60000);
+    }
   } catch (error) {
     loadingState.hidden = true;
     document.querySelector("#startup-error-message").textContent = error.message || "تعذّر تحميل البيانات من قاعدة البيانات المحلية.";
@@ -1592,6 +1793,35 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const { action, id, type, source, subjectId } = button.dataset;
+  if (action === "save-telegram-token") {
+    const input = document.querySelector("#telegram-sync-token");
+    const token = input?.value.trim() || "";
+    if (!token) { showNotice("أدخل رمز الاتصال أولاً.", true); return; }
+    await setSetting("telegramSyncToken", token);
+    state.telegramSyncToken = token;
+    input.value = "";
+    showNotice("تم حفظ رمز الاتصال محلياً في قاعدة بيانات StudyFlow.");
+    void runTelegramImport({ quiet: true });
+    return;
+  }
+  if (action === "clear-telegram-token") {
+    if (!confirm("مسح رمز الاتصال المحلي؟ لن يستطيع StudyFlow الوصول إلى خدمة المزامنة حتى تحفظ الرمز مجدداً.")) return;
+    await setSetting("telegramSyncToken", "");
+    state.telegramSyncToken = "";
+    clearInterval(telegramSyncTimer);
+    renderApp();
+    showNotice("تم مسح رمز الاتصال المحلي.");
+    return;
+  }
+  if (action === "run-telegram-sync") {
+    const input = document.querySelector("#telegram-sync-token");
+    if (input?.value.trim()) {
+      showNotice("احفظ الرمز أولاً ثم ابدأ المزامنة.", true);
+      return;
+    }
+    void runTelegramImport();
+    return;
+  }
   if (action === "clear-timo-chat") {
     if (!window.confirm("هل أنت متأكد من حذف سجل محادثة تيمو بالكامل؟ لا يمكن التراجع عن هذا الإجراء.")) return;
     clearChatHistory(chatHistory);
