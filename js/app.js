@@ -444,7 +444,7 @@ function renderDashboard() {
       <div class="folder-import-heading">
         <div class="folder-import-copy">
           <strong>استيراد ملفات المحاضرات</strong>
-          <span>اربط مجلد Telegram مرة واحدة. سنجهّز 15 مجلداً مسبقاً لكل قسم (نظري/عملي من الدكتور/المكتبات)، ويمكنك وضع الملفات فيها حتى قبل إضافة المحاضرات إلى StudyFlow.</span>
+          <span>اربط مجلد Telegram مرة واحدة. سنحافظ على 15 مجلداً إجمالاً في كل قسم، مع احتساب مجلدات المحاضرات الموجودة وإضافة المجلدات الناقصة فقط. يمكنك وضع الملفات قبل إضافة المحاضرات إلى StudyFlow.</span>
           <small>${state.importDirectoryName ? `المجلد المرتبط: ${escapeHTML(state.importDirectoryName)}` : "لم يتم ربط مجلد بعد."}</small>
           <small>المسار: المادة ← الدكتور/المكتبات ← نظري/عملي ← محاضرة نظرية أو عملية 1–15.</small>
           <small>كل مجلد محاضرة يجب أن يحتوي ملفاً واحداً فقط. لن يتم استبدال أي مرفق موجود.</small>
