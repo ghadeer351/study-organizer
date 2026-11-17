@@ -480,6 +480,7 @@ function renderTimoPage() {
   return `<section class="page-view timo-page" aria-labelledby="timo-page-title">
     <header class="page-heading timo-page-heading"><div><p class="eyebrow">StudyFlow AI</p><h1 id="timo-page-title">المساعد الذكي <span class="timo-name-badge timo-page-badge">Timo</span></h1><p class="page-subtitle">اسأل عن تقدمك، محاضراتك، مواعيدك، أو اطلب تنفيذ إجراء داخل StudyFlow.</p></div></header>
     ${renderTimoChat()}
+    ${renderTimoActivityPanel()}
     ${renderPageFooter()}
   </section>`;
 }
@@ -1836,7 +1837,7 @@ async function executeAIActionSingle(action, options = {}) {
     const exams = state.appointments.filter((item) => item.subjectId === subject.id).length;
     const grades = state.grades.filter((item) => item.subjectId === subject.id).length;
     const courseFiles = state.subjectCourseAttachments.filter((item) => item.subjectId === subject.id).length;
-    const confirmed = confirm(
+    const confirmed = options.confirmed === true || confirm(
       `تأكيد حذف المادة «${subject.name}»؟\n\nسيتم حذف ${lectures} محاضرة، و${exams} موعد/امتحان، و${grades} تقييماً، و${courseFiles} ملف دورة، إضافةً إلى مرفقات المحاضرات وبيانات المادة.\n\nلا يمكن التراجع عن هذا الإجراء.`
     );
     if (!confirmed) {
