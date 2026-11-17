@@ -193,6 +193,7 @@ function renderTimoWelcome() {
 
 function renderSummary() {
   const progress = getOverallProgress(state.lectures);
+  const counts = getLectureCounts(state.lectures);
   const theoryCount = state.lectures.filter((lecture) => lecture.type === "theory").length;
   const practicalCount = state.lectures.filter((lecture) => lecture.type === "practical").length;
   return `<section class="summary-grid" aria-label="ملخص الرحلة الدراسية">
@@ -1704,7 +1705,6 @@ document.addEventListener("click", (event) => {
 
 function buildAIContext() {
   const subjectNames = new Map(state.subjects.map((subject) => [subject.id, subject.name]));
-  const counts = getLectureCounts(state.lectures);
   const statusCounts = Object.fromEntries(LECTURE_STATUSES.map((item) => [
     item.id,
     state.lectures.filter((lecture) => lecture.status === item.id).length
