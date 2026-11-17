@@ -486,6 +486,76 @@ function renderFolderImportTools() {
   </section>`;
 }
 
+
+function getAcademicAlerts() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayKey = today.toISOString().slice(0, 10);
+  const alerts = [];
+  for (const subject of state.subjects) {
+    const lectures = getSubjectLectures(subject.id, state.lectures);
+    const progress = getSubjectProgress(subject.id, state.lectures);
+    const pending = lectures.filter((lecture) => lecture.status !== "mastered").length;
+    const notStarted = lectures.filter((lecture) => lecture.status === "notStarted").length;
+    const timestamps = lectures.flatMap((lecture) => [lecture.updatedAt, lecture.createdAt])
+      .map((value) => Date.parse(value)).filter(Number.isFinite);
+    const lastStudy = timestamps.length ? Math.max(...timestamps) : null;
+    const daysSinceStudy = lastStudy === null ? null : Math.floor((today.getTime() - new Date(lastStudy).setHours(0,0,0,0)) / 86400000);
+    const exams = state.appointments.filter((item) => item.subjectId === subject.id
+      && appointmentType(item) !== "personal" && item.date && item.date >= todayKey)
+      .sort((a,b) => a.date.localeCompare(b.date));
+    const nextExam = exams[0] || null;
+    const daysToExam = nextExam ? dateDifference(todayKey, nextExam.date) : null;
+
+    if (daysSinceStudy !== null && daysSinceStudy >= 20 && pending > 0) {
+      alerts.push({ level: "warning", subject, title: "انقطاع عن دراسة المادة",
+        detail: `مرّ ${numberText(daysSinceStudy)} يوماً منذ آخر تحديث لمحاضرات هذه المادة، وما زال لديك ${numberText(pending)} محاضرة غير متقنة.`,
+        advice: "ابدأ اليوم بمحاضرة واحدة فقط، وحدّث حالتها بعد الانتهاء حتى يعود تقدم المادة للظهور." });
+    }
+    if (nextExam && daysToExam <= 14 && progress.percent < 50 && pending > 0) {
+      alerts.push({ level: daysToExam <= 5 ? "critical" : "warning", subject, title: "امتحان قريب مع إنجاز منخفض",
+        detail: `باقي ${numberText(daysToExam)} يوم على الامتحان، ونسبة الإتقان الحالية ${percentText(progress.percent)} فقط.`,
+        advice: `قسّم ${numberText(pending)} محاضرة متبقية على الأيام المتاحة، وابدأ بالمحاضرات التي لم تبدأ بها.` });
+    }
+    if (notStarted >= 5 && lectures.length && notStarted / lectures.length >= 0.5) {
+      alerts.push({ level: "warning", subject, title: "تراكم محاضرات غير مدروسة",
+        detail: `لديك ${numberText(notStarted)} محاضرات لم تبدأ بها من أصل ${numberText(lectures.length)}.`,
+        advice: "لا تنتظر إنهاء المادة دفعة واحدة؛ أنجز محاضرتين في كل جلسة ووزّعهما على أيام الأسبوع." });
+    }
+    if (nextExam && daysToExam >= 0 && pending > 0) {
+      const requiredPerDay = pending / Math.max(daysToExam, 1);
+      if (requiredPerDay > 2) {
+        alerts.push({ level: "critical", subject, title: "الخطة الحالية قد لا تكفي قبل الامتحان",
+          detail: `تحتاج إلى إنهاء نحو ${numberText(Math.ceil(requiredPerDay))} محاضرات يومياً للوصول إلى الإتقان قبل الامتحان، وفق عدد المحاضرات المتبقية فقط.`,
+          advice: "راجع أولوياتك الآن: ركّز على المحاضرات الأساسية، وزِد وقت الدراسة اليومي أو اطلب تقليل الالتزامات خلال هذه الفترة." });
+      }
+    }
+  }
+  const order = { critical: 0, warning: 1, info: 2 };
+  return alerts.sort((a,b) => order[a.level] - order[b.level]);
+}
+
+function renderAcademicAlerts() {
+  const alerts = getAcademicAlerts();
+  const critical = alerts.filter((item) => item.level === "critical").length;
+  const warning = alerts.filter((item) => item.level === "warning").length;
+  return `<section class="page-view alerts-view" aria-labelledby="alerts-title">
+    <header class="page-heading"><div><p class="eyebrow">راقب وضعك قبل فوات الأوان</p><h1 id="alerts-title">الإنذار الأكاديمي</h1><p class="page-subtitle">تحليل تلقائي لبيانات موادك ومحاضراتك وامتحاناتك، مع خطوات عملية لمعالجة المشاكل.</p></div><span class="heading-mark" aria-hidden="true">♧</span></header>
+    <div class="alerts-overview">
+      <article class="alert-overview-card"><span>تنبيهات عاجلة</span><strong class="alert-number-critical">${numberText(critical)}</strong></article>
+      <article class="alert-overview-card"><span>تنبيهات تحتاج انتباه</span><strong class="alert-number-warning">${numberText(warning)}</strong></article>
+      <article class="alert-overview-card"><span>المواد التي تم تحليلها</span><strong>${numberText(state.subjects.length)}</strong></article>
+    </div>
+    <div class="alerts-explainer"><strong>كيف يعمل التحليل؟</strong><p>يفحص آخر تحديثات المحاضرات، وحالات إنجازها، ومواعيد الامتحانات المسجلة. لا يغيّر بياناتك ولا يرسلها إلى أي جهة.</p><small>ملاحظة: لا يحتفظ التطبيق حالياً بسجل يومي للنشاط؛ لذلك لا يمكن قياس انخفاض النشاط مقارنةً بفترة سابقة بدقة. كما أن تقدير ضغط الدراسة يعتمد على عدد المحاضرات المتبقية وليس على مدة كل محاضرة.</small></div>
+    ${alerts.length ? `<div class="alerts-list">${alerts.map((item) => `<article class="academic-alert alert-${item.level}">
+      <div class="academic-alert-top"><span class="alert-severity">${item.level === "critical" ? "عاجل" : "يحتاج انتباه"}</span><span class="alert-subject">${escapeHTML(item.subject.name)}</span></div>
+      <h2>${item.title}</h2><p class="alert-detail">${item.detail}</p><div class="alert-advice"><strong>الخطوة المقترحة</strong><p>${item.advice}</p></div>
+      <a class="button button-secondary button-small" href="#subject=${encodeURIComponent(item.subject.id)}" data-subject-route="${escapeHTML(item.subject.id)}">فتح المادة</a>
+    </article>`).join("")}</div>` : `<div class="alerts-clear"><span aria-hidden="true">✓</span><h2>لا توجد إنذارات حالياً</h2><p>حسب البيانات المسجلة، لا توجد مشكلة تستدعي تنبيهاً الآن. استمر بتحديث حالات المحاضرات ومواعيد الامتحانات لتحصل على تحليل أدق.</p></div>`}
+    ${renderPageFooter()}
+  </section>`;
+}
+
 function renderSettings() {
   return `<section class="page-view settings-view" id="settings" aria-labelledby="page-title">
     <header class="page-heading"><div><p class="eyebrow">إدارة StudyFlow</p><h1 id="page-title">الإعدادات</h1><p class="page-subtitle">إدارة مجلدات المحاضرات والنسخ الاحتياطية لبياناتك.</p></div><span class="heading-mark" aria-hidden="true">⚙</span></header>
@@ -604,12 +674,13 @@ function renderSubjectDetails(subject) {
 
 function renderApp() {
   const isSettings = location.hash === "#settings";
+  const isAlerts = location.hash === "#alerts";
   const isSchedule = location.hash.startsWith("#schedule");
   const subject = isSettings ? null : getSubject(getCurrentSubjectId());
-  pageContent.innerHTML = isSettings
-    ? renderSettings()
+  pageContent.innerHTML = isSettings ? renderSettings()
+    : isAlerts ? renderAcademicAlerts()
     : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
-  updateNavigation(Boolean(subject) && !isSchedule, isSettings);
+  updateNavigation(Boolean(subject) && !isSchedule && !isAlerts, isSettings, isAlerts);
   if (subject && !isSchedule && !isSettings) refreshPdfExportSummaries(subject.id);
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
 }
