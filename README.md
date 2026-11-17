@@ -15,7 +15,8 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - View overall and per-subject progress summaries
 - Export supported records to PDF
 - Store data locally in the browser using IndexedDB (schema version 9)
-- Timo selects relevant records per question and includes a bounded recent conversation context
+- Timo selects relevant records per question, resolves ordinal lecture references, and includes a bounded recent conversation context
+- Timo supports confirmed batches of 2–5 allow-listed actions and keeps a bounded local activity log
 - Extract selectable text from attached PDF, TXT, Markdown, CSV, JSON, and XML lecture files on demand; extracted text is cached separately from originals
 - Review local storage estimates, largest attachments, possible duplicate candidates, and persistent-storage status from Settings
 - Export and restore extracted document text as part of complete database backups
@@ -57,6 +58,7 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - `js/ai/document-manager.js` — on-demand file extraction and local text retrieval
 - `js/ai/pdf-extractor.js` — PDF.js text extraction
 - `js/ai/storage-manager.js` — browser storage diagnostics
+- `js/ai/activity-manager.js` — local action activity history
 - `js/backup.js` — complete database backup and restore
 - `js/progress.js` — progress calculations and lecture status helpers
 - `js/navigation.js` — in-app navigation
