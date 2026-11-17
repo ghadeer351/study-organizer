@@ -476,6 +476,7 @@ function renderFolderImportTools() {
         </div>
         <div class="folder-import-actions">
           <button class="button button-secondary button-small" type="button" data-action="link-import-directory" ${!state.importSupported || folderImportInProgress ? "disabled" : ""}>${state.importDirectoryName ? "تغيير المجلد" : "ربط مجلد الملفات"}</button>
+          <button class="button button-secondary button-small" type="button" data-action="sync-import-directory" ${!state.importSupported || !state.importDirectoryName || folderImportInProgress ? "disabled" : ""}>مزامنة المجلدات</button>
           <button class="button button-primary button-small" type="button" data-action="import-directory-files" ${!state.importSupported || !state.importDirectoryName || folderImportInProgress ? "disabled" : ""}>استيراد الملفات</button>
         </div>
       </div>
@@ -912,6 +913,34 @@ async function linkFolderImport() {
   }
 }
 
+async function syncFolderImportStructure() {
+  if (folderImportInProgress) return;
+  if (!state.importRootHandle) {
+    showNotice("اربط مجلد StudyFlow Inbox أولاً.", true);
+    return;
+  }
+
+  const permissionRequest = requestImportWritePermission();
+  folderImportInProgress = true;
+  renderApp();
+  showNotice("جارٍ مزامنة مجلدات الأقسام الظاهرة...");
+  try {
+    const result = await syncImportDirectory(
+      state.importRootHandle,
+      state.subjects,
+      state.lectures,
+      permissionRequest
+    );
+    const retained = result.preservedHiddenSections?.length || 0;
+    showNotice(`تمت مزامنة مجلدات الأقسام الظاهرة. أُنشئ ${numberText(result.createdFolders)} مجلداً جديداً.${retained ? ` أبقينا ${numberText(retained)} مجلداً مخفياً لاحتوائه على ملفات.` : ""}`);
+  } catch (error) {
+    showNotice(error.message || "تعذّرت مزامنة مجلدات الاستيراد.", true);
+  } finally {
+    folderImportInProgress = false;
+    renderApp();
+  }
+}
+
 async function runFolderImport() {
   if (folderImportInProgress) return;
   folderImportInProgress = true;
@@ -1281,6 +1310,8 @@ document.addEventListener("click", (event) => {
   }
   else if (action === "link-import-directory") {
     void linkFolderImport();
+  } else if (action === "sync-import-directory") {
+    void syncFolderImportStructure();
   } else if (action === "import-directory-files") {
     void runFolderImport();
   } else if (action === "export-database-backup") downloadDatabaseBackup();
