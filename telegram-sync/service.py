@@ -213,6 +213,15 @@ async def initialise_cursors() -> None:
     else:
         state["selected_chats"] = list(CHAT_IDS)
         write_state(state)
+    # One-time migration: older development builds used a latest-message
+    # baseline. Reset selected cursors once so the required full-history scan
+    # happens, while the queue identity check below prevents re-queueing items.
+    if state.get("history_scan_version") != 2:
+        for raw_chat_id in CHAT_IDS:
+            state["cursors"][str(raw_chat_id)] = 0
+        state["history_scan_version"] = 2
+        changed = True
+
     for raw_chat_id in CHAT_IDS:
         key = str(raw_chat_id)
         if key in state["cursors"]:
@@ -258,6 +267,19 @@ async def scan_chat(raw_chat_id: str) -> None:
         if scanned >= MAX_MESSAGES_PER_CHAT_PER_CYCLE:
             break
         scanned += 1
+        # A one-time history migration can revisit messages already present in
+        # the local queue. Preserve their existing status and never duplicate them.
+        existing_state = read_state()
+        already_queued = any(
+            item.get("chat_id") == key and str(item.get("message_id")) == str(message.id)
+            for item in existing_state["queue"]
+        )
+        if already_queued:
+            async with state_lock:
+                latest_state = read_state()
+                latest_state["cursors"][key] = message.id
+                write_state(latest_state)
+            continue
         # Persist each cursor advance together with its queue item. A restart cannot silently skip it.
         entry_id = str(uuid.uuid4())
         attachment = None
