@@ -15,7 +15,7 @@ export async function getStorageReport() {
     getSubjectCourseAttachments(),
     navigator.storage?.estimate?.().catch(() => null) || Promise.resolve(null)
   ]);
-  const files = [
+  const contentRecords = await new Promise((resolve, reject) => {\n    const transaction = db.transaction(["lectureContents"], "readonly");\n    const request = transaction.objectStore("lectureContents").getAll();\n    request.onsuccess = () => resolve(request.result);\n    request.onerror = () => reject(request.error);\n  });\n  const extractedTextBytes = contentRecords.reduce((sum, item) => sum + (Number(item.characterCount || item.text?.length) || 0) * 2, 0);\n  const files = [
     ...lectureFiles.map((file) => ({ ...file, category: "مرفق محاضرة" })),
     ...courseFiles.map((file) => ({ ...file, category: "ملف دورة" }))
   ];
@@ -32,7 +32,7 @@ export async function getStorageReport() {
   return {
     databaseName: db.name,
     databaseVersion: db.version,
-    filesCount: files.length,
+    filesCount: files.length,\n    extractedDocuments: contentRecords.length,\n    extractedTextBytes,\n    extractedTextLabel: formatBytes(extractedTextBytes),
     fileBytes,
     fileBytesLabel: formatBytes(fileBytes),
     browserUsage: usage,
