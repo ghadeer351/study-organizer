@@ -853,10 +853,12 @@ async function runMutation(operation, successMessage, nextHash) {
     renderApp();
     restoreExpandedLectureSections(expandedLectureSections);
     showNotice(successMessage);
+    return true;
   } catch (error) {
     renderApp();
     restoreExpandedLectureSections(expandedLectureSections);
     showNotice(error.message || "لم يتم حفظ التغيير. أعد المحاولة.", true);
+    return false;
   } finally {
     mutationInProgress = false;
     appContent.inert = false;
@@ -1471,17 +1473,7 @@ form.addEventListener("submit", async (event) => {
     ? requestImportWritePermission()
     : null;
   const operations = {
-    subject: id ? () => updateSubject(finalRecord) : async () => {
-      await addSubject(finalRecord);
-      if (state.importRootHandle) {
-        await syncImportDirectory(
-          state.importRootHandle,
-          [...state.subjects, finalRecord],
-          state.lectures,
-          importPermissionRequest
-        );
-      }
-    },
+    subject: id ? () => updateSubject(finalRecord) : () => addSubject(finalRecord),
     lecture: id
       ? () => updateLecture(finalRecord, { file: attachmentFile, removeAttachment })
       : () => addLecture(finalRecord, attachmentFile),
@@ -1492,14 +1484,28 @@ form.addEventListener("submit", async (event) => {
   submitButton.disabled = true;
   form.querySelectorAll("[data-action=close-dialog]").forEach((control) => { control.disabled = true; });
   closeDialog();
-  const successMessage = type === "subject" && !id && state.importRootHandle
-    ? "تمت إضافة المادة وتجهيز مجلد القسم النظري الظاهر."
-    : id ? "تم حفظ التعديلات." : "تمت إضافة السجل.";
-  await runMutation(
+  const successMessage = id ? "تم حفظ التعديلات." : "تمت إضافة السجل.";
+  const saved = await runMutation(
     operations[type],
     successMessage,
     type === "subject" && !id ? `#subject=${encodeURIComponent(finalRecord.id)}` : undefined
   );
+  if (saved && type === "subject" && !id && state.importRootHandle) {
+    try {
+      const result = await syncImportDirectory(
+        state.importRootHandle,
+        state.subjects,
+        state.lectures,
+        importPermissionRequest
+      );
+      const retained = result.preservedHiddenSections?.length || 0;
+      showNotice(retained
+        ? `تمت إضافة المادة ومزامنة مجلداتها. أبقينا ${numberText(retained)} مجلداً مخفياً لاحتوائه على ملفات.`
+        : "تمت إضافة المادة وتجهيز مجلد القسم النظري الظاهر.");
+    } catch (error) {
+      showNotice(`تمت إضافة المادة، لكن تعذّرت مزامنة مجلدها: ${error.message || "خطأ غير معروف"}`, true);
+    }
+  }
   submitButton.disabled = false;
   form.querySelectorAll("[data-action=close-dialog]").forEach((control) => { control.disabled = false; });
 });
@@ -1536,23 +1542,26 @@ pageContent.addEventListener("change", (event) => {
       lectureSections: { ...settings, [sectionId]: sectionInput.checked },
       updatedAt: new Date().toISOString()
     };
-    const updatedSubjects = state.subjects.map((item) => item.id === subject.id ? updatedSubject : item);
     const permissionRequest = requestImportWritePermission();
-    let syncResult = null;
     void (async () => {
-      await runMutation(async () => {
-        await updateSubject(updatedSubject);
-        if (state.importRootHandle) {
-          syncResult = await syncImportDirectory(
-            state.importRootHandle,
-            updatedSubjects,
-            state.lectures,
-            permissionRequest
-          );
-        }
-      }, "تم تحديث أقسام المحاضرات ومزامنة مجلداتها.");
-      if (syncResult?.preservedHiddenSections?.length) {
-        showNotice(`تم تحديث الأقسام. أبقينا ${numberText(syncResult.preservedHiddenSections.length)} مجلداً مخفياً لأنه يحتوي ملفات؛ لن نحذف ملفات المصدر.`);
+      const saved = await runMutation(
+        () => updateSubject(updatedSubject),
+        "تم تحديث أقسام المحاضرات."
+      );
+      if (!saved || !state.importRootHandle) return;
+      try {
+        const syncResult = await syncImportDirectory(
+          state.importRootHandle,
+          state.subjects,
+          state.lectures,
+          permissionRequest
+        );
+        const retained = syncResult.preservedHiddenSections?.length || 0;
+        showNotice(retained
+          ? `تمت مزامنة المجلدات. أبقينا ${numberText(retained)} مجلداً مخفياً لأنه يحتوي ملفات؛ لن نحذف ملفات المصدر.`
+          : "تم تحديث مجلدات الأقسام الظاهرة بنجاح.");
+      } catch (error) {
+        showNotice(`تم حفظ إعدادات الأقسام، لكن تعذّرت مزامنة المجلدات: ${error.message || "خطأ غير معروف"}`, true);
       }
     })();
     return;
