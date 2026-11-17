@@ -32,7 +32,7 @@ function lectureOrdinal(question) {
   const q = normalize(question).replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
   const numeric = q.match(/(?:المحاضره|محاضره|lecture)\s*(\d{1,2})/i);
   if (numeric) return Number(numeric[1]);
-  return [...LECTURE_ORDINALS.entries()].find(([word]) => q.split(" ").includes(word))?.[1] || null;
+  return [...LECTURE_ORDINALS.entries()].find(([word]) => q.split(" ").includes(normalize(word)))?.[1] || null;
 }
 
 function intentFor(question) {
