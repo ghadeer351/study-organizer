@@ -1,4 +1,4 @@
-# StudyFlow Local Telegram Sync (Phase 1)
+# StudyFlow Local Telegram Sync
 
 This companion service is designed to run only on the user's laptop. It does not expose a public backend and refuses to bind to a non-loopback address.
 
@@ -11,11 +11,21 @@ This companion service is designed to run only on the user's laptop. It does not
 - Checks for newer messages every 60 seconds (configurable) after the initial history backfill has been queued.
 - Downloads new message attachments up to the configured size limit.
 - Stores a durable local queue and per-group cursors in `telegram-sync/data/state.json`.
-- Exposes a token-protected loopback HTTP API for the future StudyFlow browser integration.
+- Exposes a token-protected loopback HTTP API consumed by the StudyFlow browser app.
+- When StudyFlow is open and its local token is saved in Settings, the browser checks up to 8 queued messages per minute.
+- Gemini classifies each candidate against the user's actual StudyFlow subjects, enabled sections, and existing lectures through the existing Cloudflare Worker (no Gemini key is stored locally or in the browser).
+- Confident matches (confidence >= 0.82) are added to the selected subject/section. The lecture's StudyFlow title is generated from the total existing lecture count in that subject; the detected Telegram lecture name is saved in the lecture notes.
+- Existing messages are protected by Telegram message identity; file duplicates are checked by SHA-256 where supported.
+- Uncertain items are moved to a local review queue rather than added automatically.
 
-## Important current limitation
+## Current limitations
 
-This is the local Telegram collection foundation only. The first run can queue the entire accessible history of each selected group, so a large or busy group may take time and local disk space to process. It does not yet classify messages with Gemini or write lectures into StudyFlow. Those are the next integration phase: classify queue items against the live subject/section list, then let the open StudyFlow page import validated results into its existing IndexedDB database. Until that integration is added, collected items remain in the local queue.
+- The browser-side importer runs only while StudyFlow is open. The Python service can collect messages while the browser is closed, but it cannot write directly into the browser's IndexedDB; queued messages are imported when StudyFlow opens again.
+- The browser processes at most 8 messages per minute to avoid overwhelming the existing Gemini Worker and to keep the laptop responsive.
+- Automatic text extraction currently supports PDF, TXT, Markdown, CSV, JSON, and XML. Scanned PDFs require OCR; Word/PowerPoint and image attachments are routed to review rather than imported automatically.
+- Messages with low classification confidence, disabled sections, unsupported files, or unclear subjects are held in the local review queue.
+- The first run can queue the entire accessible history of each selected group, so a large group may take substantial time and disk space.
+- This integration has passed automated syntax and repository tests, but it has not yet been authenticated against the user's Telegram account or tested with the user's live IndexedDB data.
 
 ## Install on Ubuntu
 
@@ -45,7 +55,7 @@ Edit `.env` and set:
 - `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from the official Telegram developer page.
 - `TELEGRAM_CHAT_IDS` to the numeric IDs of the groups to watch.
 - `LOCAL_SYNC_TOKEN` to a long random secret.
-- `APP_ORIGINS` to the exact StudyFlow website origin when browser integration is enabled.
+- `APP_ORIGINS` to the exact StudyFlow website origin (origin only, no path), for example `https://ghadeer351.github.io`.
 
 Then run:
 
@@ -55,13 +65,22 @@ python service.py
 
 On first launch, Telethon authenticates the account in the terminal. Complete that login yourself. The local session file is stored under `telegram-sync/data/` and grants access to the Telegram account: never upload it, share it, or commit it to GitHub.
 
+## Connect StudyFlow
+
+1. Start the local Python service and confirm Telegram is connected.
+2. Open StudyFlow in the browser and go to **Settings → مزامنة مجموعات تيليجرام**.
+3. Paste the same `LOCAL_SYNC_TOKEN` value from `.env` and save it. The token is stored in this browser's IndexedDB settings.
+4. Press **مزامنة الآن** once. Thereafter, while StudyFlow remains open, it checks the local queue every minute and imports up to 8 items per pass.
+
 ## Local API
 
 - `GET http://127.0.0.1:8765/health` — basic health check.
-- `GET /api/status` — authenticated service and sync status.
+- `GET /api/status` — authenticated service and queue status.
 - `GET /api/queue` — authenticated pending messages.
+- `GET /api/review` — items held for manual review.
 - `GET /api/queue/{id}/file` — download a queued attachment.
 - `POST /api/queue/{id}/ack` — mark an item processed after StudyFlow has safely imported it.
+- `POST /api/queue/{id}/review` — move an uncertain item to the review queue.
 
 Authenticated endpoints require `Authorization: Bearer <LOCAL_SYNC_TOKEN>`.
 
