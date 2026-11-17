@@ -16,7 +16,8 @@
 - Only the selected context, recent conversation window, and relevant extracted document text are sent to the Worker/model.
 - The complete IndexedDB database is not sent.
 - The Worker URL is public, but its API key must remain in Worker secrets, never in browser JavaScript.
-- Chat history is stored locally on this browser. The conversation window is included in a model request; it is not server-side persistent memory.
+- Chat history and a bounded action activity log are stored locally on this browser. The conversation window is included in a model request; it is not server-side persistent memory.
+- Multi-action batches allow 2–5 allow-listed operations after one confirmation. They run sequentially, not transactionally; a later failure can leave earlier operations committed.
 - Extracted PDF text is cached locally in a dedicated IndexedDB store. It can be deleted and rebuilt without deleting the original PDF.
 
 ## PDF limitations
