@@ -78,7 +78,8 @@ export async function getRelevantLectureDocuments(question, state) {
     const file = attachment.blob;
     if (!cached || cached.fileName !== attachment.fileName || cached.sourceSize !== file.size) {
       const extracted = /\.pdf$/i.test(attachment.fileName || "")
-        ? await extractPdfText(file)\n        : { text: (await file.text()).slice(0, 800000), pagesExtracted: 0, totalPages: 0, truncated: file.size > 800000 };
+        ? await extractPdfText(file)
+        : { text: (await file.text()).slice(0, 800000), pagesExtracted: 0, totalPages: 0, truncated: file.size > 800000 };
       const contentHash = await hashText(extracted.text);
       await saveLectureContent({
         lectureId: lecture.id,
