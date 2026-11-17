@@ -1,0 +1,112 @@
+const MAX_CONTEXT_LECTURES = 120;
+const MAX_DOCUMENT_CHARS = 18000;
+
+function normalize(value = "") {
+  return String(value).toLocaleLowerCase("ar")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function scoreRecord(query, values) {
+  const haystack = normalize(values.filter(Boolean).join(" "));
+  const terms = normalize(query).split(" ").filter((term) => term.length > 2);
+  if (!terms.length) return 0;
+  return terms.reduce((score, term) => score + (haystack.includes(term) ? (haystack === term ? 4 : 1) : 0), 0);
+}
+
+function selectRelevant(records, query, getValues, limit = MAX_CONTEXT_LECTURES) {
+  const ranked = records.map((record) => ({ record, score: scoreRecord(query, getValues(record)) }));
+  const matches = ranked.filter((item) => item.score > 0).sort((a, b) => b.score - a.score);
+  return (matches.length ? matches : ranked).slice(0, limit).map((item) => item.record);
+}
+
+function intentFor(question) {
+  const q = normalize(question);
+  return {
+    exams: /امتحان|اختبار|موعد|اقرب|قاد/.test(q),
+    lectures: /محاضر|راجع|متقن|درست|دراسه|حاله|محتوي|لخص|لخصلي|اشرح|استخرج|اسئله/.test(q),
+    grades: /علام|درج|معدل|تقييم|نتيج/.test(q),
+    documents: /ملف|pdf|محاضر|لخص|اشرح|محتوي|داخل|استخرج|اسئله/.test(q),
+    broad: /تقدم|ملخص|احصائ|كل|جميع|خطه|خطة/.test(q)
+  };
+}
+
+export function buildRelevantAIContext({ question, state, conversation = [], documentContents = [] }) {
+  const intent = intentFor(question);
+  const subjectNames = new Map(state.subjects.map((subject) => [subject.id, subject.name]));
+  const relevantSubjects = selectRelevant(
+    state.subjects,
+    question,
+    (item) => [item.name, item.code, item.description],
+    40
+  );
+  const relevantSubjectIds = new Set(relevantSubjects.map((item) => item.id));
+  const lectures = intent.broad || intent.lectures || intent.documents
+    ? selectRelevant(state.lectures, question, (item) => [
+      item.title, subjectNames.get(item.subjectId), item.type, item.source, item.status
+    ], MAX_CONTEXT_LECTURES).map((lecture) => ({
+      id: lecture.id,
+      subjectId: lecture.subjectId,
+      subject: subjectNames.get(lecture.subjectId) || "مادة غير معروفة",
+      title: lecture.title,
+      type: lecture.type === "practical" ? "عملي" : "نظري",
+      source: lecture.source === "library" ? "المكتبات" : "الدكتور",
+      statusId: lecture.status,
+      status: lecture.status === "mastered" ? "متقن" : lecture.status === "needsReview" ? "تحتاج مراجعة" : "لم أبدأ"
+    }))
+    : [];
+  const exams = intent.exams || intent.broad
+    ? state.appointments.filter((item) => item.kind === "theoryExam" || item.kind === "practicalExam"
+      || item.id?.endsWith(":theoretical-exam") || item.id?.endsWith(":practical-exam"))
+      .filter((item) => !relevantSubjects.length || relevantSubjectIds.has(item.subjectId))
+      .map((item) => ({
+        id: item.id, subjectId: item.subjectId,
+        subject: subjectNames.get(item.subjectId) || "مادة غير معروفة",
+        kind: item.kind || (item.id.endsWith(":theoretical-exam") ? "theoryExam" : "practicalExam"),
+        title: item.title, date: item.date || "", time: item.time || "",
+        location: item.location || "", details: item.details || ""
+      }))
+    : [];
+  const subjects = intent.grades || intent.broad || !intent.exams && !intent.lectures
+    ? relevantSubjects.map((subject) => ({
+      id: subject.id, name: subject.name, code: subject.code || "",
+      description: subject.description || "",
+      theoryGrade: subject.theoryGrade ?? null,
+      practicalGrade: subject.practicalGrade ?? null
+    }))
+    : relevantSubjects.map(({ id, name }) => ({ id, name }));
+  const statusCounts = Object.fromEntries(["notStarted", "needsReview", "mastered"].map((status) => [
+    status, state.lectures.filter((lecture) => lecture.status === status).length
+  ]));
+  const docs = documentContents.map((document) => ({
+    lectureId: document.lectureId,
+    lectureTitle: document.lectureTitle,
+    subject: document.subject,
+    fileName: document.fileName,
+    text: String(document.text || "").slice(0, MAX_DOCUMENT_CHARS)
+  }));
+  return {
+    generatedAt: new Date().toISOString(),
+    scope: {
+      intent: Object.entries(intent).filter(([, enabled]) => enabled).map(([key]) => key),
+      note: "هذه بيانات مختارة حسب السؤال وليست قاعدة البيانات كاملة. لا تستنتج معلومات غير موجودة."
+    },
+    statistics: {
+      subjects: state.subjects.length,
+      lectures: state.lectures.length,
+      lectureStatuses: statusCounts,
+      completedPercent: state.lectures.length ? Math.round(statusCounts.mastered / state.lectures.length * 100) : 0,
+      exams: state.appointments.filter((item) => item.date && (item.kind === "theoryExam" || item.kind === "practicalExam" || item.id?.endsWith(":theoretical-exam") || item.id?.endsWith(":practical-exam"))).length
+    },
+    subjects,
+    lectures,
+    exams,
+    documentContents: docs,
+    conversation: conversation.slice(-10).map(({ role, text }) => ({ role, text: String(text).slice(0, 1400) }))
+  };
+}
