@@ -70,9 +70,47 @@ function normalizeFolderMap(value) {
   };
 }
 
+const DEFAULT_SECTION_SETTINGS = {
+  "doctor-theory": true,
+  "doctor-practical": false,
+  "library-theory": false,
+  "library-practical": false
+};
+
+function sectionIsEnabled(subject, section) {
+  const settings = { ...DEFAULT_SECTION_SETTINGS, ...(subject.lectureSections || {}) };
+  return settings[`${section.source}-${section.type}`] === true;
+}
+
+async function getExistingDirectory(parent, name) {
+  try {
+    return await parent.getDirectoryHandle(name);
+  } catch (error) {
+    if (error?.name === "NotFoundError") return null;
+    throw error;
+  }
+}
+
+async function removeEmptyDirectoryTree(parent, name) {
+  const directory = await getExistingDirectory(parent, name);
+  if (!directory) return true;
+
+  for await (const entry of directory.values()) {
+    if (entry.kind === "directory") {
+      await removeEmptyDirectoryTree(directory, entry.name);
+    }
+  }
+
+  for await (const entry of directory.values()) return false;
+  if (typeof parent.removeEntry !== "function") return false;
+  await parent.removeEntry(name);
+  return true;
+}
+
 async function prepareFolderStructure(root, subjects, lectures) {
   const folderMap = normalizeFolderMap(await getSetting(IMPORT_MAP_SETTING_KEY));
   const lectureFolders = new Map();
+  const preservedHiddenSections = [];
   let createdFolders = 0;
   const usedSubjectNames = new Set();
 
@@ -92,6 +130,21 @@ async function prepareFolderStructure(root, subjects, lectures) {
     };
 
     for (const section of FOLDER_SECTIONS) {
+      if (!sectionIsEnabled(subject, section)) {
+        const existingSource = await getExistingDirectory(subjectDirectory.handle, section.sourceName);
+        if (existingSource) {
+          const removed = await removeEmptyDirectoryTree(existingSource, section.typeName);
+          if (!removed) {
+            preservedHiddenSections.push({
+              subject: subject.name,
+              sourceName: section.sourceName,
+              typeName: section.typeName
+            });
+          }
+        }
+        continue;
+      }
+
       const sourceDirectory = await ensureDirectory(subjectDirectory.handle, section.sourceName);
       if (sourceDirectory.created) createdFolders += 1;
       const typeDirectory = await ensureDirectory(sourceDirectory.handle, section.typeName);
@@ -132,9 +185,6 @@ async function prepareFolderStructure(root, subjects, lectures) {
       const usedLectureNames = new Set();
       const mappedLectureNames = new Set();
 
-      // Keep each existing lecture linked to its current folder. If no saved
-      // mapping exists, match numbered titles to an already-existing folder
-      // such as "محاضرة 7" or "محاضرة نظرية 7".
       for (const lecture of sectionLectures) {
         const savedLecture = folderMap.lectures[lecture.id];
         const titleMatch = String(lecture.title || "").trim().match(
@@ -183,8 +233,6 @@ async function prepareFolderStructure(root, subjects, lectures) {
         lectureFolders.set(lecture.id, lectureDirectory.handle);
       }
 
-      // Remove only empty, unlinked placeholders created by the previous
-      // "محاضرة نظرية/عملية 1..15" scheme. Never remove folders containing files.
       if (typeof typeDirectory.handle.removeEntry === "function") {
         for (const name of [...directoryNames]) {
           const match = numberedFolderMatch(name);
@@ -199,8 +247,6 @@ async function prepareFolderStructure(root, subjects, lectures) {
 
       directoryNames = await getDirectoryNames();
 
-      // Continue the numbering already used in this section. Existing folders
-      // count toward the 15 total, regardless of whether their names are custom.
       const existingNumberedNames = [...directoryNames]
         .filter((name) => getNumber(name) !== null);
       const hasGenericNumbering = existingNumberedNames.some((name) =>
@@ -218,8 +264,6 @@ async function prepareFolderStructure(root, subjects, lectures) {
       );
       let nextNumber = highestExistingNumber || directoryNames.size;
 
-      // Add only enough folders to reach 15. The next folder continues after
-      // the highest existing lecture number (e.g. 7 after folders 1 through 6).
       while (directoryNames.size < 15) {
         nextNumber += 1;
         const placeholderName = folderPrefix + " " + nextNumber;
@@ -229,10 +273,19 @@ async function prepareFolderStructure(root, subjects, lectures) {
         directoryNames.add(placeholderName);
       }
     }
+
+    for (const sourceName of ["الدكتور", "المكتبات"]) {
+      const hasEnabledSection = FOLDER_SECTIONS.some((section) =>
+        section.sourceName === sourceName && sectionIsEnabled(subject, section)
+      );
+      if (!hasEnabledSection) {
+        await removeEmptyDirectoryTree(subjectDirectory.handle, sourceName);
+      }
+    }
   }
 
   await setSetting(IMPORT_MAP_SETTING_KEY, folderMap);
-  return { folderMap, lectureFolders, createdFolders };
+  return { folderMap, lectureFolders, createdFolders, preservedHiddenSections };
 }
 export function supportsFolderImport() {
   return typeof window !== "undefined" && typeof window.showDirectoryPicker === "function";
@@ -262,7 +315,30 @@ export async function linkImportDirectory(subjects, lectures) {
   return {
     name: handle.name,
     createdFolders: prepared.createdFolders,
-    lectureFolders: prepared.lectureFolders.size
+    lectureFolders: prepared.lectureFolders.size,
+    preservedHiddenSections: prepared.preservedHiddenSections
+  };
+}
+
+export async function syncImportDirectory(rootHandle, subjects, lectures, permissionRequest = null) {
+  if (!rootHandle || rootHandle.kind !== "directory") {
+    throw new Error("لا يوجد مجلد استيراد مرتبط. اربط المجلد من صفحة الإعدادات أولاً.");
+  }
+  if (typeof rootHandle.requestPermission !== "function") {
+    throw new Error("تعذّر طلب صلاحية الوصول للمجلد. أعد ربط المجلد من Chrome أو Edge.");
+  }
+
+  const request = permissionRequest || rootHandle.requestPermission({ mode: "readwrite" });
+  const permission = await request;
+  if (permission !== "granted") {
+    throw new Error("لم يتم منح StudyFlow صلاحية تعديل مجلد الاستيراد. لم يتم حذف أي ملفات.");
+  }
+
+  const prepared = await prepareFolderStructure(rootHandle, subjects, lectures);
+  return {
+    createdFolders: prepared.createdFolders,
+    lectureFolders: prepared.lectureFolders.size,
+    preservedHiddenSections: prepared.preservedHiddenSections
   };
 }
 
@@ -305,6 +381,7 @@ export async function importFilesFromDirectory({ rootHandle, subjects, lectures,
 
   const prepared = await prepareFolderStructure(root, subjects, lectures);
   const attached = new Set(attachedLectureIds);
+  const activeLectures = lectures.filter((lecture) => prepared.lectureFolders.has(lecture.id));
   const report = {
     imported: 0,
     alreadyAttached: 0,
@@ -312,10 +389,11 @@ export async function importFilesFromDirectory({ rootHandle, subjects, lectures,
     conflicts: [],
     errors: [],
     createdFolders: prepared.createdFolders,
-    checkedLectures: lectures.length
+    checkedLectures: activeLectures.length,
+    preservedHiddenSections: prepared.preservedHiddenSections.length
   };
 
-  for (const lecture of lectures) {
+  for (const lecture of activeLectures) {
     const directory = prepared.lectureFolders.get(lecture.id);
     if (!directory) {
       report.errors.push({ lecture: lecture.title, reason: "تعذّر تحديد مجلد المحاضرة." });
