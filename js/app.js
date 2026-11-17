@@ -1020,15 +1020,15 @@ let telegramSyncInProgress = false;
 let telegramSyncTimer;
 
 function normalizeTelegramText(value = "") {
-  return String(value).toLocaleLowerCase("ar").replace(/[\\u064B-\\u065F\\u0670]/g, "")
+  return String(value).toLocaleLowerCase("ar").replace(/[\u064B-\u065F\u0670]/g, "")
     .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
-    .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
 async function extractTelegramFileText(file) {
   const name = file.name.toLowerCase();
-  if (/\\.pdf$/.test(name)) return (await extractPdfText(file, { maxPages: 60, maxCharacters: 90000 })).text;
-  if (/\\.(txt|md|csv|json|xml)$/.test(name)) {
+  if (/\.pdf$/.test(name)) return (await extractPdfText(file, { maxPages: 60, maxCharacters: 90000 })).text;
+  if (/\.(txt|md|csv|json|xml)$/.test(name)) {
     if (file.size > 5 * 1024 * 1024) throw new Error("الملف النصي أكبر من حد التحليل (5 ميغابايت).");
     return (await file.text()).slice(0, 90000);
   }
