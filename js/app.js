@@ -16,6 +16,7 @@ import {
   getAppointments,
   getLegacyRecords,
   getSetting,
+  deleteSetting,
   getSubjectCourseFiles,
   getSubjectCourseAttachments,
   getSubjects,
@@ -41,6 +42,11 @@ import {
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
 import { getStorageReport, formatBytes } from "./storage-manager.js";
+
+try {
+  localStorage.removeItem("studyFlowTimoChat");
+  localStorage.removeItem("studyFlowTimoActivity");
+} catch { /* Local storage may be unavailable in restricted browser contexts. */ }
 
 const state = {
   subjects: [],
@@ -685,6 +691,7 @@ function renderApp() {
 
 async function loadData() {
   await openDatabase();
+  await Promise.all([deleteSetting("telegramSyncToken"), deleteSetting("timoWelcomeDismissed")]);
   let [subjects, lectures, grades, appointments, legacyRecords, attachments, subjectCourseAttachments, importRoot] = await Promise.all([
     getSubjects(), getLectures(), getGrades(), getAppointments(), getLegacyRecords(),
     getLectureAttachments(), getSubjectCourseAttachments(), getSetting(IMPORT_ROOT_SETTING_KEY)

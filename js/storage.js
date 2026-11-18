@@ -628,6 +628,13 @@ export function getSetting(id) {
   return getById(STORES.settings, id).then((setting) => setting?.value);
 }
 
+export function deleteSetting(id) {
+  if (typeof id !== "string" || !id) {
+    return Promise.reject(new StorageError("تعذّر حذف الإعداد: المعرّف غير صالح."));
+  }
+  return remove(STORES.settings, id, "تعذّر حذف الإعداد.");
+}
+
 export function setSetting(id, value) {
   if (typeof id !== "string" || !id) {
     return Promise.reject(new StorageError("تعذّر تحديث الإعداد: المعرّف غير صالح."));
