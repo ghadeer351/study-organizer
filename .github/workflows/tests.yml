@@ -15,9 +15,4 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-      - run: node --check js/app.js && node --check js/ai/ai-client.js && node --check js/ai/telegram-sync.js
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python -m compileall -q telegram-sync
-      - run: python -m unittest discover -s telegram-sync -p "test_*.py"
+      - run: node --check js/app.js && node --check js/storage-manager.js

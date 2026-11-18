@@ -4,8 +4,8 @@ export function getCurrentSubjectId() {
   try { return decodeURIComponent(match[1]); } catch { return null; }
 }
 
-export function updateNavigation(subjectIsOpen, settingsIsOpen = false, timoIsOpen = false) {
-  const activeRoute = settingsIsOpen ? "settings" : timoIsOpen ? "timo"
+export function updateNavigation(subjectIsOpen, settingsIsOpen = false) {
+  const activeRoute = settingsIsOpen ? "settings"
     : location.hash.startsWith("#schedule") ? "schedules" : subjectIsOpen || location.hash === "#subjects" ? "subjects" : "dashboard";
   document.querySelectorAll("[data-route]").forEach((link) => {
     const active = link.dataset.route === activeRoute;

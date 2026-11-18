@@ -40,22 +40,7 @@ import {
 } from "./progress.js";
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
-import { askStudyFlowAI, classifyTelegramLecture } from "./ai/ai-client.js";
-import { extractPdfText } from "./ai/pdf-extractor.js";
-import {
-  getTelegramSyncStatus, getTelegramQueue, getTelegramReviewQueue,
-  getTelegramChats, saveTelegramChatSelection,
-  downloadTelegramAttachment, acknowledgeTelegramItem, markTelegramItemForReview
-} from "./ai/telegram-sync.js";
-import { buildRelevantAIContext } from "./ai/context-manager.js";
-import { loadChatHistory, appendChatHistory, getConversationContext, clearChatHistory } from "./ai/memory-manager.js";
-import { getRelevantLectureDocuments } from "./ai/document-manager.js";
-import { getStorageReport, formatBytes } from "./ai/storage-manager.js";
-import { loadAIActivity, appendAIActivity } from "./ai/activity-manager.js";
-
-const TIMO_LOGO_URL = new URL("../timo-logo.svg", import.meta.url).href;
-
-const chatHistory = loadChatHistory();
+import { getStorageReport, formatBytes } from "./storage-manager.js";
 
 const state = {
   subjects: [],
@@ -65,12 +50,10 @@ const state = {
   attachments: [],
   subjectCourseAttachments: [],
   legacyRecords: [],
-  welcomeDismissed: false,
   importDirectoryName: "",
   importRootHandle: null,
   importSupported: false,
   importReport: null,
-  telegramSyncToken: ""
 };
 const pageContent = document.querySelector("#page-content");
 const loadingState = document.querySelector("#loading-state");
@@ -199,16 +182,6 @@ function statusIcon(statusId) {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle></svg>';
 }
 
-function renderTimoWelcome() { return ""; }
-
-function timoAvatarMarkup(className = "chat-avatar", alt = "") {
-  return `<span class="${className}"><img src="${TIMO_LOGO_URL}" alt="${alt}" onerror="this.hidden=true;this.parentElement.classList.add('timo-logo-fallback')"></span>`;
-}
-
-function renderTimoChat() {
-  const messages = chatHistory.map((item) => `<article class="chat-message ${item.role === "user" ? "chat-message-user" : "chat-message-assistant"}">${item.role === "assistant" ? timoAvatarMarkup() : ""}<div class="chat-bubble"><span class="chat-speaker">${item.role === "user" ? "أنت" : "المساعد الذكي"}</span><p>${escapeHTML(item.text)}</p></div></article>`).join("");
-  return `<section class="timo-chat-panel" id="timo-chat"><header class="timo-chat-header"><div class="timo-chat-identity">${timoAvatarMarkup("timo-chat-avatar", "شعار تيمو")}<div class="timo-chat-title-group"><h2>المساعد الذكي</h2><span class="timo-name-badge">Timo</span><p>مساعدك الدراسي في StudyFlow</p></div></div><div class="timo-chat-header-actions"><span class="chat-status"><span aria-hidden="true">●</span> متصل</span><button class="timo-clear-chat" type="button" data-action="clear-timo-chat" title="حذف المحادثة" aria-label="حذف المحادثة">حذف المحادثة</button></div></header><div class="chat-messages" id="chat-messages" aria-live="polite"><article class="chat-message chat-message-assistant">${timoAvatarMarkup()}<div class="chat-bubble"><span class="chat-speaker">المساعد الذكي</span><p>أهلاً فيك! أنا مساعدك الدراسي الذكي. فيني أساعدك تفهم وضعك الدراسي وتتابع محاضراتك وامتحاناتك وتنجز بعض التعديلات. شو حابب نعمل اليوم؟</p></div></article>${messages}</div><form id="command-form" class="command-form chat-composer"><label class="command-input-wrap"><span>✎</span><input id="command-input" name="command" type="text" autocomplete="off" placeholder="اكتب رسالتك إلى المساعد الذكي..." aria-label="اكتب رسالتك إلى المساعد الذكي"></label><button class="button button-primary" type="submit">إرسال ➤</button></form><div class="chat-suggestions" aria-label="اقتراحات لأسئلة"><button type="button" data-command-suggestion="اعرض ملخص تقدمي الدراسي">ملخص تقدمي</button><button type="button" data-command-suggestion="ما المحاضرات التي تحتاج إلى مراجعة؟">محاضرات تحتاج مراجعة</button><button type="button" data-command-suggestion="ما أقرب امتحان لدي؟">أقرب امتحان</button></div><p class="chat-privacy-note">تُحفظ المحادثة على هذا الجهاز فقط. قد يطلب المساعد الذكي تأكيدك قبل تنفيذ أي إجراء.</p></section>`;
-}
 function renderSummary() {
   const progress = getOverallProgress(state.lectures);
   const counts = getLectureCounts(state.lectures);
@@ -462,36 +435,6 @@ function renderPageFooter() {
   return `<footer class="dashboard-footer"><span>StudyFlow</span><span>بياناتك محفوظة محلياً في هذا المتصفح ولا تتم مزامنتها مع أجهزة أخرى.</span></footer>`;
 }
 
-function renderTimoActivityItems() {
-  const labels = {
-    set_lecture_status: "تغيير حالة محاضرة", set_subject_grade: "تعديل علامة",
-    delete_subject: "حذف مادة", add_exam: "إضافة امتحان", add_lecture: "إضافة محاضرة",
-    delete_lecture: "حذف محاضرة", update_exam: "تعديل امتحان", delete_exam: "حذف امتحان", batch: "مجموعة عمليات"
-  };
-  const statuses = { completed: "تم", failed: "فشل", cancelled: "أُلغي", partial: "اكتمل جزئياً" };
-  const entries = loadAIActivity().slice().reverse().slice(0, 15);
-  if (!entries.length) return '<p class="timo-activity-empty">لم ينفذ تيمو أي عمليات بعد.</p>';
-  return `<ul class="timo-activity-list">${entries.map((item) => `<li><div><strong>${escapeHTML(labels[item.action] || item.action)}</strong><small>${escapeHTML(item.message || "")}</small></div><span class="timo-activity-status status-${escapeHTML(item.status)}">${escapeHTML(statuses[item.status] || item.status)}</span><time>${escapeHTML(new Date(item.at).toLocaleString("ar"))}</time></li>`).join("")}</ul>`;
-}
-
-function renderTimoActivityPanel() {
-  return `<details class="timo-activity-panel"><summary>سجل نشاط تيمو</summary><div id="timo-activity-content">${renderTimoActivityItems()}</div></details>`;
-}
-
-function refreshTimoActivityPanel() {
-  const content = document.querySelector("#timo-activity-content");
-  if (content) content.innerHTML = renderTimoActivityItems();
-}
-
-function renderTimoPage() {
-  return `<section class="page-view timo-page" aria-labelledby="timo-page-title">
-    <header class="page-heading timo-page-heading"><div><p class="eyebrow">StudyFlow AI</p><h1 id="timo-page-title">المساعد الذكي <span class="timo-name-badge timo-page-badge">Timo</span></h1><p class="page-subtitle">اسأل عن تقدمك، محاضراتك، مواعيدك، أو اطلب تنفيذ إجراء داخل StudyFlow.</p></div></header>
-    ${renderTimoChat()}
-    ${renderTimoActivityPanel()}
-    ${renderPageFooter()}
-  </section>`;
-}
-
 function renderDashboard() {
   const empty = state.subjects.length === 0;
   const cards = state.subjects.map((subject, index) => renderSubjectCard(subject, index)).join("");
@@ -612,35 +555,9 @@ async function refreshStorageReport() {
   }
 }
 
-function renderTelegramSyncTools() {
-  return `<section class="folder-import-tools telegram-sync-tools" aria-labelledby="telegram-sync-heading">
-    <div class="section-heading"><div><p class="eyebrow">مزامنة محلية</p><h2 id="telegram-sync-heading">مزامنة مجموعات تيليجرام</h2><p class="section-description">يفحص Timo الرسائل التي جمعتها الخدمة المحلية، ويحلل المحاضرات عبر Gemini، ثم يضيف النتائج الواضحة إلى المواد المناسبة.</p><p class="telegram-readonly-notice">وضع القراءة فقط: لا يمكن للأداة إرسال رسائل أو الرد عليها أو تعديلها أو حذفها.</p></div></div>
-    <div class="telegram-sync-config">
-      <label class="form-field"><span>رمز الاتصال بالخدمة المحلية</span><input id="telegram-sync-token" type="password" autocomplete="off" placeholder="${state.telegramSyncToken ? "يوجد رمز محفوظ — أدخل رمزاً جديداً لتغييره" : "أدخل LOCAL_SYNC_TOKEN من ملف telegram-sync/.env"}"></label>
-      <div class="telegram-sync-actions">
-        <button class="button button-secondary" type="button" data-action="save-telegram-token">حفظ الرمز</button>
-        <button class="button button-primary" type="button" data-action="run-telegram-sync">مزامنة الآن</button>
-        ${state.telegramSyncToken ? '<button class="text-button danger-text" type="button" data-action="clear-telegram-token">مسح الرمز</button>' : ""}
-      </div>
-    </div>
-    <div class="telegram-chat-picker">
-      <div class="telegram-chat-picker-heading">
-        <div><strong>المجموعات والقنوات المسموح بمزامنتها</strong><p class="section-description">اختر فقط المجموعات التي تريد أن يقرأها StudyFlow. لن تتم قراءة المحادثات الخاصة.</p></div>
-        <button class="button button-secondary" type="button" data-action="load-telegram-chats">تحميل مجموعات تيليجرام</button>
-      </div>
-      <div id="telegram-sync-chats" class="telegram-sync-chats" aria-live="polite">احفظ رمز الاتصال ثم حمّل قائمة المجموعات.</div>
-      <button class="button button-primary" type="button" data-action="save-telegram-chats">حفظ المجموعات المختارة</button>
-    </div>
-    <p class="section-description">تأكد من تشغيل خدمة Telegram المحلية على اللابتوب، وضبط APP_ORIGINS في ملف .env على عنوان StudyFlow الدقيق. أول مزامنة تفحص كامل سجل المجموعات التي تختارها، بحد أقصى 150 رسالة لكل مجموعة في دورة واحدة.</p>
-    <div id="telegram-sync-report" class="telegram-sync-report" role="status">لم يتم تشغيل فحص من هذه الصفحة بعد.</div>
-    <div id="telegram-sync-review" class="telegram-sync-review"></div>
-  </section>`;
-}
-
 function renderSettings() {
   return `<section class="page-view settings-view" id="settings" aria-labelledby="page-title">
     <header class="page-heading"><div><p class="eyebrow">إدارة StudyFlow</p><h1 id="page-title">الإعدادات</h1><p class="page-subtitle">إدارة مجلدات المحاضرات والنسخ الاحتياطية لبياناتك.</p></div><span class="heading-mark" aria-hidden="true">⚙</span></header>
-    ${renderTelegramSyncTools()}
     ${renderFolderImportTools()}
     ${renderDatabaseBackupTools()}
     ${renderStorageTools()}
@@ -755,184 +672,21 @@ function renderSubjectDetails(subject) {
   </section>`;
 }
 
-function normalizeCommand(value) {
-  return String(value || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/ة/g, "ه")
-    .replace(/ى/g, "ي")
-    .replace(/[؟?!.،,:;ـ]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function commandSubjectFromText(command) {
-  const normalized = normalizeCommand(command);
-  return state.subjects
-    .map((subject) => ({ subject, name: normalizeCommand(subject.name) }))
-    .filter((item) => item.name && normalized.includes(item.name))
-    .sort((a, b) => b.name.length - a.name.length)[0]?.subject || null;
-}
-
-function commandSubjectButton(subject, label = "فتح المادة") {
-  return `<button class="command-result-link" type="button" data-action="command-open-subject" data-id="${escapeHTML(subject.id)}">${escapeHTML(label)}: ${escapeHTML(subject.name)} ←</button>`;
-}
-
-function commandLectureList(lectures, emptyMessage) {
-  if (!lectures.length) return `<p class="command-empty">${emptyMessage}</p>`;
-  return `<ul class="command-result-list">${lectures.slice(0, 30).map((lecture) => {
-    const subject = getSubject(lecture.subjectId);
-    const status = LECTURE_STATUSES.find((item) => item.id === lecture.status)?.label || "غير محدد";
-    return `<li><div><strong>${escapeHTML(lecture.title)}</strong><span>${escapeHTML(subject?.name || "مادة محذوفة")} · ${status}</span></div><button type="button" data-action="command-open-subject" data-id="${escapeHTML(lecture.subjectId)}">فتح</button></li>`;
-  }).join("")}</ul>${lectures.length > 30 ? `<p class="command-footnote">يظهر أول 30 نتيجة من أصل ${numberText(lectures.length)}.</p>` : ""}`;
-}
-
-function executeAcademicCommand(rawCommand) {
-  const command = normalizeCommand(rawCommand);
-  const subject = commandSubjectFromText(command);
-  const subjectLectures = subject ? getSubjectLectures(subject.id, state.lectures) : state.lectures;
-  const subjectLabel = subject ? ` في مادة ${escapeHTML(subject.name)}` : "";
-  const result = (title, body) => {
-    const container = document.querySelector("#command-result");
-    if (container) container.innerHTML = `<div class="command-result-heading"><strong>${title}</strong></div>${body}`;
-  };
-
-  if (!command) {
-    result("اكتب أمراً أولاً", '<p class="command-hint">مثلاً: اعرض المحاضرات التي تحتاج مراجعة.</p>');
-    return;
-  }
-
-  if (/(افتح|انتقل|اذهب).*(مادة|الماده)?/.test(command) && subject) {
-    result("تم العثور على المادة", `<p>يمكنك الانتقال مباشرة إلى صفحة المادة.</p>${commandSubjectButton(subject)}`);
-    return;
-  }
-
-  if (/(لم ابدا|غير مبدا|غير مبدوء|ما بديت|ما بلشت)/.test(command)) {
-    const matches = subjectLectures.filter((lecture) => lecture.status === "notStarted");
-    result(`محاضرات لم تبدأ بها${subjectLabel}`, commandLectureList(matches, "ممتاز! لا توجد محاضرات بهذه الحالة."));
-    return;
-  }
-
-  if (/(تحتاج مراجعه|بحاجه لمراجعه|للمراجعه|مراجعه)/.test(command)) {
-    const matches = subjectLectures.filter((lecture) => lecture.status === "needsReview");
-    result(`محاضرات تحتاج مراجعة${subjectLabel}`, commandLectureList(matches, "لا توجد محاضرات مسجلة بحالة تحتاج مراجعة."));
-    return;
-  }
-
-  if (/(غير مكتمله|المتبقيه|المتبقي|ما خلص|ما اتقنت|غير متقنه)/.test(command)) {
-    const matches = subjectLectures.filter((lecture) => lecture.status !== "mastered");
-    result(`المحاضرات غير المتقنة${subjectLabel}`, commandLectureList(matches, "كل المحاضرات المسجلة متقنة."));
-    return;
-  }
-
-  if (/(اقرب امتحان|الامتحان القادم|امتحاني القادم)/.test(command)) {
-    const upcoming = sortAppointments(state.appointments.filter((item) =>
-      appointmentType(item) !== "personal" && item.date && isUpcomingDate(item.date)
-      && (!subject || item.subjectId === subject.id)
-    ));
-    const next = upcoming[0];
-    if (!next) {
-      result("لا يوجد امتحان قادم", `<p>لا توجد امتحانات قادمة مسجلة${subjectLabel}.</p>`);
-      return;
-    }
-    const owner = getSubject(next.subjectId);
-    result("أقرب امتحان", `<article class="command-exam-card"><strong>${escapeHTML(owner?.name || "مادة غير معروفة")} · ${appointmentTitle(next)}</strong><span>${formatAppointmentDate(next.date)} · ${escapeHTML(formatAppointmentTime(next.time) || "لم يحدد الوقت")}</span>${owner ? commandSubjectButton(owner) : ""}</article>`);
-    return;
-  }
-
-  if (/(الامتحانات القادمه|كل الامتحانات|مواعيد الامتحانات)/.test(command)) {
-    const upcoming = sortAppointments(state.appointments.filter((item) =>
-      appointmentType(item) !== "personal" && item.date && isUpcomingDate(item.date)
-      && (!subject || item.subjectId === subject.id)
-    ));
-    const body = upcoming.length ? `<ul class="command-result-list">${upcoming.slice(0, 20).map((item) => {
-      const owner = getSubject(item.subjectId);
-      return `<li><div><strong>${escapeHTML(owner?.name || "مادة غير معروفة")} · ${appointmentTitle(item)}</strong><span>${formatAppointmentDate(item.date)} · ${escapeHTML(formatAppointmentTime(item.time) || "لم يحدد الوقت")}</span></div>${owner ? `<button type="button" data-action="command-open-subject" data-id="${escapeHTML(owner.id)}">فتح</button>` : ""}</li>`;
-    }).join("")}</ul>` : '<p class="command-empty">لا توجد امتحانات قادمة مسجلة.</p>';
-    result("الامتحانات القادمة", body);
-    return;
-  }
-
-  if (/(ملخص|تقدمي|وضعي الدراسي)/.test(command)) {
-    const progress = subject ? getSubjectProgress(subject.id, state.lectures) : getOverallProgress(state.lectures);
-    const counts = getLectureCounts(subjectLectures);
-    result(`ملخص التقدم${subjectLabel}`, `<div class="command-stats"><div><strong>${numberText(progress.total)}</strong><span>إجمالي المحاضرات</span></div><div><strong>${numberText(progress.mastered)}</strong><span>متقنة</span></div><div><strong>${numberText(counts.needsReview || 0)}</strong><span>تحتاج مراجعة</span></div><div><strong>${numberText(counts.notStarted || 0)}</strong><span>لم تبدأ</span></div><div><strong>${percentText(progress.percent)}</strong><span>نسبة الإتقان</span></div></div>${subject ? commandSubjectButton(subject) : ""}`);
-    return;
-  }
-
-  if (/(المواد|موادي|كل المواد)/.test(command) && !subject) {
-    const body = state.subjects.length ? `<ul class="command-result-list">${state.subjects.map((item) => {
-      const progress = getSubjectProgress(item.id, state.lectures);
-      return `<li><div><strong>${escapeHTML(item.name)}</strong><span>${numberText(progress.mastered)} من ${numberText(progress.total)} متقنة · ${percentText(progress.percent)}</span></div><button type="button" data-action="command-open-subject" data-id="${escapeHTML(item.id)}">فتح</button></li>`;
-    }).join("")}</ul>` : '<p class="command-empty">لم تضف أي مادة بعد.</p>';
-    result("موادك الدراسية", body);
-    return;
-  }
-
-  if (/(اخر محاضره|اخر درس|اخر محاضره درستها)/.test(command)) {
-    const latest = [...subjectLectures].filter((item) => item.updatedAt || item.createdAt)
-      .sort((a, b) => Date.parse(b.updatedAt || b.createdAt) - Date.parse(a.updatedAt || a.createdAt))[0];
-    const owner = latest && getSubject(latest.subjectId);
-    result("آخر محاضرة تم تحديثها", latest
-      ? `<p><strong>${escapeHTML(latest.title)}</strong> · ${escapeHTML(owner?.name || "")}</p>${owner ? commandSubjectButton(owner) : ""}<p class="command-footnote">اعتمدنا على آخر تاريخ تحديث محفوظ للمحاضرة، وليس على سجل وقت الدراسة الفعلي.</p>`
-      : '<p class="command-empty">لا توجد محاضرات مسجلة بعد.</p>');
-    return;
-  }
-
-  if (/(مواد متاخره|المواد المتاخره|انقطاع عن الدراسه)/.test(command)) {
-    const cutoff = Date.now() - 20 * 24 * 60 * 60 * 1000;
-    const delayed = state.subjects.filter((item) => {
-      const items = getSubjectLectures(item.id, state.lectures);
-      if (!items.some((lecture) => lecture.status !== "mastered")) return false;
-      const timestamps = items.map((lecture) => Date.parse(lecture.updatedAt || lecture.createdAt)).filter(Number.isFinite);
-      return timestamps.length > 0 && Math.max(...timestamps) < cutoff;
-    });
-    const body = delayed.length ? `<ul class="command-result-list">${delayed.map((item) => `<li><div><strong>${escapeHTML(item.name)}</strong><span>لا يوجد تحديث لمحاضراتها منذ 20 يوماً على الأقل.</span></div><button type="button" data-action="command-open-subject" data-id="${escapeHTML(item.id)}">فتح</button></li>`).join("")}</ul>` : '<p class="command-empty">لم نعثر على مادة تنطبق عليها هذه الحالة.</p>';
-    result("مواد تحتاج متابعة", body);
-    return;
-  }
-
-  if (subject) {
-    const matches = subjectLectures.filter((lecture) => normalizeCommand(lecture.title).includes(command));
-    result(`نتائج البحث في ${escapeHTML(subject.name)}`, matches.length
-      ? commandLectureList(matches, "لا توجد محاضرات مطابقة.")
-      : `<p class="command-empty">لم أجد محاضرة مطابقة. يمكنك فتح المادة واستعراض محاضراتها.</p>${commandSubjectButton(subject)}`);
-    return;
-  }
-
-  const matchedSubjects = state.subjects.filter((item) => normalizeCommand(item.name).includes(command));
-  if (matchedSubjects.length) {
-    result("مواد مطابقة لبحثك", `<ul class="command-result-list">${matchedSubjects.map((item) => `<li><div><strong>${escapeHTML(item.name)}</strong></div><button type="button" data-action="command-open-subject" data-id="${escapeHTML(item.id)}">فتح</button></li>`).join("")}</ul>`);
-    return;
-  }
-
-  result("لم أفهم الأمر بعد", '<p class="command-hint">جرّب صياغة مثل: «اعرض المحاضرات التي لم أبدأ بها»، «ما أقرب امتحان؟»، أو «اعرض ملخص تقدمي في مادة ...».</p>');
-}
-
 function renderApp() {
   const isSettings = location.hash === "#settings";
-  const isTimo = location.hash === "#timo";
   const isSchedule = location.hash.startsWith("#schedule");
-  const subject = isSettings || isTimo ? null : getSubject(getCurrentSubjectId());
+  const subject = isSettings ? null : getSubject(getCurrentSubjectId());
   pageContent.innerHTML = isSettings ? renderSettings()
-    : isTimo ? renderTimoPage()
     : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
-  updateNavigation(Boolean(subject) && !isSchedule, isSettings, isTimo);
+  updateNavigation(Boolean(subject) && !isSchedule, isSettings);
   if (subject && !isSchedule && !isSettings) refreshPdfExportSummaries(subject.id);
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
-  if (isSettings && state.telegramSyncToken) {
-    void refreshTelegramStatusPanel(state.telegramSyncToken);
-    void refreshTelegramReviewPanel(state.telegramSyncToken);
-    void refreshTelegramChats(state.telegramSyncToken);
-  }
 }
 
 async function loadData() {
   await openDatabase();
-  let [subjects, lectures, grades, appointments, legacyRecords, welcomeDismissed, attachments, subjectCourseAttachments, importRoot] = await Promise.all([
-    getSubjects(), getLectures(), getGrades(), getAppointments(), getLegacyRecords(), getSetting("timoWelcomeDismissed"),
+  let [subjects, lectures, grades, appointments, legacyRecords, attachments, subjectCourseAttachments, importRoot] = await Promise.all([
+    getSubjects(), getLectures(), getGrades(), getAppointments(), getLegacyRecords(),
     getLectureAttachments(), getSubjectCourseAttachments(), getSetting(IMPORT_ROOT_SETTING_KEY)
   ]);
 
@@ -960,11 +714,9 @@ async function loadData() {
   state.grades = grades;
   state.appointments = appointments;
   state.legacyRecords = legacyRecords;
-  state.welcomeDismissed = welcomeDismissed === true;
   state.importDirectoryName = importRoot?.kind === "directory" ? importRoot.name : "";
   state.importRootHandle = importRoot?.kind === "directory" ? importRoot : null;
   state.importSupported = supportsFolderImport();
-  state.telegramSyncToken = await getSetting("telegramSyncToken") || "";
   state.attachments = attachments;
   state.subjectCourseAttachments = subjectCourseAttachments;
 }
@@ -1030,303 +782,6 @@ async function refreshPdfExportSummaries(subjectId) {
   }
 }
 
-let telegramSyncInProgress = false;
-let telegramSyncTimer;
-
-function normalizeTelegramText(value = "") {
-  return String(value).toLocaleLowerCase("ar").replace(/[\u064B-\u065F\u0670]/g, "")
-    .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
-    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-}
-
-async function extractTelegramFileText(file) {
-  const name = file.name.toLowerCase();
-  if (/\.pdf$/.test(name)) return (await extractPdfText(file, { maxPages: 40, maxCharacters: 35000 })).text;
-  if (/\.(txt|md|csv|json|xml)$/.test(name)) {
-    if (file.size > 5 * 1024 * 1024) throw new Error("الملف النصي أكبر من حد التحليل (5 ميغابايت).");
-    return (await file.text()).slice(0, 35000);
-  }
-  throw new Error("نوع الملف لا يدعم استخراج النص حالياً. يحتاج إلى مراجعة يدوية.");
-}
-
-function classifyTelegramLocally(message, subjectsContext) {
-  const haystack = normalizeTelegramText([
-    message.chatTitle, message.messageText, message.replyText,
-    message.fileName, message.fileText
-  ].filter(Boolean).join(" "));
-  const matches = subjectsContext.filter((subject) => {
-    const candidates = [subject.name, subject.code].map(normalizeTelegramText).filter((value) => value.length >= 3);
-    return candidates.some((candidate) => haystack.includes(candidate));
-  });
-  if (matches.length !== 1) {
-    return { status: "review", subjectId: "", type: "", source: "", lectureName: "", notes: "تعذّر استخدام Gemini بسبب بلوغ الحصة المجانية، ولم أتمكن من تحديد مادة واحدة بشكل مؤكد محلياً.", confidence: 0 };
-  }
-  const subject = matches[0];
-  const explicitType = /\b(practical|lab)\b|عملي|مختبر/.test(haystack) ? "practical"
-    : /\b(theory)\b|نظري/.test(haystack) ? "theory" : "";
-  const sections = (subject.enabledSections || []).filter((section) =>
-    !explicitType || section.type === explicitType
-  );
-  if (sections.length !== 1) {
-    return { status: "review", subjectId: subject.id, type: "", source: "", lectureName: "", notes: "تم تحديد المادة محلياً، لكن نوع المحاضرة أو مصدرها غير واضح دون Gemini.", confidence: 0 };
-  }
-  const section = sections[0];
-  const lectureName = String(message.fileName || "")
-    .replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 180);
-  if (!lectureName || normalizeTelegramText(lectureName).length < 3) {
-    return { status: "review", subjectId: subject.id, type: "", source: "", lectureName: "", notes: "تم تحديد المادة، لكن اسم الملف لا يكفي لتحديد عنوان المحاضرة دون Gemini.", confidence: 0 };
-  }
-  return {
-    status: "lecture", subjectId: subject.id, type: section.type, source: section.source,
-    lectureName, notes: "تم التصنيف محلياً لأن حصة Gemini المجانية مستنفدة؛ يرجى التحقق من العنوان.",
-    confidence: 0.9
-  };
-}
-
-function isGeminiQuotaError(error) {
-  return /quota|resource.?exhausted|rate.?limit|too many requests|429|free.?tier|limit.*(free|request|token)|الحصة|الحد المجاني/i
-    .test(String(error?.message || error || ""));
-}
-
-function telegramSubjectsContext() {
-  return state.subjects.map((subject) => ({
-    id: subject.id,
-    name: subject.name,
-    description: subject.description || "",
-    code: subject.code || "",
-    enabledSections: LECTURE_SECTIONS.filter((section) => getSectionSettings(subject)[section.id])
-      .map((section) => ({ source: section.source, type: section.type, label: section.label })),
-    existingLectureCount: getSubjectLectures(subject.id, state.lectures).length,
-    existingLectureExamples: getSubjectLectures(subject.id, state.lectures).slice(0, 8)
-      .map((lecture) => ({ title: lecture.title, type: lecture.type, source: lectureSource(lecture) }))
-  }));
-}
-
-async function hashTelegramFile(file) {
-  if (!globalThis.crypto?.subtle) return "";
-  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function isTelegramDuplicate(entry, classification, subjectId, type, source, file) {
-  if (state.lectures.some((lecture) => lecture.telegramSource?.chatId === String(entry.chat_id)
-    && String(lecture.telegramSource?.messageId) === String(entry.message_id))) return true;
-  const candidateName = normalizeTelegramText(classification.lectureName || "");
-  if (file) {
-    const fileHash = await hashTelegramFile(file);
-    const candidates = state.attachments.filter((attachment) => attachment.size === file.size);
-    for (const attachment of candidates) {
-      const lecture = state.lectures.find((item) => item.id === attachment.lectureId);
-      if (!lecture || lecture.subjectId !== subjectId || lecture.type !== type || lectureSource(lecture) !== source) continue;
-      if (!fileHash) {
-        if (attachment.fileName === file.name) return true;
-        continue;
-      }
-      const stored = await getLectureAttachment(lecture.id);
-      if (stored?.blob && await hashTelegramFile(stored.blob) === fileHash) return true;
-    }
-  }
-  return Boolean(candidateName && state.lectures.some((lecture) => lecture.subjectId === subjectId
-    && lecture.type === type && lectureSource(lecture) === source
-    && normalizeTelegramText(lecture.description || "").includes(candidateName)));
-}
-
-async function refreshTelegramChats(token) {
-  const container = document.querySelector("#telegram-sync-chats");
-  if (!container) return;
-  container.textContent = "جارٍ تحميل مجموعات تيليجرام…";
-  try {
-    const result = await getTelegramChats(token);
-    const chats = result.chats || [];
-    if (!chats.length) {
-      container.textContent = "لم يتم العثور على مجموعات أو قنوات متاحة في الحساب.";
-      return;
-    }
-    container.innerHTML = chats.map((chat) => `
-      <label class="telegram-chat-option">
-        <input type="checkbox" data-telegram-chat-id="${escapeHTML(chat.id)}" ${chat.selected ? "checked" : ""}>
-        <span><strong>${escapeHTML(chat.title)}</strong><small>${chat.kind === "channel" ? "قناة" : "مجموعة"} · ${escapeHTML(chat.id)}</small></span>
-      </label>`
-    ).join("");
-  } catch (error) {
-    container.textContent = error.message || "تعذّر تحميل مجموعات تيليجرام.";
-  }
-}
-
-async function refreshTelegramStatusPanel(token) {
-  const report = document.querySelector("#telegram-sync-report");
-  if (!report) return;
-  try {
-    const [status, queue] = await Promise.all([getTelegramSyncStatus(token), getTelegramQueue(token)]);
-    report.textContent = status.connected
-      ? `الخدمة متصلة. رسائل بانتظار التحليل: ${numberText(queue.items?.length || 0)}. عناصر للمراجعة: ${numberText(status.needs_review_items || 0)}.`
-      : "الخدمة المحلية تعمل، لكن حساب تيليجرام غير متصل.";
-  } catch (error) {
-    report.textContent = error.message || "تعذّر الاتصال بخدمة تيليجرام المحلية.";
-  }
-}
-
-async function refreshTelegramReviewPanel(token) {
-  const container = document.querySelector("#telegram-sync-review");
-  if (!container) return;
-  try {
-    const result = await getTelegramReviewQueue(token);
-    const items = result.items || [];
-    container.innerHTML = items.length
-      ? `<strong>عناصر تحتاج مراجعة (${numberText(items.length)})</strong><ul>${items.slice(0, 12).map((item) =>
-        `<li><span>${escapeHTML(item.chat_title || item.chat_id)} — ${escapeHTML(item.attachment?.name || "رسالة نصية")}</span><small>${escapeHTML(item.review_reason || item.text || "تحتاج إلى تحديد المادة والقسم.")}</small></li>`
-      ).join("")}</ul>`
-      : "";
-  } catch (error) {
-    container.textContent = error.message || "تعذّر تحميل عناصر المراجعة.";
-  }
-}
-
-async function runTelegramImport(options = {}) {
-  if (telegramSyncInProgress || !state.telegramSyncToken) return;
-  telegramSyncInProgress = true;
-  const token = state.telegramSyncToken;
-  const report = document.querySelector("#telegram-sync-report");
-  if (report) report.textContent = "جارٍ الاتصال بخدمة تيليجرام المحلية…";
-  let imported = 0, ignored = 0, review = 0, duplicates = 0, processed = 0;
-  try {
-    const status = await getTelegramSyncStatus(token);
-    if (!status.connected) throw new Error("خدمة تيليجرام غير متصلة بالحساب. تحقق من تشغيل الخدمة وتسجيل الدخول.");
-    const queue = await getTelegramQueue(token);
-    const items = (queue.items || []).slice(0, 8);
-    if (!items.length) {
-      if (report) report.textContent = `لا توجد رسائل بانتظار التحليل. العناصر التي تحتاج مراجعة: ${numberText(status.needs_review_items || 0)}.`;
-      await refreshTelegramReviewPanel(token);
-      return;
-    }
-
-    for (const entry of items) {
-      try {
-        const messageText = String(entry.text || "").slice(0, 12000);
-        const hasLectureClue = Boolean(entry.reply_to_message_id)
-          || /(محاضرة|محاضره|درس|lecture|pdf|ملف|مرفق|نظري|عملي|lab|slides|سلايدات)/i.test(`${messageText} ${entry.reply_to_text || ""} ${entry.attachment?.name || ""}`);
-        if (entry.attachment?.status === "unsupported") {
-          if (!hasLectureClue) {
-            await acknowledgeTelegramItem(entry.id, token);
-            ignored += 1; processed += 1; continue;
-          }
-          await markTelegramItemForReview(entry.id, "المرفق من نوع غير مدعوم حالياً، ولا يمكن قراءة محتواه تلقائياً.", token);
-          review += 1; processed += 1; continue;
-        }
-        if (["too_large", "download_error"].includes(entry.attachment?.status)) {
-          if (!hasLectureClue) {
-            await acknowledgeTelegramItem(entry.id, token);
-            ignored += 1; processed += 1; continue;
-          }
-          const reason = entry.attachment.status === "too_large"
-            ? "المرفق يتجاوز حد الحجم المسموح به."
-            : "حدث خطأ أثناء تنزيل المرفق من تيليجرام.";
-          await markTelegramItemForReview(entry.id, reason, token);
-          review += 1; processed += 1; continue;
-        }
-        let file = null, extractedText = "";
-        if (entry.attachment?.status === "downloaded") {
-          file = await downloadTelegramAttachment(entry.id, token);
-          extractedText = await extractTelegramFileText(file);
-        } else if (entry.attachment && entry.attachment.status !== "unavailable") {
-          await markTelegramItemForReview(entry.id, "حالة المرفق غير معروفة وتحتاج إلى مراجعة.", token);
-          review += 1; processed += 1; continue;
-        }
-        if (!file && !entry.reply_to_message_id && !/(محاضرة|محاضره|درس|lecture|pdf|ملف|مرفق|نظري|عملي|lab|slides|سلايدات)/i.test(messageText)) {
-          await acknowledgeTelegramItem(entry.id, token);
-          ignored += 1; processed += 1; continue;
-        }
-        if (!file && !messageText.trim()) {
-          await markTelegramItemForReview(entry.id, "رسالة بلا نص أو مرفق قابل للتحليل.", token);
-          review += 1; processed += 1; continue;
-        }
-        const classificationMessage = {
-          chatTitle: entry.chat_title || entry.chat_id,
-          messageText,
-          replyText: String(entry.reply_to_text || "").slice(0, 4000),
-          fileName: file?.name || entry.attachment?.name || "",
-          fileText: extractedText.slice(0, 35000),
-          messageDate: entry.date || ""
-        };
-        let classification;
-        try {
-          classification = await classifyTelegramLecture(classificationMessage, telegramSubjectsContext());
-        } catch (error) {
-          if (!isGeminiQuotaError(error)) throw error;
-          classification = classifyTelegramLocally(classificationMessage, telegramSubjectsContext());
-          if (classification.status !== "lecture" && report) {
-            report.textContent = "حصة Gemini المجانية مستنفدة. أُبقيت الملفات غير الواضحة للمراجعة، وسيُستكمل التصنيف عند عودة الخدمة.";
-          }
-        }
-
-        if (classification.status === "not_lecture") {
-          await acknowledgeTelegramItem(entry.id, token);
-          ignored += 1; processed += 1; continue;
-        }
-        const subject = state.subjects.find((item) => item.id === classification.subjectId);
-        const sectionId = `${classification.source}-${classification.type}`;
-        const sectionEnabled = subject && getSectionSettings(subject)[sectionId];
-        if (classification.status !== "lecture" || !subject || !sectionEnabled
-          || !classification.lectureName || classification.confidence < 0.82) {
-          const reason = !subject ? "لم يتم تحديد مادة موجودة بشكل موثوق."
-            : !sectionEnabled ? "القسم المستنتج غير مفعّل لهذه المادة."
-            : !classification.lectureName ? "لم يتم استخراج اسم واضح للمحاضرة."
-            : `ثقة التصنيف منخفضة (${classification.confidence}).`;
-          await markTelegramItemForReview(entry.id, reason, token);
-          review += 1; processed += 1; continue;
-        }
-        if (await isTelegramDuplicate(entry, classification, subject.id, classification.type, classification.source, file)) {
-          await acknowledgeTelegramItem(entry.id, token);
-          duplicates += 1; processed += 1; continue;
-        }
-        const now = new Date().toISOString();
-        const notes = [
-          classification.lectureName,
-          classification.notes,
-          `المصدر: تيليجرام — ${entry.chat_title || entry.chat_id}`
-        ].filter(Boolean).join("\n").slice(0, 500);
-        const record = {
-          id: makeId(),
-          subjectId: subject.id,
-          title: `محاضرة ${getSubjectLectures(subject.id, state.lectures).length + 1}`,
-          type: classification.type,
-          source: classification.source,
-          status: "notStarted",
-          description: notes,
-          telegramSource: { chatId: String(entry.chat_id), messageId: String(entry.message_id) },
-          createdAt: nextLectureCreatedAt(subject.id),
-          updatedAt: now
-        };
-        await addLecture(record, file || undefined);
-        state.lectures.push(record);
-        if (file) state.attachments.push({ lectureId: record.id, fileName: file.name, size: file.size });
-        await acknowledgeTelegramItem(entry.id, token);
-        imported += 1; processed += 1;
-      } catch (error) {
-        if (/نوع الملف|حجم الملف|حد التحليل|مراجعة يدوية|تعذّر قراءة PDF|نصاً قابلاً للاستخراج/i.test(error.message || "")) {
-          await markTelegramItemForReview(entry.id, error.message, token);
-          review += 1; processed += 1;
-          continue;
-        }
-        throw error;
-      }
-    }
-    if (imported) {
-      await loadData();
-      renderApp();
-    }
-    const summary = `تم فحص ${numberText(processed)} رسالة: أُضيفت ${numberText(imported)} محاضرة، تم تجاهل ${numberText(ignored)} رسالة غير تعليمية، تكرارات ${numberText(duplicates)}، وتحتاج مراجعة ${numberText(review)}.`;
-    if (report) report.textContent = summary;
-    if (!options.quiet) showNotice(summary);
-    await refreshTelegramReviewPanel(token);
-  } catch (error) {
-    if (report) report.textContent = error.message || "تعذّرت مزامنة رسائل تيليجرام.";
-    if (!options.quiet) showNotice(error.message || "تعذّرت مزامنة رسائل تيليجرام.", true);
-  } finally {
-    telegramSyncInProgress = false;
-  }
-}
-
 async function startApplication() {
   loadingState.hidden = false;
   errorState.hidden = true;
@@ -1336,13 +791,6 @@ async function startApplication() {
     loadingState.hidden = true;
     appContent.hidden = false;
     renderApp();
-    if (state.telegramSyncToken) {
-      void runTelegramImport({ quiet: true });
-      clearInterval(telegramSyncTimer);
-      telegramSyncTimer = setInterval(() => {
-        if (document.visibilityState === "visible") void runTelegramImport({ quiet: true });
-      }, 60000);
-    }
   } catch (error) {
     loadingState.hidden = true;
     document.querySelector("#startup-error-message").textContent = error.message || "تعذّر تحميل البيانات من قاعدة البيانات المحلية.";
@@ -1923,94 +1371,9 @@ document.addEventListener("click", async (event) => {
     if (routeLink.dataset.route === "subjects") document.querySelector("#subjects-section")?.scrollIntoView();
     return;
   }
-  const suggestion = event.target.closest("[data-command-suggestion]");
-  if (suggestion) {
-    const input = document.querySelector("#command-input");
-    if (input) {
-      input.value = suggestion.dataset.commandSuggestion;
-      document.querySelector("#command-form")?.requestSubmit();
-    }
-    return;
-  }
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const { action, id, type, source, subjectId } = button.dataset;
-  if (action === "load-telegram-chats") {
-    if (!state.telegramSyncToken) { showNotice("احفظ رمز الاتصال أولاً.", true); return; }
-    await refreshTelegramChats(state.telegramSyncToken);
-    return;
-  }
-  if (action === "save-telegram-chats") {
-    if (!state.telegramSyncToken) { showNotice("احفظ رمز الاتصال أولاً.", true); return; }
-    const selected = [...document.querySelectorAll("[data-telegram-chat-id]:checked")]
-      .map((input) => input.dataset.telegramChatId).filter(Boolean);
-    try {
-      const result = await saveTelegramChatSelection(selected, state.telegramSyncToken);
-      showNotice(`تم حفظ ${numberText(result.selected_count || 0)} مجموعة/قناة. ستبدأ المزامنة من كامل سجلها المتاح.`);
-      await refreshTelegramStatusPanel(state.telegramSyncToken);
-      await refreshTelegramChats(state.telegramSyncToken);
-    } catch (error) {
-      showNotice(error.message || "تعذّر حفظ المجموعات المختارة.", true);
-    }
-    return;
-  }
-  if (action === "save-telegram-token") {
-    const input = document.querySelector("#telegram-sync-token");
-    const token = input?.value.trim() || "";
-    if (!token) { showNotice("أدخل رمز الاتصال أولاً.", true); return; }
-    await setSetting("telegramSyncToken", token);
-    state.telegramSyncToken = token;
-    input.value = "";
-    showNotice("تم حفظ رمز الاتصال محلياً في قاعدة بيانات StudyFlow.");
-    void refreshTelegramChats(token);
-    void refreshTelegramStatusPanel(token);
-    void runTelegramImport({ quiet: true });
-    clearInterval(telegramSyncTimer);
-    telegramSyncTimer = setInterval(() => {
-      if (document.visibilityState === "visible") void runTelegramImport({ quiet: true });
-    }, 60000);
-    return;
-  }
-  if (action === "clear-telegram-token") {
-    if (!confirm("مسح رمز الاتصال المحلي؟ لن يستطيع StudyFlow الوصول إلى خدمة المزامنة حتى تحفظ الرمز مجدداً.")) return;
-    await setSetting("telegramSyncToken", "");
-    state.telegramSyncToken = "";
-    clearInterval(telegramSyncTimer);
-    renderApp();
-    showNotice("تم مسح رمز الاتصال المحلي.");
-    return;
-  }
-  if (action === "run-telegram-sync") {
-    const input = document.querySelector("#telegram-sync-token");
-    if (input?.value.trim()) {
-      showNotice("احفظ الرمز أولاً ثم ابدأ المزامنة.", true);
-      return;
-    }
-    void runTelegramImport();
-    return;
-  }
-  if (action === "clear-timo-chat") {
-    if (!window.confirm("هل أنت متأكد من حذف سجل محادثة تيمو بالكامل؟ لا يمكن التراجع عن هذا الإجراء.")) return;
-    clearChatHistory(chatHistory);
-    renderChatMessages();
-    return;
-  }
-  if (action === "open-command-center") {
-    navigateTo("timo");
-    renderApp();
-    document.querySelector("#command-input")?.focus();
-    return;
-  }
-  if (action === "close-command-center") {
-    document.querySelector("#command-dialog")?.close();
-    return;
-  }
-  if (action === "command-open-subject") {
-    document.querySelector("#command-dialog")?.close();
-    navigateTo(`subject=${encodeURIComponent(id)}`);
-    renderApp();
-    return;
-  }
   if (action === "edit-lecture" || action === "delete-lecture" || action === "open-lecture-file" || action === "download-lecture-file") {
     button.closest(".lecture-menu")?.removeAttribute("open");
   }
@@ -2134,226 +1497,7 @@ document.addEventListener("click", async (event) => {
     }
   } else if (action === "delete-grade" && confirm("حذف هذا التقييم؟")) {
     runMutation(() => deleteGrade(id), "تم حذف التقييم.");
-  } else if (action === "dismiss-welcome") {
-    runMutation(() => setSetting("timoWelcomeDismissed", true), "تم إخفاء رسالة الترحيب.");
   } else if (action === "export-legacy") downloadLegacyArchive();
-});
-
-async function buildAIContext(question) {
-  let documentContents = [];
-  let documentNotice = "";
-  try {
-    documentContents = await getRelevantLectureDocuments(question, state);
-  } catch (error) {
-    documentNotice = error.message || "تعذّر استخراج محتوى الملف المرفق.";
-  }
-  return buildRelevantAIContext({
-    question,
-    state,
-    conversation: getConversationContext(chatHistory.slice(0, -1)),
-    documentContents,
-    documentNotice
-  });
-}
-
-function renderChatMessages() { const box = document.querySelector("#chat-messages"); if (!box) return; const welcome = box.querySelector(".chat-message-assistant"); const welcomeHTML = welcome ? welcome.outerHTML : ""; const items = chatHistory.map((item) => `<article class="chat-message ${item.role === "user" ? "chat-message-user" : "chat-message-assistant"}">${item.role === "assistant" ? timoAvatarMarkup() : ""}<div class="chat-bubble"><span class="chat-speaker">${item.role === "user" ? "أنت" : "المساعد الذكي"}</span><p>${escapeHTML(item.text)}</p></div></article>`).join(""); box.innerHTML = welcomeHTML + items; box.scrollTop = box.scrollHeight; }
-function appendChatMessage(role, message) { appendChatHistory(chatHistory, role, message); renderChatMessages(); }
-function renderAICommandResult(title, message, isError = false) { appendChatMessage("assistant", isError ? title + ": " + message : message); }
-
-async function executeAIAction(action) {
-  if (!action || typeof action !== "object" || typeof action.name !== "string" || !action.args || typeof action.args !== "object") {
-    throw new Error("وصل أمر غير صالح من المساعد.");
-  }
-  if (action.name === "batch") {
-    const actions = action.args.actions;
-    const allowed = new Set(["set_lecture_status", "set_subject_grade", "delete_subject", "add_exam", "add_lecture", "delete_lecture", "update_exam", "delete_exam"]);
-    if (!Array.isArray(actions) || actions.length < 2 || actions.length > 5
-      || actions.some((item) => !item || !allowed.has(item.name) || !item.args || typeof item.args !== "object")) {
-      throw new Error("مجموعة العمليات غير صالحة. يمكن تنفيذ عمليتين إلى خمس عمليات معروفة فقط.");
-    }
-    const preview = actions.map((item, index) => (index + 1) + ". " + item.name).join("\n");
-    if (!confirm("تأكيد تنفيذ العمليات التالية بالترتيب؟\n\n" + preview + "\n\nقد تبقى العمليات السابقة محفوظة إذا فشلت عملية لاحقة.")) {
-      appendAIActivity("batch", "cancelled", "رفض المستخدم تنفيذ مجموعة العمليات.");
-      refreshTimoActivityPanel();
-      return false;
-    }
-    let completed = 0;
-    for (const item of actions) {
-      try {
-        const result = await executeAIActionSingle(item, { confirmed: true });
-        if (result === false) {
-          appendAIActivity(item.name, "failed", "لم تكتمل العملية ضمن المجموعة.");
-          break;
-        }
-        completed += 1;
-        appendAIActivity(item.name, "completed", "تم تنفيذ العملية ضمن مجموعة.");
-      } catch (error) {
-        appendAIActivity(item.name, "failed", error.message || "فشلت العملية.");
-        break;
-      }
-    }
-    const status = completed === actions.length ? "completed" : completed ? "partial" : "failed";
-    appendAIActivity("batch", status, "اكتمل " + completed + " من " + actions.length + " عمليات.");
-    refreshTimoActivityPanel();
-    if (completed !== actions.length) showNotice("توقفت مجموعة العمليات بعد تنفيذ " + completed + " من " + actions.length + ". راجع سجل نشاط تيمو.", true);
-    return completed === actions.length;
-  }
-  try {
-    const result = await executeAIActionSingle(action);
-    appendAIActivity(action.name, result === false ? "cancelled" : "completed", result === false ? "لم يتم إكمال العملية." : "تم تنفيذ العملية.");
-    refreshTimoActivityPanel();
-    return result;
-  } catch (error) {
-    appendAIActivity(action.name, "failed", error.message || "فشلت العملية.");
-    refreshTimoActivityPanel();
-    throw error;
-  }
-}
-
-async function executeAIActionSingle(action, options = {}) {
-  if (!action || typeof action !== "object" || typeof action.name !== "string" || !action.args || typeof action.args !== "object") {
-    throw new Error("وصل أمر غير صالح من المساعد.");
-  }
-
-  const args = action.args;
-  if (action.name === "set_lecture_status") {
-    const lecture = getRecord("lecture", args.lectureId);
-    if (!lecture) throw new Error("لم أجد المحاضرة المطلوبة.");
-    if (!["notStarted", "needsReview", "mastered"].includes(args.status)) throw new Error("حالة المحاضرة المطلوبة غير صالحة.");
-    const label = LECTURE_STATUSES.find((item) => item.id === args.status)?.label || args.status;
-    return runMutation(
-      () => updateLecture({ ...lecture, status: args.status, updatedAt: new Date().toISOString() }),
-      `تم تحديث «${lecture.title}» إلى «${label}».`
-    );
-  }
-
-  if (action.name === "set_subject_grade") {
-    const subject = getSubject(args.subjectId);
-    if (!subject) throw new Error("لم أجد المادة المطلوبة.");
-    if (!["theoryGrade", "practicalGrade"].includes(args.gradeType)) throw new Error("نوع الدرجة غير صالح.");
-    const grade = args.value === null || args.value === "" ? null : Number(args.value);
-    if (grade !== null && (!Number.isFinite(grade) || grade < 0)) throw new Error("يجب أن تكون الدرجة رقماً يساوي صفراً أو أكثر.");
-    const updated = { ...subject, updatedAt: new Date().toISOString() };
-    if (grade === null) delete updated[args.gradeType];
-    else updated[args.gradeType] = grade;
-    const label = args.gradeType === "theoryGrade" ? "النظرية" : "العملية";
-    return runMutation(() => updateSubject(updated), `تم حفظ الدرجة ${label} لمادة «${subject.name}».`);
-  }
-
-  if (action.name === "delete_subject") {
-    const subject = getSubject(args.subjectId);
-    if (!subject) throw new Error("لم أجد المادة المطلوبة.");
-    const lectures = getSubjectLectures(subject.id, state.lectures).length;
-    const exams = state.appointments.filter((item) => item.subjectId === subject.id).length;
-    const grades = state.grades.filter((item) => item.subjectId === subject.id).length;
-    const courseFiles = state.subjectCourseAttachments.filter((item) => item.subjectId === subject.id).length;
-    const confirmed = options.confirmed === true || confirm(
-      `تأكيد حذف المادة «${subject.name}»؟\n\nسيتم حذف ${lectures} محاضرة، و${exams} موعد/امتحان، و${grades} تقييماً، و${courseFiles} ملف دورة، إضافةً إلى مرفقات المحاضرات وبيانات المادة.\n\nلا يمكن التراجع عن هذا الإجراء.`
-    );
-    if (!confirmed) {
-      renderAICommandResult("تم إلغاء الحذف", "لم يتم إجراء أي تغيير.");
-      return false;
-    }
-    return runMutation(() => deleteSubject(subject.id), `تم حذف مادة «${subject.name}» وجميع سجلاتها وملفاتها المرتبطة.`, "");
-  }
-
-  if (action.name === "add_exam") {
-    const subject = getSubject(args.subjectId);
-    if (!subject) throw new Error("لم أجد المادة المرتبطة بالامتحان.");
-    if (!["theoryExam", "practicalExam"].includes(args.kind)) throw new Error("نوع الامتحان غير صالح.");
-    if (typeof args.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(args.date) || Number.isNaN(Date.parse(`${args.date}T00:00:00`)) || new Date(`${args.date}T00:00:00`).toISOString().slice(0, 10) !== args.date) throw new Error("تاريخ الامتحان غير صالح أو غير محدد.");
-    if (args.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(args.time)) throw new Error("وقت الامتحان غير صالح.");
-    if (state.appointments.some((item) => item.subjectId === subject.id && appointmentType(item) === args.kind && item.date)) {
-      throw new Error("يوجد امتحان مسجل من النوع نفسه لهذه المادة. عدّله من الجدول بدلاً من إضافة نسخة مكررة.");
-    }
-    const emptyTemplate = state.appointments.find((item) => item.subjectId === subject.id && appointmentType(item) === args.kind && !item.date);
-    const record = {
-      ...(emptyTemplate || {}),
-      id: emptyTemplate?.id || makeId(),
-      kind: args.kind,
-      subjectId: subject.id,
-      title: args.kind === "theoryExam" ? "الامتحان النظري" : "الامتحان العملي",
-      date: args.date,
-      time: typeof args.time === "string" ? args.time : "",
-      location: typeof args.location === "string" ? args.location.slice(0, 120) : "",
-      details: typeof args.details === "string" ? args.details.slice(0, 500) : "",
-      createdAt: emptyTemplate?.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-    const save = emptyTemplate ? updateAppointment : addAppointment;
-    return runMutation(() => save(record), `تمت إضافة موعد ${record.title} لمادة «${subject.name}».`);
-  }
-
-  if (action.name === "add_lecture") {
-    const subject = getSubject(args.subjectId);
-    const title = typeof args.title === "string" ? args.title.trim() : "";
-    if (!subject) throw new Error("لم أجد المادة المطلوبة لإضافة المحاضرة.");
-    if (!title || title.length > 120) throw new Error("عنوان المحاضرة مطلوب وبحد أقصى 120 حرفاً.");
-    if (!["theory", "practical"].includes(args.type)) throw new Error("نوع المحاضرة غير صالح.");
-    if (!["doctor", "library"].includes(args.source || "doctor")) throw new Error("مصدر المحاضرة غير صالح.");
-    if (!["notStarted", "needsReview", "mastered"].includes(args.status || "notStarted")) throw new Error("حالة المحاضرة غير صالحة.");
-    if (state.lectures.some((item) => item.subjectId === subject.id && item.title.trim() === title)) throw new Error("توجد محاضرة بالعنوان نفسه ضمن هذه المادة.");
-    const now = new Date().toISOString();
-    const record = { id: makeId(), subjectId: subject.id, title, type: args.type, source: args.source || "doctor", status: args.status || "notStarted", description: "", createdAt: now, updatedAt: now };
-    return runMutation(() => addLecture(record), "تمت إضافة «" + title + "» إلى مادة «" + subject.name + "».");
-  }
-
-  if (action.name === "delete_lecture") {
-    const lecture = getRecord("lecture", args.lectureId);
-    if (!lecture) throw new Error("لم أجد المحاضرة المطلوبة.");
-    if (options.confirmed !== true && !confirm("حذف المحاضرة «" + lecture.title + "»؟ سيتم حذف مرفقها والنص المستخرج المرتبط بها أيضاً.")) {
-      renderAICommandResult("تم إلغاء الحذف", "لم يتم إجراء أي تغيير.");
-      return false;
-    }
-    return runMutation(() => deleteLecture(lecture.id), "تم حذف المحاضرة «" + lecture.title + "» وملفاتها المرتبطة.");
-  }
-
-  if (action.name === "update_exam") {
-    const appointment = getRecord("appointment", args.appointmentId);
-    if (!appointment || appointmentType(appointment) === "personal") throw new Error("لم أجد الامتحان المطلوب.");
-    const date = typeof args.date === "string" ? args.date : appointment.date;
-    const time = typeof args.time === "string" ? args.time : appointment.time || "";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + "T00:00:00"))) throw new Error("تاريخ الامتحان غير صالح.");
-    if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("وقت الامتحان غير صالح.");
-    const updated = { ...appointment, date, time, location: typeof args.location === "string" ? args.location.slice(0, 120) : appointment.location || "", details: typeof args.details === "string" ? args.details.slice(0, 500) : appointment.details || "", updatedAt: new Date().toISOString() };
-    return runMutation(() => updateAppointment(updated), "تم تحديث موعد " + appointmentTitle(updated) + ".");
-  }
-
-  if (action.name === "delete_exam") {
-    const appointment = getRecord("appointment", args.appointmentId);
-    if (!appointment || appointmentType(appointment) === "personal") throw new Error("لم أجد الامتحان المطلوب.");
-    if (options.confirmed !== true && !confirm("حذف موعد " + appointmentTitle(appointment) + "؟")) {
-      renderAICommandResult("تم إلغاء الحذف", "لم يتم إجراء أي تغيير.");
-      return false;
-    }
-    return runMutation(() => deleteAppointment(appointment.id), "تم حذف موعد الامتحان.");
-  }
-  throw new Error("هذا النوع من العمليات غير مسموح به حالياً.");
-}
-
-async function handleAICommand(event) {
-  event.preventDefault();
-  const input = document.querySelector("#command-input");
-  const submitButton = document.querySelector("#command-form button[type=submit]");
-  const question = input?.value.trim() || "";
-  if (!question || input?.disabled) return;
-  appendChatMessage("user", question); input.value = ""; input.disabled = true; if (submitButton) submitButton.disabled = true;
-  const pending = document.createElement("article"); pending.className = "chat-message chat-message-assistant chat-pending"; pending.innerHTML = `${timoAvatarMarkup()}<div class="chat-bubble"><span class="chat-speaker">المساعد الذكي</span><p>عم فكّر بالطلب...</p></div>`;
-  document.querySelector("#chat-messages")?.append(pending);
-  try { const context = await buildAIContext(question); const result = await askStudyFlowAI(question, context); pending.remove(); if (result.type === "answer") renderAICommandResult("المساعد الذكي", result.answer); else if (result.type === "clarification") renderAICommandResult("المساعد الذكي", result.question); else if (result.type === "action") { if (typeof result.message === "string" && result.message.trim()) renderAICommandResult("المساعد الذكي", result.message); await executeAIAction(result.action); } else throw new Error("نوع الاستجابة من المساعد غير معروف."); }
-  catch (error) { pending.remove(); renderAICommandResult("المساعد الذكي", error.message || "حدث خطأ غير متوقع.", true); }
-  finally { if (submitButton) submitButton.disabled = false; if (input) { input.disabled = false; input.focus(); } }
-}
-
-document.addEventListener("submit", (event) => { if (event.target?.id === "command-form") void handleAICommand(event); });
-
-document.addEventListener("keydown", (event) => {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-    event.preventDefault();
-    navigateTo("timo");
-    renderApp();
-    document.querySelector("#command-input")?.focus();
-  }
 });
 
 form.addEventListener("submit", async (event) => {
