@@ -600,13 +600,27 @@ function renderLectureCard(lecture) {
 
 function renderLectureSection(subjectId, section) {
   const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === section.type && lectureSource(lecture) === section.source);
-  const mastered = lectures.filter((lecture) => lecture.status === "mastered").length;
-  const cards = lectures.map(renderLectureCard).join("");
   return `<section class="lecture-section lecture-section-${section.id} section-accent-${section.color}" aria-labelledby="${section.id}-heading">
-    <div class="section-heading compact-heading lecture-section-heading"><button class="lecture-section-toggle" type="button" data-action="toggle-lecture-section" data-section-id="${section.id}" aria-expanded="false"><span class="section-type-icon">${iconLecture(section.type)}</span><span class="lecture-section-copy"><h2 id="${section.id}-heading">${section.label}</h2><span class="section-description">${numberText(lectures.length)} محاضرات</span></span><span class="lecture-section-chevron" aria-hidden="true">⌄</span></button>
+    <div class="section-heading compact-heading lecture-section-heading"><button class="lecture-section-toggle" type="button" data-action="toggle-lecture-section" data-section-id="${section.id}" data-subject-id="${escapeHTML(subjectId)}" aria-expanded="false"><span class="section-type-icon">${iconLecture(section.type)}</span><span class="lecture-section-copy"><h2 id="${section.id}-heading">${section.label}</h2><span class="section-description">${numberText(lectures.length)} محاضرات</span></span><span class="lecture-section-chevron" aria-hidden="true">⌄</span></button>
       <button class="button button-small button-secondary" type="button" data-action="add-lecture" data-type="${section.type}" data-source="${section.source}" data-subject-id="${escapeHTML(subjectId)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button></div>
-    <div class="lecture-section-content" hidden>${lectures.length ? `<div class="lecture-grid">${cards}</div>` : `<div class="category-empty"><p>لا توجد محاضرات في هذا القسم بعد.</p><button class="text-button" type="button" data-action="add-lecture" data-type="${section.type}" data-source="${section.source}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة</button>`}</div></div>
+    <div class="lecture-section-content" data-lazy-section="${section.id}" data-subject-id="${escapeHTML(subjectId)}" hidden></div>
   </section>`;
+}
+
+function renderLectureSectionContent(subjectId, sectionId) {
+  const section = LECTURE_SECTIONS.find((item) => item.id === sectionId);
+  if (!section) return "";
+  const lectures = getSubjectLectures(subjectId, state.lectures)
+    .filter((lecture) => lecture.type === section.type && lectureSource(lecture) === section.source);
+  return lectures.length
+    ? `<div class="lecture-grid">${lectures.map(renderLectureCard).join("")}</div>`
+    : `<div class="category-empty"><p>لا توجد محاضرات في هذا القسم بعد.</p><button class="text-button" type="button" data-action="add-lecture" data-type="${section.type}" data-source="${section.source}" data-subject-id="${escapeHTML(subjectId)}">إضافة محاضرة</button></div>`;
+}
+
+function ensureLectureSectionRendered(content, subjectId, sectionId) {
+  if (!content || content.dataset.loaded === "true") return;
+  content.innerHTML = renderLectureSectionContent(subjectId, sectionId);
+  content.dataset.loaded = "true";
 }
 
 function renderPdfExportType(subjectId, type) {
@@ -756,6 +770,7 @@ function restoreExpandedLectureSections(sectionIds) {
     const content = section?.querySelector(".lecture-section-content");
     const toggle = section?.querySelector(".lecture-section-toggle");
     if (!section || !content || !toggle) return;
+    ensureLectureSectionRendered(content, toggle.dataset.subjectId || getCurrentSubjectId(), sectionId);
     content.hidden = false;
     toggle.setAttribute("aria-expanded", "true");
     section.classList.add("is-expanded");
@@ -1515,6 +1530,7 @@ document.addEventListener("click", async (event) => {
     const content = button.closest(".lecture-section")?.querySelector(".lecture-section-content");
     if (!content) return;
     const expanded = !content.hidden;
+    if (!expanded) ensureLectureSectionRendered(content, button.dataset.subjectId || getCurrentSubjectId(), button.dataset.sectionId);
     content.hidden = expanded;
     button.setAttribute("aria-expanded", String(!expanded));
     button.closest(".lecture-section")?.classList.toggle("is-expanded", !expanded);
