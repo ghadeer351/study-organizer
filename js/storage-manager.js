@@ -1,4 +1,4 @@
-import { openDatabase, getLectureAttachments, getSubjectCourseAttachments } from "../storage.js";
+import { openDatabase, getLectureAttachments, getSubjectCourseAttachments } from "./storage.js";
 
 function formatBytes(value) {
   if (!Number.isFinite(value) || value < 0) return "غير معروف";
