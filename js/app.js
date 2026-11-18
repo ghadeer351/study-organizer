@@ -611,10 +611,18 @@ function renderLectureSection(subjectId, section) {
 
 function renderPdfExportType(subjectId, type) {
   const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === type);
-  const attachments = lectures.filter((lecture) => state.attachments.some((item) => item.lectureId === lecture.id));
   const label = type === "theory" ? "نظرية" : "عملية";
+  const countOptions = lectures.map((lecture, index) => `<option value="${index + 1}">أول ${numberText(index + 1)} محاضرة</option>`).join("");
   return `<div class="pdf-export-action">
-    <button class="button button-secondary" type="button" data-action="export-lecture-pdfs" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}">دمج المحاضرات ${label} PDF</button>
+    <button class="button button-secondary" type="button" data-action="toggle-export-selection" data-type="${type}" aria-expanded="false" aria-controls="export-selection-${type}">دمج المحاضرات ${label} PDF</button>
+    <div class="pdf-export-selection" id="export-selection-${type}" hidden>
+      <label for="export-count-${type}">عدد المحاضرات المراد دمجها</label>
+      <select id="export-count-${type}" data-export-count="${type}" ${lectures.length ? "" : "disabled"}>
+        <option value="all">كل المحاضرات (${numberText(lectures.length)})</option>
+        ${countOptions}
+      </select>
+      <button class="button button-primary button-small" type="button" data-action="export-lecture-pdfs" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}" ${lectures.length ? "" : "disabled"}>إنشاء الملف المدمج</button>
+    </div>
     <progress class="pdf-export-progress" data-export-progress="${type}" max="100" value="0" aria-label="تقدم تجهيز ملف PDF" hidden></progress>
     <p class="pdf-export-status" data-export-status="${type}" role="status" aria-live="polite"></p>
     <a class="pdf-export-download" data-export-download="${type}" hidden></a>
@@ -685,7 +693,7 @@ function renderApp() {
   pageContent.innerHTML = isSettings ? renderSettings()
     : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
   updateNavigation(Boolean(subject) && !isSchedule, isSettings);
-  if (subject && !isSchedule && !isSettings) refreshPdfExportSummaries(subject.id);
+  // PDF attachment inspection is deferred until the user starts a merge.
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
 }
 
@@ -1245,6 +1253,27 @@ function safePdfFileName(subjectName, type) {
   return `${safeName}_محاضرات_${type === "theory" ? "نظرية" : "عملية"}.pdf`;
 }
 
+let pdfLibraryPromise;
+
+function loadPdfLibrary() {
+  if (globalThis.PDFLib?.PDFDocument) return Promise.resolve(globalThis.PDFLib);
+  if (!pdfLibraryPromise) {
+    pdfLibraryPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = new URL("./vendor/pdf-lib.min.js", import.meta.url).href;
+      script.onload = () => globalThis.PDFLib?.PDFDocument
+        ? resolve(globalThis.PDFLib)
+        : reject(new Error("تعذّر تحميل مكتبة PDF."));
+      script.onerror = () => {
+        pdfLibraryPromise = null;
+        reject(new Error("تعذّر تحميل مكتبة PDF. تحقق من الاتصال ثم حاول مجدداً."));
+      };
+      document.head.append(script);
+    });
+  }
+  return pdfLibraryPromise;
+}
+
 async function exportSubjectLecturesPdf(subjectId, type) {
   if (pdfExportInProgress) return;
   const subject = getSubject(subjectId);
@@ -1261,7 +1290,12 @@ async function exportSubjectLecturesPdf(subjectId, type) {
     return;
   }
 
-  const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === type);
+  const allLectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === type);
+  const countSelect = pageContent.querySelector(`[data-export-count="${type}"]`);
+  const selectedCount = countSelect?.value === "all" ? allLectures.length : Number(countSelect?.value);
+  const lectures = Number.isInteger(selectedCount) && selectedCount > 0
+    ? allLectures.slice(0, selectedCount)
+    : allLectures;
   const attachments = lectures
     .map((lecture) => ({ lecture, metadata: state.attachments.find((item) => item.lectureId === lecture.id) }))
     .filter((item) => item.metadata);
@@ -1283,8 +1317,7 @@ async function exportSubjectLecturesPdf(subjectId, type) {
   let includedCount = 0;
 
   try {
-    const { PDFDocument } = globalThis.PDFLib || {};
-    if (!PDFDocument) throw new Error("مكتبة إنشاء ملفات PDF غير متاحة. أعد تحميل الصفحة وحاول مرة أخرى.");
+    const { PDFDocument } = await loadPdfLibrary();
     merged = await PDFDocument.create();
 
     for (let index = 0; index < attachments.length; index += 1) {
@@ -1434,6 +1467,13 @@ document.addEventListener("click", async (event) => {
   }
   else if (action === "open-lecture-file") openLectureFile(id);
   else if (action === "download-lecture-file") downloadLectureFile(id);
+  else if (action === "toggle-export-selection") {
+    const panel = button.parentElement?.querySelector(".pdf-export-selection");
+    if (panel) {
+      panel.hidden = !panel.hidden;
+      button.setAttribute("aria-expanded", String(!panel.hidden));
+    }
+  }
   else if (action === "export-lecture-pdfs") exportSubjectLecturesPdf(subjectId, type);
   else if (action === "add-subject") openRecordDialog("subject");
   else if (action === "add-appointment") openRecordDialog("appointment", {}, subjectId);
