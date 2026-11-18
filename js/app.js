@@ -626,7 +626,7 @@ function ensureLectureSectionRendered(content, subjectId, sectionId) {
 function renderPdfExportType(subjectId, type) {
   const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === type);
   const label = type === "theory" ? "نظرية" : "عملية";
-  const selectionOptions = lectures.map((lecture, index) => `<label class="pdf-lecture-choice"><input type="checkbox" data-export-lecture="${type}" value="${escapeHTML(lecture.id)}" checked><span>${numberText(index + 1)}</span><small>${escapeHTML(lecture.title || `محاضرة ${index + 1}`)}</small></label>`).join("");
+  const selectionOptions = lectures.map((lecture, index) => `<label class="pdf-lecture-choice"><input type="checkbox" data-export-lecture="${type}" value="${escapeHTML(lecture.id)}"><span>${numberText(index + 1)}</span><small>${escapeHTML(lecture.title || `محاضرة ${index + 1}`)}</small></label>`).join("");
   return `<div class="pdf-export-action">
     <button class="button button-secondary" type="button" data-action="toggle-export-selection" data-type="${type}" aria-expanded="false" aria-controls="export-selection-${type}">دمج المحاضرات ${label} PDF</button>
     <div class="pdf-export-selection" id="export-selection-${type}" hidden>
