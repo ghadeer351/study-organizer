@@ -630,7 +630,7 @@ function renderPdfExportType(subjectId, type) {
   return `<div class="pdf-export-action">
     <button class="button button-secondary" type="button" data-action="toggle-export-selection" data-type="${type}" aria-expanded="false" aria-controls="export-selection-${type}">دمج المحاضرات ${label} PDF</button>
     <div class="pdf-export-selection" id="export-selection-${type}" hidden>
-      <p class="pdf-export-hint">حدد المحاضرات التي تريد دمجها، ويمكنك اختيار أي ترتيب من القائمة.</p>
+      <p class="pdf-export-hint">حدد المحاضرات التي تريد دمجها، حتى لو كانت متفرقة.</p>
       <div class="pdf-lecture-choices" role="group" aria-label="اختيار المحاضرات ${label}">
         ${selectionOptions || '<p>لا توجد محاضرات من هذا النوع.</p>'}
       </div>
