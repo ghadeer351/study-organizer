@@ -589,6 +589,10 @@ body { font-size: 1rem; }
 .pdf-export-section h2 { color: var(--text-secondary); font-size: 0.9rem; font-weight: 700; }
 .pdf-export-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
 .pdf-export-action { min-width: 0; }
+.pdf-export-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.65rem; }
+.pdf-export-selection label { color: var(--text-secondary); font-size: 0.8rem; }
+.pdf-export-selection select { min-height: 2.2rem; max-width: 100%; padding: 0.3rem 0.55rem; border: 1px solid var(--border); border-radius: 0.55rem; background: var(--surface); color: var(--text); }
+.pdf-export-selection[hidden] { display: none; }
 .pdf-export-action .button { min-height: 2.2rem; padding: 0.35rem 0.7rem; border-color: var(--border-subtle); background: transparent; color: var(--text-secondary); font-size: 0.78rem; font-weight: 600; }
 .pdf-export-action .button:hover { border-color: var(--border); background: var(--surface-raised); color: var(--text); }
 .pdf-export-progress { width: 100%; height: 0.3rem; accent-color: var(--blue); }
