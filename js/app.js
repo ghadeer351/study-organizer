@@ -626,16 +626,19 @@ function ensureLectureSectionRendered(content, subjectId, sectionId) {
 function renderPdfExportType(subjectId, type) {
   const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === type);
   const label = type === "theory" ? "نظرية" : "عملية";
-  const countOptions = lectures.map((lecture, index) => `<option value="${index + 1}">أول ${numberText(index + 1)} محاضرة</option>`).join("");
+  const selectionOptions = lectures.map((lecture, index) => `<label class="pdf-lecture-choice"><input type="checkbox" data-export-lecture="${type}" value="${escapeHTML(lecture.id)}" checked><span>${numberText(index + 1)}</span><small>${escapeHTML(lecture.title || `محاضرة ${index + 1}`)}</small></label>`).join("");
   return `<div class="pdf-export-action">
     <button class="button button-secondary" type="button" data-action="toggle-export-selection" data-type="${type}" aria-expanded="false" aria-controls="export-selection-${type}">دمج المحاضرات ${label} PDF</button>
     <div class="pdf-export-selection" id="export-selection-${type}" hidden>
-      <label for="export-count-${type}">عدد المحاضرات المراد دمجها</label>
-      <select id="export-count-${type}" data-export-count="${type}" ${lectures.length ? "" : "disabled"}>
-        <option value="all">كل المحاضرات (${numberText(lectures.length)})</option>
-        ${countOptions}
-      </select>
-      <button class="button button-primary button-small" type="button" data-action="export-lecture-pdfs" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}" ${lectures.length ? "" : "disabled"}>إنشاء الملف المدمج</button>
+      <p class="pdf-export-hint">حدد المحاضرات التي تريد دمجها، ويمكنك اختيار أي ترتيب من القائمة.</p>
+      <div class="pdf-lecture-choices" role="group" aria-label="اختيار المحاضرات ${label}">
+        ${selectionOptions || '<p>لا توجد محاضرات من هذا النوع.</p>'}
+      </div>
+      <div class="pdf-export-selection-actions">
+        <button class="text-button" type="button" data-action="select-all-export-lectures" data-type="${type}" ${lectures.length ? "" : "disabled"}>تحديد الكل</button>
+        <button class="text-button" type="button" data-action="clear-export-lectures" data-type="${type}" ${lectures.length ? "" : "disabled"}>إلغاء التحديد</button>
+        <button class="button button-primary button-small" type="button" data-action="export-lecture-pdfs" data-type="${type}" data-subject-id="${escapeHTML(subjectId)}" ${lectures.length ? "" : "disabled"}>إنشاء الملف المدمج</button>
+      </div>
     </div>
     <progress class="pdf-export-progress" data-export-progress="${type}" max="100" value="0" aria-label="تقدم تجهيز ملف PDF" hidden></progress>
     <p class="pdf-export-status" data-export-status="${type}" role="status" aria-live="polite"></p>
@@ -1306,11 +1309,13 @@ async function exportSubjectLecturesPdf(subjectId, type) {
   }
 
   const allLectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === type);
-  const countSelect = pageContent.querySelector(`[data-export-count="${type}"]`);
-  const selectedCount = countSelect?.value === "all" ? allLectures.length : Number(countSelect?.value);
-  const lectures = Number.isInteger(selectedCount) && selectedCount > 0
-    ? allLectures.slice(0, selectedCount)
-    : allLectures;
+  const selectedIds = new Set([...pageContent.querySelectorAll(`[data-export-lecture="${type}"]:checked`)].map((input) => input.value));
+  const lectures = allLectures.filter((lecture) => selectedIds.has(lecture.id));
+  if (!lectures.length) {
+    status.textContent = "حدد محاضرة واحدة على الأقل قبل إنشاء الملف.";
+    showNotice("لم تحدد أي محاضرة للدمج.", true);
+    return;
+  }
   const attachments = lectures
     .map((lecture) => ({ lecture, metadata: state.attachments.find((item) => item.lectureId === lecture.id) }))
     .filter((item) => item.metadata);
@@ -1488,6 +1493,9 @@ document.addEventListener("click", async (event) => {
       panel.hidden = !panel.hidden;
       button.setAttribute("aria-expanded", String(!panel.hidden));
     }
+  }
+  else if (action === "select-all-export-lectures" || action === "clear-export-lectures") {
+    pageContent.querySelectorAll(`[data-export-lecture="${type}"]`).forEach((input) => { input.checked = action === "select-all-export-lectures"; });
   }
   else if (action === "export-lecture-pdfs") exportSubjectLecturesPdf(subjectId, type);
   else if (action === "add-subject") openRecordDialog("subject");
