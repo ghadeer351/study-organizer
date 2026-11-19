@@ -23,6 +23,11 @@ const STORE_NAMES_BY_VERSION = {
     "legacyRecords",
     "appointments",
     "lectureContents"
+  ],
+  10: [
+    "subjects", "lectures", "grades", "attachments", "subjectCourseAttachments",
+    "subjectCourseFiles", "settings", "legacyRecords", "appointments",
+    "lectureContents", "secondaryAttachments"
   ]
 };
 
