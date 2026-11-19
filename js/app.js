@@ -1569,7 +1569,7 @@ document.addEventListener("click", async (event) => {
   else if (action === "close-dialog") closeDialog();
   else if (action === "manage-secondary-files") void openSecondaryFilesDialog(id);
   else if (action === "close-secondary-files") secondaryFilesDialog?.close();
-  else if (action === "add-secondary-files") pageContent.querySelector("#secondary-files-picker")?.click();
+  else if (action === "add-secondary-files") document.querySelector("#secondary-files-picker")?.click();
   else if (action === "open-secondary-file") void openSecondaryLectureFile(id);
   else if (action === "download-secondary-file") void downloadSecondaryLectureFile(id);
   else if (action === "rename-secondary-file") void renameSecondaryFile(id);
