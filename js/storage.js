@@ -1,5 +1,5 @@
 const DATABASE_NAME = "StudyFlowDB";
-const DATABASE_VERSION = 9;
+const DATABASE_VERSION = 10;
 
 const STORES = {
   subjects: "subjects",
@@ -11,7 +11,8 @@ const STORES = {
   settings: "settings",
   legacyRecords: "legacyRecords",
   appointments: "appointments",
-  lectureContents: "lectureContents"
+  lectureContents: "lectureContents",
+  secondaryAttachments: "secondaryAttachments"
 };
 
 const LECTURE_STATUSES = new Set(["notStarted", "needsReview", "mastered"]);
@@ -198,6 +199,8 @@ export function openDatabase() {
       const legacyRecords = createStore(db, transaction, STORES.legacyRecords);
       const appointments = createStore(db, transaction, STORES.appointments);
       const lectureContents = createStore(db, transaction, STORES.lectureContents, { keyPath: "lectureId" });
+      const secondaryAttachments = createStore(db, transaction, STORES.secondaryAttachments);
+      createIndex(secondaryAttachments, "lectureId", "lectureId");
       createIndex(lectures, "subjectId", "subjectId");
       createIndex(lectures, "type", "type");
       createIndex(lectures, "status", "status");
@@ -214,6 +217,7 @@ export function openDatabase() {
       if (event.oldVersion < 6) migrateInProgressLectures(lectures, transaction);
       if (event.oldVersion < 7) migrateAppointments(transaction.objectStore(STORES.subjects), appointments, transaction);
       if (event.oldVersion < 8) migrateCourseFiles(transaction.objectStore(STORES.subjectCourseAttachments), subjectCourseFiles, transaction);
+      // Version 10 adds an independent store; existing primary attachments are untouched.
     };
 
     request.onblocked = () => {
@@ -348,7 +352,7 @@ export function deleteSubject(id) {
     return Promise.reject(new StorageError("تعذّر حذف المادة: المعرّف غير صالح."));
   }
   return transact(
-    [STORES.subjects, STORES.lectures, STORES.grades, STORES.attachments, STORES.subjectCourseAttachments, STORES.subjectCourseFiles, STORES.appointments, STORES.lectureContents],
+    [STORES.subjects, STORES.lectures, STORES.grades, STORES.attachments, STORES.subjectCourseAttachments, STORES.subjectCourseFiles, STORES.appointments, STORES.lectureContents, STORES.secondaryAttachments],
     "readwrite",
     "تعذّر حذف المادة وسجلاتها المرتبطة.",
     (transaction) => {
@@ -359,6 +363,8 @@ export function deleteSubject(id) {
             if (storeName === STORES.lectures) {
               transaction.objectStore(STORES.attachments).delete(cursorRequest.result.value.id);
               transaction.objectStore(STORES.lectureContents).delete(cursorRequest.result.value.id);
+              const secondaryCursor = transaction.objectStore(STORES.secondaryAttachments).index("lectureId").openCursor(cursorRequest.result.value.id);
+              secondaryCursor.onsuccess = () => { if (secondaryCursor.result) { secondaryCursor.result.delete(); secondaryCursor.result.continue(); } };
             }
             cursorRequest.result.delete();
             cursorRequest.result.continue();
@@ -542,16 +548,67 @@ export function deleteLecture(id) {
     return Promise.reject(new StorageError("تعذّر حذف المحاضرة: المعرّف غير صالح."));
   }
   return transact(
-    [STORES.lectures, STORES.attachments, STORES.lectureContents],
+    [STORES.lectures, STORES.attachments, STORES.lectureContents, STORES.secondaryAttachments],
     "readwrite",
-    "تعذّر حذف المحاضرة وملفها المرفق.",
+    "تعذّر حذف المحاضرة ومرفقاتها.",
     (transaction) => {
       transaction.objectStore(STORES.lectures).delete(id);
       transaction.objectStore(STORES.attachments).delete(id);
       transaction.objectStore(STORES.lectureContents).delete(id);
+      const secondary = transaction.objectStore(STORES.secondaryAttachments).index("lectureId").openCursor(id);
+      secondary.onsuccess = () => { if (secondary.result) { secondary.result.delete(); secondary.result.continue(); } };
     }
   );
 }
+
+
+
+export function getSecondaryLectureAttachments(lectureId) {
+  return transact([STORES.secondaryAttachments], "readonly", "تعذّر تحميل الملفات الثانوية للمحاضرة.", (transaction, setResult) => {
+    const request = transaction.objectStore(STORES.secondaryAttachments).index("lectureId").getAll(lectureId);
+    request.onsuccess = () => setResult(request.result.map(({ blob, ...metadata }) => metadata));
+  });
+}
+
+export const getSecondaryLectureAttachment = (id) => getById(STORES.secondaryAttachments, id);
+
+export function addSecondaryLectureAttachments(lectureId, files) {
+  if (typeof lectureId !== "string" || !lectureId || !Array.isArray(files) || !files.length) {
+    return Promise.reject(new StorageError("اختر ملفاً واحداً على الأقل للمحاضرة."));
+  }
+  for (const file of files) {
+    const invalid = validateAttachment(file);
+    if (invalid) return invalid;
+  }
+  return transact([STORES.lectures, STORES.secondaryAttachments], "readwrite", "تعذّر حفظ الملفات الثانوية للمحاضرة.", (transaction, setResult) => {
+    const lookup = transaction.objectStore(STORES.lectures).get(lectureId);
+    lookup.onsuccess = () => {
+      if (!lookup.result) { transaction.abort(); return; }
+      const store = transaction.objectStore(STORES.secondaryAttachments);
+      for (const file of files) {
+        const record = makeAttachmentRecord(file);
+        store.add({ ...record, lectureId, displayName: "ملف ثانوي" });
+      }
+      setResult(lectureId);
+    };
+  });
+}
+
+export function renameSecondaryLectureAttachment(id, displayName) {
+  const name = typeof displayName === "string" ? displayName.trim().slice(0, 120) : "";
+  if (!id || !name) return Promise.reject(new StorageError("اكتب اسماً صالحاً للملف."));
+  return transact([STORES.secondaryAttachments], "readwrite", "تعذّر إعادة تسمية الملف الثانوي.", (transaction, setResult) => {
+    const store = transaction.objectStore(STORES.secondaryAttachments);
+    const lookup = store.get(id);
+    lookup.onsuccess = () => {
+      if (!lookup.result) { transaction.abort(); return; }
+      store.put({ ...lookup.result, displayName: name });
+      setResult(id);
+    };
+  });
+}
+
+export const deleteSecondaryLectureAttachment = (id) => remove(STORES.secondaryAttachments, id, "تعذّر حذف الملف الثانوي.");
 
 export function getLectureContent(lectureId) {
   return getById(STORES.lectureContents, lectureId);
