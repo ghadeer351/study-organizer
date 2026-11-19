@@ -563,9 +563,12 @@ export function deleteLecture(id) {
 
 
 
-export function getSecondaryLectureAttachments(lectureId) {
+export function getSecondaryLectureAttachments(lectureId = null) {
   return transact([STORES.secondaryAttachments], "readonly", "تعذّر تحميل الملفات الثانوية للمحاضرة.", (transaction, setResult) => {
-    const request = transaction.objectStore(STORES.secondaryAttachments).index("lectureId").getAll(lectureId);
+    const store = transaction.objectStore(STORES.secondaryAttachments);
+    const request = lectureId
+      ? store.index("lectureId").getAll(lectureId)
+      : store.getAll();
     request.onsuccess = () => setResult(request.result.map(({ blob, ...metadata }) => metadata));
   });
 }
