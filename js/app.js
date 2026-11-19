@@ -10,6 +10,11 @@ import {
   deleteSubject,
   getGrades,
   getLectureAttachment,
+  getSecondaryLectureAttachments,
+  getSecondaryLectureAttachment,
+  addSecondaryLectureAttachments,
+  renameSecondaryLectureAttachment,
+  deleteSecondaryLectureAttachment,
   clearLectureContents,
   getLectureAttachments,
   getLectures,
@@ -54,6 +59,7 @@ const state = {
   grades: [],
   appointments: [],
   attachments: [],
+  secondaryAttachments: [],
   subjectCourseAttachments: [],
   legacyRecords: [],
   importDirectoryName: "",
@@ -576,16 +582,18 @@ function renderLectureCard(lecture) {
   const next = getNextLectureStatus(status.id);
   const statusLabel = status.label;
   const attachment = state.attachments.find((item) => item.lectureId === lecture.id);
+  const secondaryCount = state.secondaryAttachments.filter((item) => item.lectureId === lecture.id).length;
   const source = lectureSource(lecture);
   return `<article class="lecture-card ${status.color} lecture-card-${source}-${lecture.type}" data-lecture-id="${escapeHTML(lecture.id)}">
     <div class="lecture-card-heading"><h3>${escapeHTML(lecture.title)}</h3>
+      <div class="lecture-card-tools"><button class="icon-button secondary-files-button" type="button" data-action="manage-secondary-files" data-id="${escapeHTML(lecture.id)}" aria-label="الملفات الثانوية" title="الملفات الثانوية${secondaryCount ? ` (${secondaryCount})` : ""}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12.5 14.5 6a4 4 0 0 1 5.7 5.7l-8.5 8.5a6 6 0 0 1-8.5-8.5l8.5-8.5"></path></svg>${secondaryCount ? `<span class="secondary-files-count">${numberText(secondaryCount)}</span>` : ""}</button>
       <details class="lecture-menu"><summary aria-label="خيارات المحاضرة ${escapeHTML(lecture.title)}"><span aria-hidden="true">⋮</span></summary>
         <div class="lecture-menu-items">
           ${attachment ? `<span class="lecture-menu-file-name" title="${escapeHTML(attachment.fileName)}">${escapeHTML(attachment.fileName)}</span><button type="button" data-action="open-lecture-file" data-id="${escapeHTML(lecture.id)}">فتح الملف</button><button type="button" data-action="download-lecture-file" data-id="${escapeHTML(lecture.id)}">تنزيل الملف</button>` : ""}
           <button type="button" data-action="edit-lecture" data-id="${escapeHTML(lecture.id)}">تعديل</button>
           <button class="danger-text" type="button" data-action="delete-lecture" data-id="${escapeHTML(lecture.id)}">حذف</button>
         </div>
-      </details>
+      </details></div>
     </div>
     <div class="lecture-card-meta">
       <button class="status-cycle ${status.color}" type="button" data-action="cycle-status" data-id="${escapeHTML(lecture.id)}" title="الحالة الحالية: ${status.label}. انقر للتغيير إلى: ${next.label}" aria-label="الحالة الحالية: ${status.label}. انقر للتغيير إلى: ${next.label}">${statusIcon(status.id)}<span>${statusLabel}</span></button>
@@ -750,6 +758,7 @@ async function loadData() {
   state.importRootHandle = importRoot?.kind === "directory" ? importRoot : null;
   state.importSupported = supportsFolderImport();
   state.attachments = attachments;
+  state.secondaryAttachments = (await Promise.all(lectures.map((lecture) => getSecondaryLectureAttachments(lecture.id)))).flat();
   state.subjectCourseAttachments = subjectCourseAttachments;
 }
 
@@ -969,6 +978,93 @@ async function runMutation(operation, successMessage, nextHash) {
 
 function closeDialog() {
   if (dialog.open) dialog.close();
+}
+
+
+let secondaryFilesDialog;
+let secondaryFilesLectureId = "";
+
+function getSecondaryFilesDialog() {
+  if (secondaryFilesDialog) return secondaryFilesDialog;
+  secondaryFilesDialog = document.createElement("dialog");
+  secondaryFilesDialog.className = "record-dialog secondary-files-dialog";
+  secondaryFilesDialog.setAttribute("aria-labelledby", "secondary-files-title");
+  document.body.append(secondaryFilesDialog);
+  secondaryFilesDialog.addEventListener("click", (event) => {
+    if (event.target === secondaryFilesDialog) secondaryFilesDialog.close();
+  });
+  secondaryFilesDialog.addEventListener("change", async (event) => {
+    if (event.target.id !== "secondary-files-picker" || !event.target.files?.length) return;
+    const files = [...event.target.files];
+    event.target.value = "";
+    try {
+      await addSecondaryLectureAttachments(secondaryFilesLectureId, files);
+      await loadData();
+      renderSecondaryFilesDialog();
+      renderApp();
+      showNotice("تمت إضافة " + numberText(files.length) + " ملفات ثانوية.");
+    } catch (error) { showNotice(error.message || "تعذّرت إضافة الملفات الثانوية.", true); }
+  });
+  return secondaryFilesDialog;
+}
+
+function renderSecondaryFilesDialog() {
+  if (!secondaryFilesDialog) return;
+  const lecture = getRecord("lecture", secondaryFilesLectureId);
+  if (!lecture) { secondaryFilesDialog.close(); return; }
+  const files = state.secondaryAttachments.filter((item) => item.lectureId === secondaryFilesLectureId);
+  const rows = files.map((file) => '<article class="secondary-file-row"><div class="secondary-file-info"><strong>' + escapeHTML(file.displayName || "ملف ثانوي") + '</strong><small>' + escapeHTML(file.fileName) + ' · ' + formatBytes(file.size || 0) + '</small></div><div class="secondary-file-actions"><button class="text-button" type="button" data-action="open-secondary-file" data-id="' + escapeHTML(file.id) + '">فتح</button><button class="text-button" type="button" data-action="download-secondary-file" data-id="' + escapeHTML(file.id) + '">تنزيل</button><button class="text-button" type="button" data-action="rename-secondary-file" data-id="' + escapeHTML(file.id) + '">إعادة تسمية</button><button class="text-button danger-text" type="button" data-action="delete-secondary-file" data-id="' + escapeHTML(file.id) + '">حذف</button></div></article>').join("");
+  secondaryFilesDialog.innerHTML = '<div class="dialog-heading"><h2 id="secondary-files-title">الملفات الثانوية — ' + escapeHTML(lecture.title) + '</h2><button class="icon-button" type="button" data-action="close-secondary-files" aria-label="إغلاق">×</button></div><p class="section-description">يمكنك إرفاق أكثر من ملف دون تغيير المرفق الأساسي للمحاضرة.</p><div class="secondary-files-list">' + (rows || '<div class="inline-empty">لا توجد ملفات ثانوية لهذه المحاضرة بعد.</div>') + '</div><div class="dialog-actions"><button class="button button-primary" type="button" data-action="add-secondary-files">+ إضافة ملفات</button><input id="secondary-files-picker" class="visually-hidden" type="file" multiple><button class="button button-secondary" type="button" data-action="close-secondary-files">إغلاق</button></div>';
+}
+
+async function openSecondaryFilesDialog(lectureId) {
+  if (!getRecord("lecture", lectureId)) return;
+  secondaryFilesLectureId = lectureId;
+  const element = getSecondaryFilesDialog();
+  renderSecondaryFilesDialog();
+  if (!element.open) element.showModal();
+}
+
+async function openSecondaryLectureFile(id) {
+  await openStoredFile(() => getSecondaryLectureAttachment(id), "جارٍ فتح الملف الثانوي", "لم يتم العثور على الملف الثانوي.", "تعذّر فتح الملف الثانوي.");
+}
+
+async function downloadSecondaryLectureFile(id) {
+  const file = await getSecondaryLectureAttachment(id);
+  if (!file?.blob) { showNotice("لم يتم العثور على الملف الثانوي.", true); return; }
+  const url = URL.createObjectURL(file.blob);
+  openedFileUrls.add(url);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = file.fileName;
+  anchor.click();
+  setTimeout(() => { openedFileUrls.delete(url); URL.revokeObjectURL(url); }, 60000);
+}
+
+async function renameSecondaryFile(id) {
+  const file = await getSecondaryLectureAttachment(id);
+  if (!file) return;
+  const name = prompt("الاسم المعروض للملف:", file.displayName || "ملف ثانوي");
+  if (name === null) return;
+  try {
+    await renameSecondaryLectureAttachment(id, name);
+    await loadData();
+    renderSecondaryFilesDialog();
+    renderApp();
+    showNotice("تم تحديث اسم الملف.");
+  } catch (error) { showNotice(error.message || "تعذّرت إعادة تسمية الملف.", true); }
+}
+
+async function deleteSecondaryFile(id) {
+  const file = await getSecondaryLectureAttachment(id);
+  if (!file || !confirm("حذف الملف «" + (file.displayName || file.fileName) + "»؟")) return;
+  try {
+    await deleteSecondaryLectureAttachment(id);
+    await loadData();
+    renderSecondaryFilesDialog();
+    renderApp();
+    showNotice("تم حذف الملف الثانوي.");
+  } catch (error) { showNotice(error.message || "تعذّر حذف الملف الثانوي.", true); }
 }
 
 function renderFolderImportReport(report) {
@@ -1471,6 +1567,13 @@ document.addEventListener("click", async (event) => {
   else if (action === "export-database-backup") downloadDatabaseBackup();
   else if (action === "choose-database-backup") pageContent.querySelector("[data-database-backup-file]")?.click();
   else if (action === "close-dialog") closeDialog();
+  else if (action === "manage-secondary-files") void openSecondaryFilesDialog(id);
+  else if (action === "close-secondary-files") secondaryFilesDialog?.close();
+  else if (action === "add-secondary-files") pageContent.querySelector("#secondary-files-picker")?.click();
+  else if (action === "open-secondary-file") void openSecondaryLectureFile(id);
+  else if (action === "download-secondary-file") void downloadSecondaryLectureFile(id);
+  else if (action === "rename-secondary-file") void renameSecondaryFile(id);
+  else if (action === "delete-secondary-file") void deleteSecondaryFile(id);
   else if (action === "choose-attachment") form.elements.namedItem("attachment")?.click();
   else if (action === "choose-subject-course-file") pageContent.querySelector(`[data-subject-course-file="${CSS.escape(subjectId)}"]`)?.click();
   else if (action === "open-subject-course-file") openSubjectCourseFile(subjectId, id);
