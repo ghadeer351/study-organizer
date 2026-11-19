@@ -758,7 +758,7 @@ async function loadData() {
   state.importRootHandle = importRoot?.kind === "directory" ? importRoot : null;
   state.importSupported = supportsFolderImport();
   state.attachments = attachments;
-  state.secondaryAttachments = (await Promise.all(lectures.map((lecture) => getSecondaryLectureAttachments(lecture.id)))).flat();
+  state.secondaryAttachments = await getSecondaryLectureAttachments();
   state.subjectCourseAttachments = subjectCourseAttachments;
 }
 
