@@ -983,6 +983,75 @@ function closeDialog() {
 
 let secondaryFilesDialog;
 let secondaryFilesLectureId = "";
+let voiceRecorder = null;
+let voiceRecorderStream = null;
+let voiceRecordingStartedAt = 0;
+let voiceRecordingTimer = null;
+
+function formatRecordingTime(milliseconds) {
+  const seconds = Math.floor(milliseconds / 1000);
+  return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+}
+
+async function saveVoiceNote(blob, mimeType) {
+  const extension = mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : "webm";
+  const file = new File([blob], "voice-note-" + new Date().toISOString().replace(/[:.]/g, "-") + "." + extension, {
+    type: mimeType || "audio/webm",
+    lastModified: Date.now()
+  });
+  await addSecondaryLectureAttachments(secondaryFilesLectureId, [file]);
+  await loadData();
+  renderSecondaryFilesDialog();
+  renderApp();
+  showNotice("تم حفظ التسجيل الصوتي ضمن مرفقات المحاضرة.");
+}
+
+async function startVoiceNoteRecording() {
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+    showNotice("تسجيل الصوت غير مدعوم في هذا المتصفح. يمكنك رفع تسجيل صوتي جاهز بدلاً من ذلك.", true);
+    return;
+  }
+  try {
+    voiceRecorderStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const preferredType = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported?.(type));
+    voiceRecorder = new MediaRecorder(voiceRecorderStream, preferredType ? { mimeType: preferredType } : undefined);
+    const chunks = [];
+    voiceRecorder.addEventListener("dataavailable", (event) => {
+      if (event.data?.size) chunks.push(event.data);
+    });
+    voiceRecorder.addEventListener("stop", async () => {
+      const mimeType = voiceRecorder?.mimeType || chunks[0]?.type || "audio/webm";
+      const blob = new Blob(chunks, { type: mimeType });
+      voiceRecorderStream?.getTracks().forEach((track) => track.stop());
+      voiceRecorderStream = null;
+      voiceRecorder = null;
+      clearInterval(voiceRecordingTimer);
+      voiceRecordingTimer = null;
+      try {
+        if (blob.size) await saveVoiceNote(blob, mimeType);
+        else showNotice("لم يتم التقاط صوت. حاول التسجيل مجدداً.", true);
+      } catch (error) { showNotice(error.message || "تعذّر حفظ التسجيل الصوتي.", true); }
+      if (secondaryFilesDialog?.open) renderSecondaryFilesDialog();
+    });
+    voiceRecorder.start();
+    voiceRecordingStartedAt = Date.now();
+    renderSecondaryFilesDialog();
+    voiceRecordingTimer = setInterval(() => {
+      const timer = secondaryFilesDialog?.querySelector("#voice-recording-time");
+      if (timer) timer.textContent = formatRecordingTime(Date.now() - voiceRecordingStartedAt);
+    }, 500);
+  } catch (error) {
+    voiceRecorderStream?.getTracks().forEach((track) => track.stop());
+    voiceRecorderStream = null;
+    showNotice(error.name === "NotAllowedError"
+      ? "لم يتم السماح باستخدام الميكروفون. فعّل إذن الميكروفون للموقع ثم حاول مجدداً."
+      : "تعذّر تشغيل الميكروفون. تأكد من توصيله ومنح المتصفح الإذن.", true);
+  }
+}
+
+function stopVoiceNoteRecording() {
+  if (voiceRecorder && voiceRecorder.state !== "inactive") voiceRecorder.stop();
+}
 
 function getSecondaryFilesDialog() {
   if (secondaryFilesDialog) return secondaryFilesDialog;
@@ -993,16 +1062,18 @@ function getSecondaryFilesDialog() {
   secondaryFilesDialog.addEventListener("click", (event) => {
     if (event.target === secondaryFilesDialog) secondaryFilesDialog.close();
   });
+  secondaryFilesDialog.addEventListener("close", stopVoiceNoteRecording);
   secondaryFilesDialog.addEventListener("change", async (event) => {
-    if (event.target.id !== "secondary-files-picker" || !event.target.files?.length) return;
-    const files = [...event.target.files];
-    event.target.value = "";
+    const picker = event.target;
+    if (!["secondary-files-picker", "secondary-audio-picker"].includes(picker.id) || !picker.files?.length) return;
+    const files = [...picker.files];
+    picker.value = "";
     try {
       await addSecondaryLectureAttachments(secondaryFilesLectureId, files);
       await loadData();
       renderSecondaryFilesDialog();
       renderApp();
-      showNotice("تمت إضافة " + numberText(files.length) + " ملفات ثانوية.");
+      showNotice("تمت إضافة " + numberText(files.length) + (picker.id === "secondary-audio-picker" ? " تسجيلات صوتية." : " ملفات ثانوية."));
     } catch (error) { showNotice(error.message || "تعذّرت إضافة الملفات الثانوية.", true); }
   });
   return secondaryFilesDialog;
@@ -1013,8 +1084,13 @@ function renderSecondaryFilesDialog() {
   const lecture = getRecord("lecture", secondaryFilesLectureId);
   if (!lecture) { secondaryFilesDialog.close(); return; }
   const files = state.secondaryAttachments.filter((item) => item.lectureId === secondaryFilesLectureId);
-  const rows = files.map((file) => '<article class="secondary-file-row"><div class="secondary-file-info"><strong>' + escapeHTML(file.displayName || "ملف ثانوي") + '</strong><small>' + escapeHTML(file.fileName) + ' · ' + formatBytes(file.size || 0) + '</small></div><div class="secondary-file-actions"><button class="text-button" type="button" data-action="open-secondary-file" data-id="' + escapeHTML(file.id) + '">فتح</button><button class="text-button" type="button" data-action="download-secondary-file" data-id="' + escapeHTML(file.id) + '">تنزيل</button><button class="text-button" type="button" data-action="rename-secondary-file" data-id="' + escapeHTML(file.id) + '">إعادة تسمية</button><button class="text-button danger-text" type="button" data-action="delete-secondary-file" data-id="' + escapeHTML(file.id) + '">حذف</button></div></article>').join("");
-  secondaryFilesDialog.innerHTML = '<div class="dialog-heading"><h2 id="secondary-files-title">الملفات الثانوية — ' + escapeHTML(lecture.title) + '</h2><button class="icon-button" type="button" data-action="close-secondary-files" aria-label="إغلاق">×</button></div><p class="section-description">يمكنك إرفاق أكثر من ملف دون تغيير المرفق الأساسي للمحاضرة.</p><div class="secondary-files-list">' + (rows || '<div class="inline-empty">لا توجد ملفات ثانوية لهذه المحاضرة بعد.</div>') + '</div><div class="dialog-actions"><button class="button button-primary" type="button" data-action="add-secondary-files">+ إضافة ملفات</button><input id="secondary-files-picker" class="visually-hidden" type="file" multiple><button class="button button-secondary" type="button" data-action="close-secondary-files">إغلاق</button></div>';
+  const rows = files.map((file) => {
+    const isAudio = String(file.mimeType || "").startsWith("audio/");
+    const displayName = file.displayName || (isAudio ? "تسجيل صوتي" : "ملف ثانوي");
+    return '<article class="secondary-file-row' + (isAudio ? ' secondary-file-audio' : '') + '"><div class="secondary-file-info"><strong>' + (isAudio ? '♫ ' : '') + escapeHTML(displayName) + '</strong><small>' + escapeHTML(file.fileName) + ' · ' + formatBytes(file.size || 0) + '</small></div><div class="secondary-file-actions"><button class="secondary-file-action" type="button" data-action="open-secondary-file" data-id="' + escapeHTML(file.id) + '">' + (isAudio ? "تشغيل" : "فتح") + '</button><button class="secondary-file-action" type="button" data-action="download-secondary-file" data-id="' + escapeHTML(file.id) + '">تنزيل</button><button class="secondary-file-action" type="button" data-action="rename-secondary-file" data-id="' + escapeHTML(file.id) + '">إعادة تسمية</button><button class="secondary-file-action secondary-file-action-danger" type="button" data-action="delete-secondary-file" data-id="' + escapeHTML(file.id) + '">حذف</button></div></article>';
+  }).join("");
+  const isRecording = Boolean(voiceRecorder && voiceRecorder.state === "recording");
+  secondaryFilesDialog.innerHTML = '<div class="dialog-heading"><h2 id="secondary-files-title">الملفات الثانوية — ' + escapeHTML(lecture.title) + '</h2><button class="icon-button" type="button" data-action="close-secondary-files" aria-label="إغلاق">×</button></div><p class="section-description">أرفق ملفات مساعدة أو سجّل ملاحظة صوتية مرتبطة بهذه المحاضرة.</p><div class="secondary-files-list">' + (rows || '<div class="inline-empty">لا توجد ملفات ثانوية لهذه المحاضرة بعد.</div>') + '</div><section class="secondary-files-add-panel"><div class="secondary-files-add-heading"><strong>إضافة مرفق</strong><span>ملفات أو تسجيل صوتي</span></div><div class="secondary-files-add-actions"><button class="button button-primary" type="button" data-action="add-secondary-files">＋ إضافة ملف</button><button class="button button-secondary" type="button" data-action="add-secondary-audio">♫ رفع Voice Note</button><button class="button button-secondary" type="button" data-action="' + (isRecording ? "stop-voice-note" : "start-voice-note") + '">' + (isRecording ? "■ إيقاف التسجيل وحفظه" : "● تسجيل Voice Note") + '</button></div><div class="voice-recording-status' + (isRecording ? ' is-recording' : '') + '" ' + (isRecording ? '' : 'hidden') + '><span class="voice-recording-dot"></span><span>' + (isRecording ? "جارٍ التسجيل" : "") + '</span><strong id="voice-recording-time">' + (isRecording ? formatRecordingTime(Date.now() - voiceRecordingStartedAt) : "00:00") + '</strong></div><input id="secondary-files-picker" class="visually-hidden" type="file" multiple><input id="secondary-audio-picker" class="visually-hidden" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.webm,.aac" multiple></section><div class="dialog-actions"><button class="button button-secondary" type="button" data-action="close-secondary-files">إغلاق</button></div>';
 }
 
 async function openSecondaryFilesDialog(lectureId) {
@@ -1570,6 +1646,9 @@ document.addEventListener("click", async (event) => {
   else if (action === "manage-secondary-files") void openSecondaryFilesDialog(id);
   else if (action === "close-secondary-files") secondaryFilesDialog?.close();
   else if (action === "add-secondary-files") document.querySelector("#secondary-files-picker")?.click();
+  else if (action === "add-secondary-audio") document.querySelector("#secondary-audio-picker")?.click();
+  else if (action === "start-voice-note") void startVoiceNoteRecording();
+  else if (action === "stop-voice-note") stopVoiceNoteRecording();
   else if (action === "open-secondary-file") void openSecondaryLectureFile(id);
   else if (action === "download-secondary-file") void downloadSecondaryLectureFile(id);
   else if (action === "rename-secondary-file") void renameSecondaryFile(id);
