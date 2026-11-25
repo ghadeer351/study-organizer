@@ -317,6 +317,44 @@ h1, h2, h3, strong { overflow-wrap: anywhere; }
 .secondary-file-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 0.15rem 0.35rem; }
 .secondary-file-actions .text-button { font-size: 0.68rem; }
 
+.secondary-file-actions { gap: 0.35rem; }
+.secondary-file-action {
+  min-height: 2rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+.secondary-file-action:hover { border-color: var(--blue); background: var(--surface-raised); }
+.secondary-file-action:active { transform: translateY(1px); }
+.secondary-file-action-danger { border-color: color-mix(in srgb, var(--danger, #c43d3d) 45%, var(--border)); color: var(--danger, #c43d3d); }
+.secondary-file-action-danger:hover { border-color: var(--danger, #c43d3d); background: color-mix(in srgb, var(--danger, #c43d3d) 8%, var(--surface)); }
+.secondary-files-add-panel { display: grid; gap: 0.75rem; margin-top: 1rem; padding: 0.9rem; border: 1px dashed var(--border); border-radius: 0.7rem; background: var(--surface-raised); }
+.secondary-files-add-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.secondary-files-add-heading strong { font-size: 0.85rem; }
+.secondary-files-add-heading span { color: var(--text-muted); font-size: 0.72rem; }
+.secondary-files-add-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.secondary-files-add-actions .button { min-height: 2.4rem; }
+.voice-recording-status { display: flex; align-items: center; gap: 0.55rem; padding: 0.55rem 0.7rem; border: 1px solid var(--border); border-radius: 0.5rem; font-size: 0.78rem; }
+.voice-recording-status[hidden] { display: none; }
+.voice-recording-status strong { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.voice-recording-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #d33; }
+.voice-recording-status.is-recording { border-color: #d33; }
+.voice-recording-status.is-recording .voice-recording-dot { animation: voice-recording-pulse 1.2s infinite; }
+@keyframes voice-recording-pulse { 50% { opacity: 0.3; } }
+@media (max-width: 600px) {
+  .secondary-file-row { align-items: stretch; flex-direction: column; }
+  .secondary-file-actions { justify-content: flex-start; }
+  .secondary-file-action { flex: 1 1 auto; }
+  .secondary-files-add-actions { display: grid; grid-template-columns: 1fr; }
+}
+
+
 .grade-actions .text-button { min-height: 1.6rem; }
 .status-cycle:focus-visible { outline-color: var(--navy); }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
