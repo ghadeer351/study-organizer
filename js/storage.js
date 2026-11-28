@@ -704,3 +704,25 @@ export function setSetting(id, value) {
     request.onsuccess = () => setResult(request.result);
   });
 }
+
+
+/**
+ * Read only the secondary-attachment index keys during startup.
+ * Unlike getAll(), openKeyCursor does not deserialize stored Blob payloads.
+ */
+export function getSecondaryLectureAttachmentCounts() {
+  return transact([STORES.secondaryAttachments], "readonly", "تعذّر تحميل أعداد الملفات الثانوية.", (transaction, setResult) => {
+    const counts = Object.create(null);
+    const request = transaction.objectStore(STORES.secondaryAttachments).index("lectureId").openKeyCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) {
+        setResult(counts);
+        return;
+      }
+      const lectureId = cursor.key;
+      counts[lectureId] = (counts[lectureId] || 0) + 1;
+      cursor.continue();
+    };
+  });
+}
