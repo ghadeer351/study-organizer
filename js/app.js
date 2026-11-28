@@ -220,7 +220,7 @@ function renderSubjectCard(subject, index = 0) {
   const appointmentCount = state.appointments.filter((appointment) =>
     appointment.subjectId === subject.id
     && appointmentType(appointment) !== "personal"
-    && /^\\d{4}-\\d{2}-\\d{2}$/.test(appointment.date || "")
+    && /^\d{4}-\d{2}-\d{2}$/.test(appointment.date || "")
     && appointment.date >= today
   ).length;
   const examDays = getSubjectExamSummaryItems(subject.id).map((exam) => {
