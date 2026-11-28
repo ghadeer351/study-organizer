@@ -315,13 +315,14 @@ function remainingDaysLabel(date) {
 }
 
 function renderAppointmentCountdown(date) {
-  const days = dateDifference(localDateISO(), date);
-  if (days < 0) return "";
-  if (days === 0) {
+  const daysUntilExam = dateDifference(localDateISO(), date);
+  if (daysUntilExam < 0) return "";
+  if (daysUntilExam === 0) {
     return `<span class="exam-days-remaining is-today"><span class="exam-days-caption">موعد الامتحان</span><strong>اليوم</strong></span>`;
   }
-  const unit = days === 1 ? "يوم" : "أيام";
-  return `<span class="exam-days-remaining" aria-label="باقي ${numberText(days)} ${unit} على الامتحان"><span class="exam-days-caption">باقي</span><strong>${numberText(days)}</strong><span class="exam-days-unit">${unit}</span></span>`;
+  const studyDays = daysUntilExam + 1;
+  const unit = studyDays === 1 ? "يوم دراسة" : "أيام دراسة";
+  return `<span class="exam-days-remaining" aria-label="باقي ${numberText(studyDays)} ${unit} قبل الامتحان"><span class="exam-days-caption">أيام الدراسة قبل الامتحان</span><strong>${numberText(studyDays)}</strong><span class="exam-days-unit">${unit}</span></span>`;
 }
 
 function renderExamSummaryCard(label, appointment, icon, tone) {
@@ -461,8 +462,6 @@ function renderGlobalExamCountdown() {
   const subject = getSubject(nearest.subjectId);
   const daysUntil = Math.max(0, dateDifference(today, nearest.date));
   const studyDays = daysUntil > 0 ? daysUntil + 1 : 0;
-  const parts = nearest.date.split("-").map(Number);
-  const weekday = new Intl.DateTimeFormat("ar", { weekday: "long" }).format(new Date(parts[0], parts[1] - 1, parts[2]));
   const dateLabel = formatAppointmentDate(nearest.date);
   widget.innerHTML = `<div class="next-exam-widget-copy">
     <span class="next-exam-widget-eyebrow">أقرب امتحان</span>
