@@ -174,6 +174,10 @@ function iconArrow() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13"></path><path d="m13 6 6 6-6 6"></path></svg>';
 }
 
+function iconWeekday() {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="16" rx="2"></rect><path d="M7.5 2.5v4m9-4v4M3.5 9h17M7 12.5h2m3 0h2m3 0h1.5M7 16h2m3 0h2"></path></svg>';
+}
+
 function iconCalendar() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"></rect><path d="M8 3v4m8-4v4M4 10h16"></path></svg>';
 }
@@ -326,7 +330,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
         <div class="exam-card-main">
           <div class="exam-card-meta">
             <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatExamCardDate(appointment.date)}</span>
-            <span class="appointment-weekday">${formatExamCardWeekday(appointment.date)}</span>
+            <span class="appointment-weekday"><span class="exam-weekday-icon" aria-hidden="true">${iconWeekday()}</span>${formatExamCardWeekday(appointment.date)}</span>
             <span class="appointment-time"><span class="exam-time-icon" aria-hidden="true">◷</span>${formatExamCardTime(appointment.time)}</span>
           </div>
           ${appointment.date ? renderAppointmentCountdown(appointment.date, "study") : ""}
@@ -441,14 +445,11 @@ function renderExamOutcomePicker(appointment) {
 }
 
 
-function renderExamCountdown(subjectId) {
-  const today = localDateISO();
+function getSubjectExamSummaryItems(subjectId, today = localDateISO()) {
   const exams = state.appointments.filter((item) =>
     item.subjectId === subjectId && appointmentType(item) !== "personal" && item.date
   );
-  if (!exams.length) return "";
-
-  const byType = ["theoryExam", "practicalExam"]
+  return ["theoryExam", "practicalExam"]
     .map((type) => {
       const typeExams = sortAppointments(exams.filter((item) => appointmentType(item) === type));
       const dueWithoutOutcome = typeExams.find((item) => item.date <= today && !item.examOutcome);
@@ -459,32 +460,22 @@ function renderExamCountdown(subjectId) {
       return dueWithoutOutcome || upcoming || latestRecorded || null;
     })
     .filter(Boolean);
+}
 
-  if (!byType.length) return "";
-
-  const badges = byType.map((item) => {
-    const daysUntil = Math.max(0, dateDifference(today, item.date));
-    const studyDays = Math.max(0, daysUntil - 1);
-    const typeClass = `countdown-${appointmentType(item)}`;
-
-    if (item.examOutcome || daysUntil <= 0) {
-      const outcomeClass = item.examOutcome ? ` exam-outcome-badge outcome-${item.examOutcome}` : " exam-countdown-due";
-      return `<div class="exam-countdown-badge ${typeClass}${outcomeClass}">
-        <span class="exam-countdown-label">${appointmentKind(item)}</span>
-        ${renderExamOutcomePicker(item)}
-      </div>`;
-    }
-
-    return `<div class="exam-countdown-badge ${typeClass}">
+function renderExamCountdown(subjectId) {
+  const exams = getSubjectExamSummaryItems(subjectId);
+  if (!exams.length) return "";
+  const summaries = exams.map((item) => {
+    const status = item.examOutcome === "submitted" ? " · قدّمتها"
+      : item.examOutcome === "failed" ? " · رسبت" : "";
+    const dateLabel = formatAppointmentDate(item.date);
+    const timeLabel = formatAppointmentTime(item.time);
+    return `<span class="exam-countdown-badge countdown-${appointmentType(item)}">
       <span class="exam-countdown-label">${appointmentKind(item)}</span>
-      <div class="exam-countdown-timers">
-        <span class="exam-timer exam-timer-study"><strong>${numberText(studyDays)}</strong><small>أيام دراسة</small></span>
-        <span class="exam-timer exam-timer-exam"><strong>${numberText(daysUntil)}</strong><small>حتى الامتحان</small></span>
-      </div>
-    </div>`;
+      <span class="exam-countdown-summary-date">${dateLabel}${timeLabel ? ` · ${timeLabel}` : ""}${status}</span>
+    </span>`;
   }).join("");
-
-  return `<aside class="exam-countdown" aria-label="العد التنازلي وحالة الامتحانات">${badges}</aside>`;
+  return `<a class="exam-countdown exam-countdown-shortcut" href="#schedule" aria-label="عرض معلومات الامتحانات في جدول الامتحانات">${summaries}<span class="exam-countdown-shortcut-arrow" aria-hidden="true">↗</span></a>`;
 }
 
 function localDateISO(date = new Date()) {
@@ -507,12 +498,16 @@ function renderGlobalExamCountdown() {
   }
   const subject = getSubject(nearest.subjectId);
   const daysUntil = Math.max(0, dateDifference(today, nearest.date));
-  // Study days are full calendar days strictly between today and the exam date.
-  const studyDays = Math.max(0, daysUntil - 1);
   const dateLabel = formatAppointmentDate(nearest.date);
-  widget.innerHTML = `<span class="next-exam-widget-subject">${escapeHTML(subject?.name || "مادة غير معروفة")}</span>
-    <span class="next-exam-widget-compact-count">${daysUntil === 0 ? "الامتحان اليوم" : `باقي ${numberText(daysUntil)} ${daysUntil === 1 ? "يوم" : "أيام"}`}</span>
-    <span class="next-exam-widget-compact-study">${studyDays === 0 ? "ما في أيام دراسة" : `باقي ${numberText(studyDays)} ${studyDays === 1 ? "يوم دراسة" : "أيام دراسة"}`}</span>`;
+  const timeLabel = formatAppointmentTime(nearest.time);
+  const countdown = daysUntil === 0 ? "الامتحان اليوم"
+    : `باقي ${numberText(daysUntil)} ${daysUntil === 1 ? "يوم" : "أيام"}`;
+  widget.innerHTML = `<a class="next-exam-widget-summary" href="#schedule">
+    <span class="next-exam-widget-subject">${escapeHTML(subject?.name || "مادة غير معروفة")}</span>
+    <span class="next-exam-widget-exam-type">${appointmentKind(nearest)}</span>
+    <span class="next-exam-widget-date-summary">${dateLabel}${timeLabel ? ` · ${timeLabel}` : ""}</span>
+    <span class="next-exam-widget-compact-count">${countdown}</span>
+  </a>`;
 }
 function renderLegacyNotice() {
   if (!state.legacyRecords.length) return "";
