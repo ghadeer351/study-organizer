@@ -5849,3 +5849,120 @@ html {
     font-size: 1.14rem !important;
   }
 }
+
+
+/* Countdown pills: closely reproduce the supplied reference image. */
+.schedules-view .exam-appointment-row .exam-countdown-pill {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: .62rem !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 3.7rem !important;
+  padding: .38rem .85rem !important;
+  border: 1px solid !important;
+  border-radius: 999px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-exam {
+  background: #f8dce3 !important;
+  border-color: #edc0ca !important;
+  color: #791d36 !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-study {
+  background: #dff3e9 !important;
+  border-color: #c0e4d3 !important;
+  color: #145541 !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-icon {
+  display: flex !important;
+  flex: 0 0 2.15rem !important;
+  width: 2.15rem !important;
+  height: 2.15rem !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: inherit !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-icon svg {
+  display: block !important;
+  width: 2rem !important;
+  height: 2rem !important;
+  stroke: currentColor !important;
+  color: inherit !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-divider {
+  display: block !important;
+  align-self: stretch !important;
+  flex: 0 0 1px !important;
+  width: 1px !important;
+  min-height: 2.35rem !important;
+  margin: 0 .12rem !important;
+  background: currentColor !important;
+  opacity: .32 !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-pill strong {
+  display: block !important;
+  flex: 0 0 auto !important;
+  min-width: 1.9rem !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: inherit !important;
+  background: transparent !important;
+  font-size: 2.15rem !important;
+  font-weight: 850 !important;
+  line-height: 1 !important;
+  text-align: center !important;
+  font-variant-numeric: lining-nums tabular-nums !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-copy {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  min-width: 0 !important;
+  gap: .1rem !important;
+  color: inherit !important;
+  font-family: Arial, sans-serif !important;
+  font-size: .9rem !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  white-space: normal !important;
+  text-align: left !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-copy small {
+  display: block !important;
+  color: inherit !important;
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+}
+@media (max-width: 560px) {
+  .schedules-view .exam-appointment-row .exam-countdown-pill {
+    min-height: 3.15rem !important;
+    gap: .35rem !important;
+    padding: .28rem .42rem !important;
+  }
+  .schedules-view .exam-appointment-row .exam-countdown-icon {
+    flex-basis: 1.55rem !important;
+    width: 1.55rem !important;
+    height: 1.55rem !important;
+  }
+  .schedules-view .exam-appointment-row .exam-countdown-icon svg {
+    width: 1.5rem !important;
+    height: 1.5rem !important;
+  }
+  .schedules-view .exam-appointment-row .exam-countdown-divider {
+    min-height: 2rem !important;
+    margin: 0 !important;
+  }
+  .schedules-view .exam-appointment-row .exam-countdown-pill strong {
+    min-width: 1.35rem !important;
+    font-size: 1.65rem !important;
+  }
+  .schedules-view .exam-appointment-row .exam-countdown-copy {
+    font-size: .66rem !important;
+  }
+}
