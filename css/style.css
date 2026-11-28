@@ -5066,3 +5066,24 @@ html {
 .exam-countdown-timers .exam-timer { justify-content:space-between; }
 @media (max-width:760px) { .top-contact-links { flex-wrap:wrap; align-items:stretch; } .next-exam-widget { flex-basis:100%; flex-wrap:wrap; } .next-exam-widget-main { flex-basis:100%; } .next-exam-widget-timers { flex-direction:row; width:100%; } .next-exam-widget-timer { flex:1 1 0; } }
 @media (max-width:420px) { .next-exam-widget-main { align-items:flex-start; flex-direction:column; gap:.5rem; } .next-exam-widget-timers { flex-direction:column; } .next-exam-widget-timer { justify-content:space-between; } }
+
+
+/* Compact nearest-exam chip beside GitHub/Telegram */
+.top-contact-links { align-items:center; flex-wrap:wrap; gap:.45rem; margin-bottom:1rem; }
+.next-exam-widget { display:inline-flex; flex:0 1 auto; width:auto; max-width:min(100%,34rem); min-width:0; flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:.4rem .65rem; margin:0; padding:.35rem .6rem; border:1px solid #a9c5f5; border-radius:999px; background:linear-gradient(110deg,#eff6ff,#fff); box-shadow:0 2px 8px rgb(30 58 138 / 7%); color:#1e3a8a; }
+.next-exam-widget-icon { width:1.25rem; height:1.25rem; flex-basis:1.25rem; border-radius:50%; font-size:.75rem; }
+.next-exam-widget-subject { max-width:100%; font-size:.82rem; font-weight:800; line-height:1.3; white-space:normal; overflow-wrap:anywhere; }
+.next-exam-widget-compact-count { color:#1d4ed8; background:#dbeafe; border-radius:999px; padding:.2rem .5rem; font-size:.75rem; font-weight:800; white-space:nowrap; }
+.next-exam-widget-main,.next-exam-widget-copy { display:contents; }
+.next-exam-widget-eyebrow,.next-exam-widget-date,.next-exam-widget-timers { display:none; }
+/* Schedule card text and countdown no longer overlap */
+.schedules-view .exam-appointment-row { grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:.5rem; }
+.schedules-view .exam-appointment-row .appointment-row-main.exam-row-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.5rem .8rem; align-items:start; }
+.schedules-view .exam-row-columns > .exam-subject-name { overflow-wrap:anywhere; white-space:normal; }
+.schedules-view .exam-date-column { min-width:0; align-items:flex-start; text-align:start; gap:.35rem; }
+.schedules-view .exam-date-column .appointment-date { display:flex; max-width:100%; flex-wrap:wrap; white-space:normal; justify-content:flex-start; font-size:.95rem; line-height:1.4; overflow-wrap:anywhere; }
+.schedules-view .exam-date-column .exam-days-remaining { display:flex; width:fit-content; max-width:100%; flex-wrap:wrap; align-items:center; white-space:normal; line-height:1.35; gap:.25rem; }
+.schedules-view .exam-row-columns > .appointment-time { grid-column:1 / -1; justify-self:start; white-space:normal; text-align:start; overflow-wrap:anywhere; }
+.schedules-view .exam-details-cell { grid-column:1 / -1; min-width:0; }
+.schedules-view .exam-appointment-row .appointment-actions { flex-direction:column; }
+@media (max-width:560px) { .schedules-view .exam-appointment-row .appointment-row-main.exam-row-columns { grid-template-columns:minmax(0,1fr); } .schedules-view .exam-row-columns > .appointment-time { grid-column:1; } .schedules-view .exam-appointment-row .appointment-actions { flex-direction:row; } }
