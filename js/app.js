@@ -371,24 +371,30 @@ function renderSchedules(subjectId = null) {
   const selectedSubject = subjectId ? getSubject(subjectId) : null;
   const visible = selectedSubject ? state.appointments.filter((item) => item.subjectId === selectedSubject.id) : state.appointments;
   const exams = visible.filter((item) => appointmentType(item) !== "personal" && item.date);
-  const upcomingExams = exams.filter((item) => isUpcomingDate(item.date));
+  const upcomingExams = exams.filter((item) => isUpcomingDate(item.date) && !item.examOutcome);
   const examList = (type) => {
-    const list = sortAppointments(exams.filter((item) => appointmentType(item) === type));
+    const list = sortAppointments(exams.filter((item) => appointmentType(item) === type && !item.examOutcome));
     if (!list.length) return `<div class="exam-empty"><span class="exam-empty-icon" aria-hidden="true">${type === "theoryExam" ? iconBook() : iconLecture("practical")}</span><strong>لا توجد امتحانات مجدولة</strong></div>`;
     return `<ul class="appointment-list">${list.map((item, index) => {
       const subject = getSubject(item.subjectId);
       const next = list[index + 1];
       const gap = next ? Math.max(0, dateDifference(item.date, next.date) - 1) : null;
-      return `${renderAppointmentRow(item, subject, true, "exam-list-item")}${gap === null ? "" : `<div class="exam-gap" aria-label="${gap === 0 ? "لا يوجد يوم فاصل" : `${numberText(gap)} ${gap === 1 ? "يوم فاصل" : "أيام فاصلة"}`}"><span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : "أيام فاصلة"}</span></span></div>`}`;
+      return `${renderAppointmentRow(item, subject, true, "exam-list-item")}${gap === null ? "" : `<div class="exam-gap" aria-label="${gap === 0 ? "لا يوجد يوم فاصل" : `${numberText(gap)} ${gap === 1 ? "يوم فاصل" : "أيام فاصلة"}`} "><span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : "أيام فاصلة"}</span></span></div>`}`;
     }).join("")}</ul>`;
   };
+  const recordedExams = sortAppointments(exams.filter((item) => item.examOutcome));
+  const recordedSection = recordedExams.length ? `<section class="exam-group exam-recorded-group"><h2><span aria-hidden="true">✓</span> الامتحانات التي تم تسجيل حالتها</h2><ul class="appointment-list">${recordedExams.map((item, index) => {
+    const subject = getSubject(item.subjectId);
+    const next = recordedExams[index + 1];
+    const gap = next ? Math.max(0, dateDifference(item.date, next.date) - 1) : null;
+    return `${renderAppointmentRow(item, subject, true, "exam-list-item")}${gap === null ? "" : `<div class="exam-gap"><span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : "أيام فاصلة"}</span></span></div>`}`;
+  }).join("")}</ul></section>` : "";
   const orderedExams = sortAppointments(upcomingExams);
   const nearest = orderedExams[0];
   const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");
   const nextPractical = orderedExams.find((item) => appointmentType(item) === "practicalExam");
-  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div></section>`;
+  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div>${recordedSection}</section>`;
 }
-
 function renderExamOutcomePicker(appointment) {
   const choices = [
     { value: "submitted", symbol: "✓", label: "قدّمت الامتحان" },
