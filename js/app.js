@@ -291,10 +291,12 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
     const past = !isUpcomingDate(appointment.date);
     const outcomeClass = appointment.examOutcome === "submitted"
       ? " exam-outcome-submitted"
-      : appointment.examOutcome === "failed" ? " exam-outcome-failed" : "";
+      : appointment.examOutcome === "failed" ? " exam-outcome-failed"
+      : appointment.examOutcome === "uncertain" ? " exam-outcome-uncertain" : "";
     const outcomeLabel = appointment.examOutcome === "submitted"
       ? "قدّمتها"
-      : appointment.examOutcome === "failed" ? "رسبت" : "";
+      : appointment.examOutcome === "failed" ? "رسبت"
+      : appointment.examOutcome === "uncertain" ? "غير مؤكدة" : "";
     return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}">
       <div class="appointment-row-main exam-row-columns">
         <strong class="exam-subject-name"><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
@@ -402,7 +404,8 @@ function renderExamCardStatus(appointment) {
 function renderExamOutcomePicker(appointment) {
   const choices = [
     { value: "submitted", symbol: "✓", label: "قدّمت الامتحان" },
-    { value: "failed", symbol: "✕", label: "رسبت بالامتحان" }
+    { value: "failed", symbol: "✕", label: "رسبت بالامتحان" },
+    { value: "uncertain", symbol: "?", label: "حالة غير مؤكدة" }
   ];
   return `<div class="exam-outcome-picker" role="group" aria-label="حالة ${appointmentKind(appointment)}">
     ${choices.map((choice) => `<button class="exam-outcome-option outcome-${choice.value} ${appointment.examOutcome === choice.value ? "is-selected" : ""}" type="button" data-action="set-exam-outcome" data-id="${escapeHTML(appointment.id)}" data-status="${choice.value}" aria-label="${choice.label}" aria-pressed="${appointment.examOutcome === choice.value}" title="${choice.label}">
@@ -1605,7 +1608,7 @@ document.addEventListener("click", async (event) => {
     const selectedOutcome = button.dataset.status;
     const today = new Date().toISOString().slice(0, 10);
     if (!appointment || appointmentType(appointment) === "personal"
-      || !["submitted", "failed"].includes(selectedOutcome) || appointment.date > today) {
+      || !["submitted", "failed", "uncertain"].includes(selectedOutcome) || appointment.date > today) {
       showNotice("يمكن تسجيل حالة الامتحان ابتداءً من يوم الامتحان.", true);
       renderApp();
       return;
@@ -1618,7 +1621,8 @@ document.addEventListener("click", async (event) => {
     };
     const message = outcome === "submitted"
       ? "تم تسجيل أنك قدّمت الامتحان."
-      : outcome === "failed" ? "تم تسجيل حالة الرسوب." : "تم إلغاء تحديد حالة الامتحان.";
+      : outcome === "failed" ? "تم تسجيل حالة الرسوب."
+      : outcome === "uncertain" ? "تم تسجيل الحالة كغير مؤكدة." : "تم إلغاء تحديد حالة الامتحان.";
     runMutation(() => updateAppointment(updatedAppointment), message);
   }
   else if (action === "link-import-directory") {
