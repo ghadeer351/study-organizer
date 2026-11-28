@@ -6245,3 +6245,108 @@ html {
     font-size: .76rem !important;
   }
 }
+
+
+/* Exam card final typography/spacing pass. */
+.schedules-view .exam-appointment-row .exam-card-meta {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: stretch !important;
+  gap: .72rem !important;
+  padding: .55rem .25rem !important;
+}
+.schedules-view .exam-appointment-row .exam-card-meta .appointment-date,
+.schedules-view .exam-appointment-row .exam-card-meta .appointment-weekday,
+.schedules-view .exam-appointment-row .exam-card-meta .appointment-time {
+  display: flex !important;
+  align-items: center !important;
+  min-height: 2rem !important;
+  gap: .55rem !important;
+  font-size: clamp(.95rem,1.12vw,1.12rem) !important;
+  font-weight: 850 !important;
+  line-height: 1.25 !important;
+}
+.schedules-view .exam-appointment-row .exam-card-meta .appointment-weekday {
+  padding-inline-start: 1.95rem !important;
+}
+.schedules-view .exam-appointment-row .exam-card-meta .exam-date-icon svg,
+.schedules-view .exam-appointment-row .exam-card-meta .exam-time-icon {
+  width: 1.45rem !important;
+  height: 1.45rem !important;
+  font-size: 1.45rem !important;
+  flex: 0 0 1.45rem !important;
+}
+.schedules-view .exam-appointment-row .exam-card-meta .appointment-date,
+.schedules-view .exam-appointment-row .exam-card-meta .appointment-weekday,
+.schedules-view .exam-appointment-row .exam-card-meta .appointment-time {
+  justify-content: flex-start !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-study .exam-countdown-copy {
+  font-size: clamp(.74rem,.9vw,.88rem) !important;
+  text-align: center !important;
+  align-items: center !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-study strong {
+  font-size: clamp(2.1rem,2.7vw,2.65rem) !important;
+}
+.schedules-view .exam-gap {
+  min-height: 2.75rem !important;
+  margin-block: .35rem !important;
+}
+.schedules-view .exam-gap::before {
+  min-height: 2.75rem !important;
+  border-inline-start: 2px dashed #8795ad !important;
+}
+.schedules-view .exam-gap-content {
+  min-height: 2.25rem !important;
+  padding: .42rem 1rem !important;
+  gap: .5rem !important;
+}
+.schedules-view .exam-gap-content strong {
+  font-size: 1.38rem !important;
+}
+.schedules-view .exam-gap-content > span {
+  font-size: .9rem !important;
+}
+@media (max-width:560px) {
+  .schedules-view .exam-appointment-row .exam-card-meta {
+    gap: .48rem !important;
+    padding: .4rem .12rem !important;
+  }
+  .schedules-view .exam-appointment-row .exam-card-meta .appointment-date,
+  .schedules-view .exam-appointment-row .exam-card-meta .appointment-weekday,
+  .schedules-view .exam-appointment-row .exam-card-meta .appointment-time {
+    min-height: 1.8rem !important;
+    font-size: .84rem !important;
+    gap: .38rem !important;
+  }
+  .schedules-view .exam-appointment-row .exam-card-meta .appointment-weekday {
+    padding-inline-start: 1.45rem !important;
+  }
+  .schedules-view .exam-appointment-row .exam-card-meta .exam-date-icon svg,
+  .schedules-view .exam-appointment-row .exam-card-meta .exam-time-icon {
+    width: 1.12rem !important;
+    height: 1.12rem !important;
+    flex-basis: 1.12rem !important;
+    font-size: 1.12rem !important;
+  }
+  .schedules-view .exam-appointment-row .exam-countdown-study strong {
+    font-size: 1.82rem !important;
+  }
+  .schedules-view .exam-appointment-row .exam-countdown-study .exam-countdown-copy {
+    font-size: .64rem !important;
+  }
+  .schedules-view .exam-gap {
+    min-height: 2.4rem !important;
+  }
+  .schedules-view .exam-gap::before {
+    min-height: 2.4rem !important;
+  }
+  .schedules-view .exam-gap-content {
+    min-height: 2rem !important;
+    padding: .35rem .75rem !important;
+  }
+  .schedules-view .exam-gap-content strong { font-size: 1.18rem !important; }
+  .schedules-view .exam-gap-content > span { font-size: .8rem !important; }
+}
