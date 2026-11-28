@@ -475,7 +475,7 @@ function renderExamCountdown(subjectId) {
       <span class="exam-countdown-summary-date">${dateLabel}${timeLabel ? ` · ${timeLabel}` : ""}${status}</span>
     </span>`;
   }).join("");
-  return `<a class="exam-countdown exam-countdown-shortcut" href="#schedule" aria-label="عرض معلومات الامتحانات في جدول الامتحانات">${summaries}<span class="exam-countdown-shortcut-arrow" aria-hidden="true">↗</span></a>`;
+  return `<a class="exam-countdown exam-countdown-shortcut" href="#schedule=${encodeURIComponent(subjectId)}" aria-label="عرض معلومات امتحانات هذه المادة في جدول الامتحانات">${summaries}<span class="exam-countdown-shortcut-arrow" aria-hidden="true">↗</span></a>`;
 }
 
 function localDateISO(date = new Date()) {
@@ -502,7 +502,7 @@ function renderGlobalExamCountdown() {
   const timeLabel = formatAppointmentTime(nearest.time);
   const countdown = daysUntil === 0 ? "الامتحان اليوم"
     : `باقي ${numberText(daysUntil)} ${daysUntil === 1 ? "يوم" : "أيام"}`;
-  widget.innerHTML = `<a class="next-exam-widget-summary" href="#schedule">
+  widget.innerHTML = `<a class="next-exam-widget-summary" href="#schedule=${encodeURIComponent(nearest.subjectId)}">
     <span class="next-exam-widget-subject">${escapeHTML(subject?.name || "مادة غير معروفة")}</span>
     <span class="next-exam-widget-exam-type">${appointmentKind(nearest)}</span>
     <span class="next-exam-widget-date-summary">${dateLabel}${timeLabel ? ` · ${timeLabel}` : ""}</span>
