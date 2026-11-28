@@ -379,7 +379,7 @@ function renderSchedules(subjectId = null) {
       const subject = getSubject(item.subjectId);
       const next = list[index + 1];
       const gap = next ? Math.max(0, dateDifference(item.date, next.date) - 1) : null;
-      return `${renderAppointmentRow(item, subject, true, "exam-list-item")}${gap === null ? "" : `<div class="exam-gap" aria-label="${gap === 0 ? "نفس اليوم" : `${numberText(gap)} ${gap === 1 ? "يوم فاصل" : "أيام فاصلة"}`}"><span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gap === 0 ? "نفس اليوم" : gap === 1 ? "يوم فاصل" : "أيام فاصلة"}</span></span></div>`}`;
+      return `${renderAppointmentRow(item, subject, true, "exam-list-item")}${gap === null ? "" : `<div class="exam-gap" aria-label="${gap === 0 ? "لا يوجد يوم فاصل" : `${numberText(gap)} ${gap === 1 ? "يوم فاصل" : "أيام فاصلة"}`}"><span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : "أيام فاصلة"}</span></span></div>`}`;
     }).join("")}</ul>`;
   };
   const orderedExams = sortAppointments(upcomingExams);
