@@ -6003,3 +6003,76 @@ html {
   .schedules-view .exam-appointment-row > .appointment-actions { padding-inline: .25rem !important; gap: .35rem !important; }
   .schedules-view .exam-appointment-row > .appointment-actions .icon-button { width: 2rem !important; height: 2rem !important; min-width: 2rem !important; min-height: 2rem !important; }
 }
+
+
+/* Small typography refinements requested for schedule summaries and exam gaps. */
+.schedules-view .exam-counting-note {
+  font-size: .92rem !important;
+  line-height: 1.65 !important;
+}
+.schedules-view .exam-summary-card > div > span {
+  font-size: .96rem !important;
+}
+.schedules-view .exam-summary-card strong {
+  font-size: 1.22rem !important;
+}
+.schedules-view .exam-summary-card small {
+  font-size: .98rem !important;
+}
+.schedules-view .exam-gap {
+  min-height: 2.15rem !important;
+  padding-block: .16rem !important;
+}
+.schedules-view .exam-gap::before,
+.schedules-view .exam-gap::after {
+  width: 2.35rem !important;
+  margin-inline: .55rem !important;
+}
+.schedules-view .exam-gap-content {
+  min-height: 1.75rem !important;
+  padding: .3rem .85rem !important;
+  border: 1px solid #a5b4fc !important;
+  border-radius: 999px !important;
+  background: #e0e7ff !important;
+  color: #29368b !important;
+  font-size: .88rem !important;
+  font-weight: 750 !important;
+  box-shadow: 0 2px 6px rgb(45 55 120 / 9%) !important;
+}
+.schedules-view .exam-gap-content strong {
+  color: #29368b !important;
+  font-size: 1.08rem !important;
+}
+.schedules-view .exam-gap.is-no-gap .exam-gap-content {
+  background: #e2e8f0 !important;
+  color: #334155 !important;
+  border-color: #c0cad7 !important;
+}
+.schedules-view .exam-gap.is-no-gap .exam-gap-content strong {
+  color: #334155 !important;
+}
+@media (max-width: 560px) {
+  .schedules-view .exam-counting-note {
+    font-size: .84rem !important;
+  }
+  .schedules-view .exam-summary-card > div > span {
+    font-size: .92rem !important;
+  }
+  .schedules-view .exam-summary-card strong {
+    font-size: 1.16rem !important;
+  }
+  .schedules-view .exam-summary-card small {
+    font-size: .92rem !important;
+  }
+  .schedules-view .exam-gap {
+    min-height: 2rem !important;
+  }
+  .schedules-view .exam-gap-content {
+    min-height: 1.55rem !important;
+    padding: .26rem .65rem !important;
+    font-size: .8rem !important;
+  }
+  .schedules-view .exam-gap-content strong {
+    font-size: 1rem !important;
+  }
+}
