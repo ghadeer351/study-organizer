@@ -5045,3 +5045,24 @@ html {
 }
 
 
+
+
+/* Persistent nearest-exam widget across all routes */
+.next-exam-widget { display:flex; flex:1 1 28rem; min-width:min(100%,15rem); align-items:center; justify-content:space-between; gap:.9rem; margin:0 0 1rem; padding:.75rem 1rem; border:1px solid #a9c5f5; border-radius:1rem; background:linear-gradient(110deg,#eff6ff,#fff 75%); box-shadow:0 4px 14px rgb(30 58 138 / 8%); color:#1e3a8a; }
+.next-exam-widget-icon { display:grid; flex:0 0 2.25rem; width:2.25rem; height:2.25rem; place-items:center; border-radius:.75rem; background:#dbeafe; font-size:1.15rem; }
+.next-exam-widget-main { display:flex; flex:1 1 auto; min-width:0; align-items:center; justify-content:space-between; gap:1rem; }
+.next-exam-widget-copy { display:grid; min-width:0; gap:.2rem; }
+.next-exam-widget-eyebrow { color:#64748b; font-size:.72rem; font-weight:800; }
+.next-exam-widget-subject { overflow-wrap:anywhere; color:#1e3a8a; font-size:.95rem; line-height:1.45; }
+.next-exam-widget-date { color:#64748b; font-size:.78rem; }
+.next-exam-widget-empty { color:#64748b; font-size:.85rem; }
+.next-exam-widget-timers, .exam-countdown-timers { display:flex; flex:0 0 auto; flex-direction:column; gap:.35rem; }
+.next-exam-widget-timer, .exam-timer { display:flex; min-width:5.2rem; align-items:center; justify-content:center; gap:.35rem; padding:.35rem .55rem; border-radius:.65rem; line-height:1.1; }
+.next-exam-widget-timer strong, .exam-timer strong { font-size:1.05rem; font-weight:900; font-variant-numeric:tabular-nums; }
+.next-exam-widget-timer small, .exam-timer small { font-size:.67rem; font-weight:800; }
+.next-exam-widget-study, .exam-timer-study { background:#dbeafe; color:#1d4ed8; }
+.next-exam-widget-exam, .exam-timer-exam { background:#fef3c7; color:#92400e; }
+.exam-countdown-timers { width:100%; }
+.exam-countdown-timers .exam-timer { justify-content:space-between; }
+@media (max-width:760px) { .top-contact-links { flex-wrap:wrap; align-items:stretch; } .next-exam-widget { flex-basis:100%; flex-wrap:wrap; } .next-exam-widget-main { flex-basis:100%; } .next-exam-widget-timers { flex-direction:row; width:100%; } .next-exam-widget-timer { flex:1 1 0; } }
+@media (max-width:420px) { .next-exam-widget-main { align-items:flex-start; flex-direction:column; gap:.5rem; } .next-exam-widget-timers { flex-direction:column; } .next-exam-widget-timer { justify-content:space-between; } }
