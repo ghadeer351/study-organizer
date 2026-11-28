@@ -11,6 +11,7 @@ import {
   getGrades,
   getLectureAttachment,
   getSecondaryLectureAttachments,
+  getSecondaryLectureAttachmentCounts,
   getSecondaryLectureAttachment,
   addSecondaryLectureAttachments,
   renameSecondaryLectureAttachment,
@@ -60,6 +61,7 @@ const state = {
   appointments: [],
   attachments: [],
   secondaryAttachments: [],
+  secondaryAttachmentCounts: {},
   subjectCourseAttachments: [],
   legacyRecords: [],
   importDirectoryName: "",
@@ -575,7 +577,7 @@ function renderLectureCard(lecture) {
   const next = getNextLectureStatus(status.id);
   const statusLabel = status.label;
   const attachment = state.attachments.find((item) => item.lectureId === lecture.id);
-  const secondaryCount = state.secondaryAttachments.filter((item) => item.lectureId === lecture.id).length;
+  const secondaryCount = state.secondaryAttachmentCounts[lecture.id] || 0;
   const source = lectureSource(lecture);
   return `<article class="lecture-card ${status.color} lecture-card-${source}-${lecture.type}" data-lecture-id="${escapeHTML(lecture.id)}">
     <div class="lecture-card-heading"><h3>${escapeHTML(lecture.title)}</h3>
@@ -751,7 +753,8 @@ async function loadData() {
   state.importRootHandle = importRoot?.kind === "directory" ? importRoot : null;
   state.importSupported = supportsFolderImport();
   state.attachments = attachments;
-  state.secondaryAttachments = await getSecondaryLectureAttachments();
+  state.secondaryAttachmentCounts = await getSecondaryLectureAttachmentCounts();
+  state.secondaryAttachments = [];
   state.subjectCourseAttachments = subjectCourseAttachments;
 }
 
@@ -1064,6 +1067,7 @@ function getSecondaryFilesDialog() {
     try {
       await addSecondaryLectureAttachments(secondaryFilesLectureId, files);
       await loadData();
+      state.secondaryAttachments = await getSecondaryLectureAttachments(secondaryFilesLectureId);
       renderSecondaryFilesDialog();
       renderApp();
       showNotice("تمت إضافة " + numberText(files.length) + (picker.id === "secondary-audio-picker" ? " تسجيلات صوتية." : " ملفات ثانوية."));
@@ -1089,6 +1093,7 @@ function renderSecondaryFilesDialog() {
 async function openSecondaryFilesDialog(lectureId) {
   if (!getRecord("lecture", lectureId)) return;
   secondaryFilesLectureId = lectureId;
+  state.secondaryAttachments = await getSecondaryLectureAttachments(lectureId);
   const element = getSecondaryFilesDialog();
   renderSecondaryFilesDialog();
   if (!element.open) element.showModal();
