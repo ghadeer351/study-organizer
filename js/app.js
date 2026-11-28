@@ -404,48 +404,20 @@ function renderExamOutcomePicker(appointment) {
 
 function renderExamCountdown(subjectId) {
   const today = new Date().toISOString().slice(0, 10);
-  const exams = state.appointments.filter((item) =>
-    item.subjectId === subjectId && appointmentType(item) !== "personal" && item.date
-  );
-  if (!exams.length) return "";
-
-  const byType = ["theoryExam", "practicalExam"]
-    .map((type) => {
-      const typeExams = sortAppointments(exams.filter((item) => appointmentType(item) === type));
-      const dueWithoutOutcome = typeExams.find((item) => item.date <= today && !item.examOutcome);
-      const upcoming = typeExams.find((item) => item.date > today);
-      const latestRecorded = [...typeExams]
-        .filter((item) => ["submitted", "failed"].includes(item.examOutcome))
-        .sort((left, right) => right.date.localeCompare(left.date))[0];
-      return dueWithoutOutcome || upcoming || latestRecorded || null;
-    })
-    .filter(Boolean);
-
+  const exams = state.appointments.filter((item) => item.subjectId === subjectId && appointmentType(item) !== "personal" && item.date);
+  const byType = ["theoryExam", "practicalExam"].map((type) => {
+    const typeExams = sortAppointments(exams.filter((item) => appointmentType(item) === type));
+    return typeExams.find((item) => item.date > today && !item.examOutcome) || null;
+  }).filter(Boolean);
   if (!byType.length) return "";
-
   const badges = byType.map((item) => {
     const days = dateDifference(today, item.date);
     const typeClass = `countdown-${appointmentType(item)}`;
-
-    if (item.examOutcome || days <= 0) {
-      const outcomeClass = item.examOutcome ? ` exam-outcome-badge outcome-${item.examOutcome}` : " exam-countdown-due";
-      return `<div class="exam-countdown-badge ${typeClass}${outcomeClass}">
-        <span class="exam-countdown-label">${appointmentKind(item)}</span>
-        ${renderExamOutcomePicker(item)}
-      </div>`;
-    }
-
     const unit = days === 1 ? "يوم متبقٍ" : "أيام متبقية";
-    return `<div class="exam-countdown-badge ${typeClass}">
-      <span class="exam-countdown-label">${appointmentKind(item)}</span>
-      <strong class="exam-countdown-number">${numberText(days)}</strong>
-      <span class="exam-countdown-unit">${unit}</span>
-    </div>`;
+    return `<div class="exam-countdown-badge ${typeClass}"><span class="exam-countdown-label">${appointmentKind(item)}</span><strong class="exam-countdown-number">${numberText(days)}</strong><span class="exam-countdown-unit">${unit}</span></div>`;
   }).join("");
-
-  return `<aside class="exam-countdown" aria-label="العد التنازلي وحالة الامتحانات">${badges}</aside>`;
+  return `<aside class="exam-countdown" aria-label="العد التنازلي للامتحانات القادمة">${badges}</aside>;
 }
-
 function renderLegacyNotice() {
   if (!state.legacyRecords.length) return "";
   return `<aside class="legacy-notice" role="note"><div><strong>احتفظنا ببعض البيانات القديمة بأمان.</strong><p>تعذّر تصنيف ${numberText(state.legacyRecords.length)} سجل قديم كمحاضرات نظرية/عملية أو تعيين حالة دراسة موثوقة. صدّر الأرشيف لمراجعته واستعادته يدوياً.</p></div><button class="button button-secondary button-small" type="button" data-action="export-legacy">تصدير الأرشيف</button></aside>`;
