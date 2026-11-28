@@ -224,7 +224,7 @@ function renderSubjectCard(subject, index = 0) {
     </span>`;
   }).join("");
   return `<article class="subject-card ${isComplete ? "is-complete" : ""}">
-    <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)">
+    <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
     <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
     <span class="subject-card-content"><span class="subject-card-title-row"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${examDays ? `<span class="subject-exam-days-list">${examDays}</span>` : ""}</span>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
     <div class="subject-progress-list" aria-label="تقدم محاضرات المادة">
