@@ -5315,3 +5315,57 @@ html {
     inset-inline-end: 0.35rem;
   }
 }
+
+
+/* Refine subject-column centering and days-left badge color hierarchy. */
+.schedules-view .exam-row-columns > .exam-subject-name {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-inline: 0.2rem;
+  margin-inline: 0;
+}
+.schedules-view .exam-row-columns .exam-days-remaining {
+  background: #eef2f7;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+.schedules-view .exam-row-columns .exam-days-remaining .exam-days-caption,
+.schedules-view .exam-row-columns .exam-days-remaining .exam-days-unit {
+  color: #64748b;
+  font-weight: 750;
+}
+.schedules-view .exam-row-columns .exam-days-remaining strong {
+  color: #2563eb;
+  font-size: 1.55rem;
+  font-weight: 950;
+}
+.schedules-view .exam-row-columns .exam-days-remaining.is-today {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+.schedules-view .exam-row-columns .exam-days-remaining.is-today .exam-days-caption {
+  color: #9a3412;
+}
+.schedules-view .exam-row-columns .exam-days-remaining.is-today strong {
+  color: #c2410c;
+  font-weight: 1000;
+}
+.schedules-view .exam-row-columns .exam-days-past {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #64748b;
+}
+.schedules-view .exam-row-columns .exam-days-past strong {
+  color: #64748b;
+}
+@media (max-width: 720px) {
+  .schedules-view .exam-row-columns > .exam-subject-name {
+    padding-inline: 0;
+    text-align: center;
+  }
+  .schedules-view .exam-row-columns .exam-days-remaining strong {
+    font-size: 1.3rem;
+  }
+}
