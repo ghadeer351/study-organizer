@@ -294,12 +294,17 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
         <strong class="exam-subject-name"><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
       </div>
       <div class="exam-card-body">
-        <div class="exam-card-meta">
-          <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatAppointmentDate(appointment.date)}</span>
-          <span class="appointment-time"><span aria-hidden="true">◷</span> ${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
+        <div class="exam-card-main">
+          <div class="exam-card-line">
+            <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatAppointmentDate(appointment.date)}</span>
+            ${appointment.date ? renderAppointmentCountdown(appointment.date, "exam") : ""}
+          </div>
+          <div class="exam-card-line">
+            <span class="appointment-time"><span class="exam-time-icon" aria-hidden="true">◷</span>${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
+            ${appointment.date ? renderAppointmentCountdown(appointment.date, "study") : ""}
+          </div>
           ${(appointment.details || appointment.location) ? `<div class="exam-details-cell"><button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div></div>` : ""}
         </div>
-        <div class="exam-card-countdowns">${appointment.date && dateDifference(localDateISO(), appointment.date) >= 0 ? renderAppointmentCountdown(appointment.date) : ""}</div>
       </div>
       <div class="appointment-actions" aria-label="إجراءات الامتحان">
         <button class="icon-button" type="button" data-action="view-subject" data-id="${escapeHTML(subject.id)}" aria-label="الانتقال إلى المادة" title="الانتقال إلى المادة">${iconArrow()}</button>
@@ -317,25 +322,26 @@ function remainingDaysLabel(date) {
   return days === 0 ? "اليوم" : days === 1 ? "غداً" : `${numberText(days)} يوم متبقٍ`;
 }
 
-function renderAppointmentCountdown(date) {
+function renderAppointmentCountdown(date, kind = "exam") {
   const daysUntilExam = dateDifference(localDateISO(), date);
-  if (daysUntilExam < 0) return "";
+  const isPast = daysUntilExam < 0;
   const studyDays = Math.max(0, daysUntilExam - 1);
-  const examValue = daysUntilExam === 0 ? "اليوم" : numberText(daysUntilExam);
-  const examUnit = daysUntilExam === 0 ? "" : daysUntilExam === 1 ? "يوم" : "أيام";
-  const studyUnit = studyDays === 1 ? "يوم" : "أيام";
-  return `<span class="exam-countdown-pill exam-countdown-exam" aria-label="${daysUntilExam === 0 ? "الامتحان اليوم" : `باقي ${numberText(daysUntilExam)} ${examUnit} على الامتحان`}">
-      <span class="exam-countdown-icon" aria-hidden="true">${iconCalendar()}</span>
-      <strong>${examValue}</strong>
-      <span class="exam-countdown-copy"><small>باقي للامتحان</small>${examUnit ? `<small>${examUnit}</small>` : ""}</span>
-    </span>
-    <span class="exam-countdown-pill exam-countdown-study" aria-label="${studyDays === 0 ? "لا توجد أيام دراسة متبقية" : `باقي ${numberText(studyDays)} ${studyUnit} للدراسة`}">
+  if (kind === "study") {
+    const unit = studyDays === 1 ? "يوم" : "أيام";
+    return `<span class="exam-countdown-pill exam-countdown-study" aria-label="${studyDays === 0 ? "لا توجد أيام دراسة متبقية" : `باقي ${numberText(studyDays)} ${unit} للدراسة`}">
       <span class="exam-countdown-icon" aria-hidden="true">${iconBook()}</span>
       <strong>${numberText(studyDays)}</strong>
-      <span class="exam-countdown-copy"><small>متبقي للدراسة</small><small>${studyUnit}</small></span>
+      <span class="exam-countdown-copy"><small>متبقي للدراسة</small><small>${unit}</small></span>
     </span>`;
+  }
+  const examValue = isPast ? "انتهى" : daysUntilExam === 0 ? "اليوم" : numberText(daysUntilExam);
+  const examUnit = isPast || daysUntilExam === 0 ? "" : daysUntilExam === 1 ? "يوم" : "أيام";
+  return `<span class="exam-countdown-pill exam-countdown-exam" aria-label="${isPast ? "انتهى موعد الامتحان" : daysUntilExam === 0 ? "الامتحان اليوم" : `باقي ${numberText(daysUntilExam)} ${examUnit} على الامتحان`}">
+    <span class="exam-countdown-icon" aria-hidden="true">${iconCalendar()}</span>
+    <strong>${examValue}</strong>
+    <span class="exam-countdown-copy"><small>باقي للامتحان</small>${examUnit ? `<small>${examUnit}</small>` : ""}</span>
+  </span>`;
 }
-
 function renderExamSummaryCard(label, appointment, icon, tone) {
   if (!appointment) {
     return `<article class="exam-summary-card ${tone}"><span class="exam-summary-icon" aria-hidden="true">${icon}</span><div><span>${label}</span><strong>لا توجد امتحانات قادمة</strong></div></article>`;
