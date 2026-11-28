@@ -997,6 +997,7 @@ async function saveVoiceNote(blob, mimeType) {
   });
   await addSecondaryLectureAttachments(secondaryFilesLectureId, [file]);
   await loadData();
+  state.secondaryAttachments = await getSecondaryLectureAttachments(secondaryFilesLectureId);
   renderSecondaryFilesDialog();
   renderApp();
   showNotice("تم حفظ التسجيل الصوتي ضمن مرفقات المحاضرة.");
@@ -1123,6 +1124,7 @@ async function renameSecondaryFile(id) {
   try {
     await renameSecondaryLectureAttachment(id, name);
     await loadData();
+    state.secondaryAttachments = await getSecondaryLectureAttachments(secondaryFilesLectureId);
     renderSecondaryFilesDialog();
     renderApp();
     showNotice("تم تحديث اسم الملف.");
@@ -1135,6 +1137,7 @@ async function deleteSecondaryFile(id) {
   try {
     await deleteSecondaryLectureAttachment(id);
     await loadData();
+    state.secondaryAttachments = await getSecondaryLectureAttachments(secondaryFilesLectureId);
     renderSecondaryFilesDialog();
     renderApp();
     showNotice("تم حذف الملف الثانوي.");
