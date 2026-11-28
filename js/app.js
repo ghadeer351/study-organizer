@@ -239,6 +239,13 @@ function formatExamCardDate(date) {
     : "تاريخ غير صالح";
 }
 
+function formatExamCardWeekday(date) {
+  if (!date) return "—";
+  const [year, month, day] = date.split("-").map(Number);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return "—";
+  return new Intl.DateTimeFormat("ar", { weekday: "long" }).format(new Date(year, month - 1, day));
+}
+
 function formatExamCardTime(time) {
   if (!time) return "لم يُحدد الوقت";
   const [hours, minutes] = time.split(":").map(Number);
@@ -319,6 +326,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
         <div class="exam-card-main">
           <div class="exam-card-meta">
             <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatExamCardDate(appointment.date)}</span>
+            <span class="appointment-weekday">${formatExamCardWeekday(appointment.date)}</span>
             <span class="appointment-time"><span class="exam-time-icon" aria-hidden="true">◷</span>${formatExamCardTime(appointment.time)}</span>
           </div>
           ${appointment.date ? renderAppointmentCountdown(appointment.date, "study") : ""}
