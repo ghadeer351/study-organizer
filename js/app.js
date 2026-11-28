@@ -174,10 +174,6 @@ function iconArrow() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13"></path><path d="m13 6 6 6-6 6"></path></svg>';
 }
 
-function iconWeekday() {
-  return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="16" rx="2"></rect><path d="M7.5 2.5v4m9-4v4M3.5 9h17M7 12.5h2m3 0h2m3 0h1.5M7 16h2m3 0h2"></path></svg>';
-}
-
 function iconCalendar() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"></rect><path d="M8 3v4m8-4v4M4 10h16"></path></svg>';
 }
@@ -216,24 +212,17 @@ function renderSubjectCard(subject, index = 0) {
     <span class="subject-progress-line"><span>${label}</span><strong>${numberText(mastered)} / ${numberText(total)}</strong></span>
     <progress class="progress progress-${type}" value="${mastered}" max="${total || 1}" aria-label="${label}: ${numberText(mastered)} من ${numberText(total)}"></progress>
   </div>`;
-  const today = localDateISO();
+  const today = new Date().toISOString().slice(0, 10);
   const appointmentCount = state.appointments.filter((appointment) =>
     appointment.subjectId === subject.id
     && appointmentType(appointment) !== "personal"
-    && /^\d{4}-\d{2}-\d{2}$/.test(appointment.date || "")
+    && /^\\d{4}-\\d{2}-\\d{2}$/.test(appointment.date || "")
     && appointment.date >= today
   ).length;
-  const examDays = getSubjectExamSummaryItems(subject.id).map((exam) => {
-    const days = Math.max(0, dateDifference(localDateISO(), exam.date) - 1);
-    return `<span class="subject-exam-days-chip countdown-${appointmentType(exam)}" aria-label="${appointmentKind(exam)}: ${numberText(days)} أيام دراسة">
-      <span class="subject-exam-days-type">${appointmentKind(exam)}</span>
-      <strong class="subject-exam-days-number">${numberText(days)}</strong>
-    </span>`;
-  }).join("");
   return `<article class="subject-card ${isComplete ? "is-complete" : ""}">
     <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
     <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
-    <span class="subject-card-content"><span class="subject-card-title-row"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${examDays ? `<span class="subject-exam-days-list">${examDays}</span>` : ""}</span>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
+    <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
     <div class="subject-progress-list" aria-label="تقدم محاضرات المادة">
       ${subjectProgress("النظري", progress.theoryMastered, progress.theory, "theory")}
       ${subjectProgress("العملي", progress.practicalMastered, progress.practical, "practical")}
@@ -242,39 +231,11 @@ function renderSubjectCard(subject, index = 0) {
   </article>`;
 }
 
-function formatExamCardDate(date) {
-  if (!date) return "لم يُحدد التاريخ";
-  const [year, month, day] = date.split("-").map(Number);
-  return Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)
-    ? `${String(day).padStart(2, "0")} / ${String(month).padStart(2, "0")} / ${year}`
-    : "تاريخ غير صالح";
-}
-
-function formatExamCardWeekday(date) {
-  if (!date) return "—";
-  const [year, month, day] = date.split("-").map(Number);
-  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return "—";
-  return new Intl.DateTimeFormat("ar", { weekday: "long" }).format(new Date(year, month - 1, day));
-}
-
-function formatExamCardTime(time) {
-  if (!time) return "لم يُحدد الوقت";
-  const [hours, minutes] = time.split(":").map(Number);
-  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return "لم يُحدد الوقت";
-  const period = hours >= 12 ? "PM" : "AM";
-  const displayHour = hours % 12 || 12;
-  return `${String(displayHour).padStart(2, "0")}:${String(minutes).padStart(2, "0")} ${period}`;
-}
-
-function iconExamOpen() {
-  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6"></path><path d="M19 5 10 14"></path><path d="M18 13v5H5V5h5"></path></svg>';
-}
-
 function formatAppointmentDate(date) {
   if (!date) return "لم يُحدد التاريخ";
   const [year, month, day] = date.split("-").map(Number);
   return Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)
-    ? new Intl.DateTimeFormat("ar", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(year, month - 1, day))
+    ? new Intl.DateTimeFormat("ar", { day: "numeric", month: "numeric", year: "numeric" }).format(new Date(year, month - 1, day))
     : "تاريخ غير صالح";
 }
 
@@ -285,7 +246,7 @@ function appointmentType(appointment) {
 }
 
 function isUpcomingDate(date) {
-  return Boolean(date) && date >= localDateISO();
+  return Boolean(date) && date >= new Date().toISOString().slice(0, 10);
 }
 
 function formatAppointmentTime(time) {
@@ -328,24 +289,17 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
       ? "قدّمتها"
       : appointment.examOutcome === "failed" ? "رسبت" : "";
     return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}">
-      <div class="exam-card-header">
-        <span class="exam-card-code" aria-hidden="true">&lt;/&gt;</span>
-        <span class="exam-card-header-divider" aria-hidden="true"></span>
+      <div class="appointment-row-main exam-row-columns">
         <strong class="exam-subject-name"><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
-      </div>
-      <div class="exam-card-body">
-        <div class="exam-card-main">
-          <div class="exam-card-meta">
-            <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatExamCardDate(appointment.date)}</span>
-            <span class="appointment-weekday"><span class="exam-weekday-icon" aria-hidden="true">${iconWeekday()}</span>${formatExamCardWeekday(appointment.date)}</span>
-            <span class="appointment-time"><span class="exam-time-icon" aria-hidden="true">◷</span>${formatExamCardTime(appointment.time)}</span>
-          </div>
-          ${appointment.date ? renderAppointmentCountdown(appointment.date, "study") : ""}
-          ${(appointment.details || appointment.location) ? `<div class="exam-details-cell"><button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div></div>` : ""}
+        <div class="exam-date-column">
+          <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatAppointmentDate(appointment.date)}</span>
+          ${appointment.date && dateDifference(new Date().toISOString().slice(0, 10), appointment.date) >= 0 ? renderAppointmentCountdown(appointment.date) : ""}
         </div>
+        <span class="appointment-time">🕒 ${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
+        ${(appointment.details || appointment.location) ? `<div class="exam-details-cell"><button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div></div>` : ""}
       </div>
       <div class="appointment-actions" aria-label="إجراءات الامتحان">
-        <button class="icon-button" type="button" data-action="view-subject" data-id="${escapeHTML(subject.id)}" aria-label="الانتقال إلى المادة" title="الانتقال إلى المادة">${iconExamOpen()}</button>
+        <button class="icon-button" type="button" data-action="view-subject" data-id="${escapeHTML(subject.id)}" aria-label="الانتقال إلى المادة" title="الانتقال إلى المادة">${iconArrow()}</button>
         <button class="icon-button" type="button" data-action="edit-appointment" data-id="${escapeHTML(appointment.id)}" aria-label="تعديل الامتحان" title="تعديل الامتحان">${iconEdit()}</button>
         <button class="icon-button danger-text" type="button" data-action="delete-appointment" data-id="${escapeHTML(appointment.id)}" aria-label="حذف الامتحان" title="حذف الامتحان">${iconTrash()}</button>
       </div>
@@ -356,30 +310,20 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
 }
 
 function remainingDaysLabel(date) {
-  const days = dateDifference(localDateISO(), date);
+  const days = dateDifference(new Date().toISOString().slice(0, 10), date);
   return days === 0 ? "اليوم" : days === 1 ? "غداً" : `${numberText(days)} يوم متبقٍ`;
 }
 
-function renderAppointmentCountdown(date, kind = "exam") {
-  const daysUntilExam = dateDifference(localDateISO(), date);
-  const isPast = daysUntilExam < 0;
-  const studyDays = Math.max(0, daysUntilExam - 1);
-  if (kind === "study") {
-    return `<span class="exam-countdown-pill exam-countdown-study" aria-label="${studyDays} Days Left to Study">
-      <span class="exam-countdown-icon" aria-hidden="true">${iconBook()}</span>
-      <span class="exam-countdown-divider" aria-hidden="true"></span>
-      <strong>${studyDays}</strong>
-      <span class="exam-countdown-copy"><small>Days</small><small>Left to Study</small></span>
-    </span>`;
+function renderAppointmentCountdown(date) {
+  const days = dateDifference(new Date().toISOString().slice(0, 10), date);
+  if (days < 0) return "";
+  if (days === 0) {
+    return `<span class="exam-days-remaining is-today"><span class="exam-days-caption">موعد الامتحان</span><strong>اليوم</strong></span>`;
   }
-  const examValue = isPast ? "—" : daysUntilExam === 0 ? "0" : daysUntilExam;
-  return `<span class="exam-countdown-pill exam-countdown-exam" aria-label="${examValue} Days Left for Exam">
-    <span class="exam-countdown-icon" aria-hidden="true">${iconCalendar()}</span>
-    <span class="exam-countdown-divider" aria-hidden="true"></span>
-    <strong>${examValue}</strong>
-    <span class="exam-countdown-copy"><small>Days</small><small>Left for Exam</small></span>
-  </span>`;
+  const unit = days === 1 ? "يوم" : "أيام";
+  return `<span class="exam-days-remaining" aria-label="باقي ${numberText(days)} ${unit} على الامتحان"><span class="exam-days-caption">باقي</span><strong>${numberText(days)}</strong><span class="exam-days-unit">${unit}</span></span>`;
 }
+
 function renderExamSummaryCard(label, appointment, icon, tone) {
   if (!appointment) {
     return `<article class="exam-summary-card ${tone}"><span class="exam-summary-icon" aria-hidden="true">${icon}</span><div><span>${label}</span><strong>لا توجد امتحانات قادمة</strong></div></article>`;
@@ -400,7 +344,7 @@ function renderScheduleSection(subject, expanded) {
 }
 
 function sortSubjectsByNextAppointment(subjects) {
-  const today = localDateISO();
+  const today = new Date().toISOString().slice(0, 10);
   const nextDate = (subject) => {
     const dates = state.appointments
       .filter((appointment) => appointment.subjectId === subject.id && appointment.date)
@@ -426,17 +370,15 @@ function renderSchedules(subjectId = null) {
     return `<ul class="appointment-list">${list.map((item, index) => {
       const subject = getSubject(item.subjectId);
       const next = list[index + 1];
-      const dateDistance = next ? dateDifference(item.date, next.date) : null;
-      const gap = dateDistance === null ? null : Math.max(0, dateDistance - 1);
-      const gapLabel = dateDistance === 0 ? "نفس اليوم" : gap === 0 ? "لا توجد أيام فاصلة" : gap === 1 ? "يوم فاصل" : "أيام فاصلة";
-      return `${renderAppointmentRow(item, subject, true, "exam-list-item")}${gap === null ? "" : `<div class="exam-gap${gap === 0 && dateDistance !== 0 ? " is-no-gap" : ""}" aria-label="${dateDistance === 0 ? "نفس اليوم" : `${numberText(gap)} ${gapLabel}`}"><span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gapLabel}</span></span></div>`}`;
+      const gap = next ? dateDifference(item.date, next.date) : null;
+      return `${renderAppointmentRow(item, subject, true, "exam-list-item")}${gap === null ? "" : `<div class="exam-gap" aria-label="${gap === 0 ? "نفس اليوم" : `${numberText(gap)} ${gap === 1 ? "يوم فاصل" : "أيام فاصلة"}`}"><span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gap === 0 ? "نفس اليوم" : gap === 1 ? "يوم فاصل" : "أيام فاصلة"}</span></span></div>`}`;
     }).join("")}</ul>`;
   };
   const orderedExams = sortAppointments(upcomingExams);
   const nearest = orderedExams[0];
   const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");
   const nextPractical = orderedExams.find((item) => appointmentType(item) === "practicalExam");
-  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><p class="exam-counting-note">يُحتسب عدد أيام الدراسة من الغد وحتى اليوم السابق للامتحان؛ لا يُحتسب اليوم الحالي ولا يوم الامتحان. والأيام الفاصلة بين امتحانين هي الأيام الكاملة الواقعة بين تاريخيهما فقط.</p><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div></section>`;
+  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div></section>`;
 }
 
 function renderExamOutcomePicker(appointment) {
@@ -452,11 +394,14 @@ function renderExamOutcomePicker(appointment) {
 }
 
 
-function getSubjectExamSummaryItems(subjectId, today = localDateISO()) {
+function renderExamCountdown(subjectId) {
+  const today = new Date().toISOString().slice(0, 10);
   const exams = state.appointments.filter((item) =>
     item.subjectId === subjectId && appointmentType(item) !== "personal" && item.date
   );
-  return ["theoryExam", "practicalExam"]
+  if (!exams.length) return "";
+
+  const byType = ["theoryExam", "practicalExam"]
     .map((type) => {
       const typeExams = sortAppointments(exams.filter((item) => appointmentType(item) === type));
       const dueWithoutOutcome = typeExams.find((item) => item.date <= today && !item.examOutcome);
@@ -467,55 +412,32 @@ function getSubjectExamSummaryItems(subjectId, today = localDateISO()) {
       return dueWithoutOutcome || upcoming || latestRecorded || null;
     })
     .filter(Boolean);
-}
 
-function renderExamCountdown(subjectId) {
-  const exams = getSubjectExamSummaryItems(subjectId);
-  if (!exams.length) return "";
-  const summaries = exams.map((item) => {
-    const status = item.examOutcome === "submitted" ? " · قدّمتها"
-      : item.examOutcome === "failed" ? " · رسبت" : "";
-    const dateLabel = formatAppointmentDate(item.date);
-    const timeLabel = formatAppointmentTime(item.time);
-    return `<span class="exam-countdown-badge countdown-${appointmentType(item)}">
+  if (!byType.length) return "";
+
+  const badges = byType.map((item) => {
+    const days = dateDifference(today, item.date);
+    const typeClass = `countdown-${appointmentType(item)}`;
+
+    if (item.examOutcome || days <= 0) {
+      const outcomeClass = item.examOutcome ? ` exam-outcome-badge outcome-${item.examOutcome}` : " exam-countdown-due";
+      return `<div class="exam-countdown-badge ${typeClass}${outcomeClass}">
+        <span class="exam-countdown-label">${appointmentKind(item)}</span>
+        ${renderExamOutcomePicker(item)}
+      </div>`;
+    }
+
+    const unit = days === 1 ? "يوم متبقٍ" : "أيام متبقية";
+    return `<div class="exam-countdown-badge ${typeClass}">
       <span class="exam-countdown-label">${appointmentKind(item)}</span>
-      <span class="exam-countdown-summary-date">${dateLabel}${timeLabel ? ` · ${timeLabel}` : ""}${status}</span>
-    </span>`;
+      <strong class="exam-countdown-number">${numberText(days)}</strong>
+      <span class="exam-countdown-unit">${unit}</span>
+    </div>`;
   }).join("");
-  return `<a class="exam-countdown exam-countdown-shortcut" href="#schedule=${encodeURIComponent(subjectId)}" aria-label="عرض معلومات امتحانات هذه المادة في جدول الامتحانات">${summaries}<span class="exam-countdown-shortcut-arrow" aria-hidden="true">↗</span></a>`;
+
+  return `<aside class="exam-countdown" aria-label="العد التنازلي وحالة الامتحانات">${badges}</aside>`;
 }
 
-function localDateISO(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function renderGlobalExamCountdown() {
-  const widget = document.querySelector("#next-exam-widget-content");
-  if (!widget) return;
-  const today = localDateISO();
-  const nearest = sortAppointments(state.appointments.filter((item) =>
-    appointmentType(item) !== "personal" && item.date >= today && !item.examOutcome
-  ))[0];
-  if (!nearest) {
-    widget.innerHTML = `<span class="next-exam-widget-empty">لا توجد امتحانات قادمة</span>`;
-    return;
-  }
-  const subject = getSubject(nearest.subjectId);
-  const daysUntil = Math.max(0, dateDifference(today, nearest.date));
-  const dateLabel = formatAppointmentDate(nearest.date);
-  const timeLabel = formatAppointmentTime(nearest.time);
-  const countdown = daysUntil === 0 ? "الامتحان اليوم"
-    : `باقي ${numberText(daysUntil)} ${daysUntil === 1 ? "يوم" : "أيام"}`;
-  widget.innerHTML = `<a class="next-exam-widget-summary" href="#schedule=${encodeURIComponent(nearest.subjectId)}">
-    <span class="next-exam-widget-subject">${escapeHTML(subject?.name || "مادة غير معروفة")}</span>
-    <span class="next-exam-widget-exam-type">${appointmentKind(nearest)}</span>
-    <span class="next-exam-widget-date-summary">${dateLabel}${timeLabel ? ` · ${timeLabel}` : ""}</span>
-    <span class="next-exam-widget-compact-count">${countdown}</span>
-  </a>`;
-}
 function renderLegacyNotice() {
   if (!state.legacyRecords.length) return "";
   return `<aside class="legacy-notice" role="note"><div><strong>احتفظنا ببعض البيانات القديمة بأمان.</strong><p>تعذّر تصنيف ${numberText(state.legacyRecords.length)} سجل قديم كمحاضرات نظرية/عملية أو تعيين حالة دراسة موثوقة. صدّر الأرشيف لمراجعته واستعادته يدوياً.</p></div><button class="button button-secondary button-small" type="button" data-action="export-legacy">تصدير الأرشيف</button></aside>`;
@@ -796,7 +718,6 @@ function renderApp() {
   pageContent.innerHTML = isSettings ? renderSettings()
     : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
   updateNavigation(Boolean(subject) && !isSchedule, isSettings);
-  renderGlobalExamCountdown();
   // PDF attachment inspection is deferred until the user starts a merge.
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
 }
@@ -1350,7 +1271,7 @@ async function downloadDatabaseBackup() {
     const url = URL.createObjectURL(file);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `StudyFlow-backup-${localDateISO()}.json`;
+    anchor.download = `StudyFlow-backup-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
@@ -1692,7 +1613,7 @@ document.addEventListener("click", async (event) => {
     if (mutationInProgress) return;
     const appointment = getRecord("appointment", id);
     const selectedOutcome = button.dataset.status;
-    const today = localDateISO();
+    const today = new Date().toISOString().slice(0, 10);
     if (!appointment || appointmentType(appointment) === "personal"
       || !["submitted", "failed"].includes(selectedOutcome) || appointment.date > today) {
       showNotice("يمكن تسجيل حالة الامتحان ابتداءً من يوم الامتحان.", true);

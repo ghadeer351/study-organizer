@@ -9,10 +9,6 @@ export const LECTURE_TYPES = [
   { id: "practical", label: "عملية" }
 ];
 
-function isProgressLecture(lecture) {
-  return !(lecture.type === "theory" && lecture.source === "library");
-}
-
 export function getSubjectLectures(subjectId, lectures) {
   const subjectLectures = lectures
     .map((lecture, index) => ({ lecture, index }))
@@ -26,15 +22,14 @@ export function getSubjectLectures(subjectId, lectures) {
 }
 
 export function getLectureCounts(lectures) {
-  const countedLectures = lectures.filter(isProgressLecture);
   return LECTURE_STATUSES.reduce((counts, status) => {
-    counts[status.id] = countedLectures.filter((lecture) => lecture.status === status.id).length;
+    counts[status.id] = lectures.filter((lecture) => lecture.status === status.id).length;
     return counts;
   }, {});
 }
 
 export function getSubjectProgress(subjectId, lectures) {
-  const subjectLectures = getSubjectLectures(subjectId, lectures).filter(isProgressLecture);
+  const subjectLectures = getSubjectLectures(subjectId, lectures);
   const mastered = subjectLectures.filter((lecture) => lecture.status === "mastered").length;
   const total = subjectLectures.length;
   const theoryLectures = subjectLectures.filter((lecture) => lecture.type === "theory");
@@ -56,9 +51,8 @@ export function getSubjectProgress(subjectId, lectures) {
 }
 
 export function getOverallProgress(lectures) {
-  const countedLectures = lectures.filter(isProgressLecture);
-  const mastered = countedLectures.filter((lecture) => lecture.status === "mastered").length;
-  const total = countedLectures.length;
+  const mastered = lectures.filter((lecture) => lecture.status === "mastered").length;
+  const total = lectures.length;
   return { mastered, total, percent: total ? Math.round((mastered / total) * 100) : 0 };
 }
 
