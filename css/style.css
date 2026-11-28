@@ -5302,3 +5302,16 @@ html {
     min-height: 1.6rem;
   }
 }
+
+
+/* Place stacked exam actions on the far side, left of the countdown. */
+.schedules-view .exam-appointment-row .appointment-actions {
+  inset-inline-start: auto;
+  inset-inline-end: 0.45rem;
+}
+@media (max-width: 720px) {
+  .schedules-view .exam-appointment-row .appointment-actions {
+    inset-inline-start: auto;
+    inset-inline-end: 0.35rem;
+  }
+}
