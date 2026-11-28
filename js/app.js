@@ -320,7 +320,7 @@ function renderAppointmentCountdown(date) {
   if (daysUntilExam === 0) {
     return `<span class="exam-days-remaining is-today"><span class="exam-days-caption">موعد الامتحان</span><strong>اليوم</strong></span>`;
   }
-  const studyDays = daysUntilExam + 1;
+  const studyDays = Math.max(0, daysUntilExam - 1);
   const unit = studyDays === 1 ? "يوم دراسة" : "أيام دراسة";
   return `<span class="exam-days-remaining" aria-label="باقي ${numberText(studyDays)} ${unit} قبل الامتحان"><span class="exam-days-caption">أيام الدراسة قبل الامتحان</span><strong>${numberText(studyDays)}</strong><span class="exam-days-unit">${unit}</span></span>`;
 }
@@ -418,7 +418,7 @@ function renderExamCountdown(subjectId) {
 
   const badges = byType.map((item) => {
     const daysUntil = Math.max(0, dateDifference(today, item.date));
-    const studyDays = daysUntil > 0 ? daysUntil + 1 : 0;
+    const studyDays = Math.max(0, daysUntil - 1);
     const typeClass = `countdown-${appointmentType(item)}`;
 
     if (item.examOutcome || daysUntil <= 0) {
