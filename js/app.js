@@ -216,6 +216,13 @@ function renderSubjectCard(subject, index = 0) {
     <span class="subject-progress-line"><span>${label}</span><strong>${numberText(mastered)} / ${numberText(total)}</strong></span>
     <progress class="progress progress-${type}" value="${mastered}" max="${total || 1}" aria-label="${label}: ${numberText(mastered)} من ${numberText(total)}"></progress>
   </div>`;
+  const today = localDateISO();
+  const appointmentCount = state.appointments.filter((appointment) =>
+    appointment.subjectId === subject.id
+    && appointmentType(appointment) !== "personal"
+    && /^\\d{4}-\\d{2}-\\d{2}$/.test(appointment.date || "")
+    && appointment.date >= today
+  ).length;
   const examDays = getSubjectExamSummaryItems(subject.id).map((exam) => {
     const days = Math.max(0, dateDifference(localDateISO(), exam.date) - 1);
     return `<span class="subject-exam-days-chip countdown-${appointmentType(exam)}" aria-label="${appointmentKind(exam)}: ${numberText(days)} أيام دراسة">
@@ -231,7 +238,7 @@ function renderSubjectCard(subject, index = 0) {
       ${subjectProgress("النظري", progress.theoryMastered, progress.theory, "theory")}
       ${subjectProgress("العملي", progress.practicalMastered, progress.practical, "practical")}
     </div>
-    </a><a class="subject-schedule-link" href="#schedule">المواعيد</a>
+    </a><a class="subject-schedule-link" href="#schedule">المواعيد${appointmentCount ? ` (${numberText(appointmentCount)})` : ""}</a>
   </article>`;
 }
 
