@@ -216,22 +216,22 @@ function renderSubjectCard(subject, index = 0) {
     <span class="subject-progress-line"><span>${label}</span><strong>${numberText(mastered)} / ${numberText(total)}</strong></span>
     <progress class="progress progress-${type}" value="${mastered}" max="${total || 1}" aria-label="${label}: ${numberText(mastered)} من ${numberText(total)}"></progress>
   </div>`;
-  const today = localDateISO();
-  const appointmentCount = state.appointments.filter((appointment) =>
-    appointment.subjectId === subject.id
-    && appointmentType(appointment) !== "personal"
-    && /^\\d{4}-\\d{2}-\\d{2}$/.test(appointment.date || "")
-    && appointment.date >= today
-  ).length;
+  const examDays = getSubjectExamSummaryItems(subject.id).map((exam) => {
+    const days = Math.max(0, dateDifference(localDateISO(), exam.date) - 1);
+    return `<span class="subject-exam-days-chip countdown-${appointmentType(exam)}" aria-label="${appointmentKind(exam)}: ${numberText(days)} أيام دراسة">
+      <span class="subject-exam-days-type">${appointmentKind(exam)}</span>
+      <strong class="subject-exam-days-number">${numberText(days)}</strong>
+    </span>`;
+  }).join("");
   return `<article class="subject-card ${isComplete ? "is-complete" : ""}">
-    <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
+    <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)">
     <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
-    <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
+    <span class="subject-card-content"><span class="subject-card-title-row"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${examDays ? `<span class="subject-exam-days-list">${examDays}</span>` : ""}</span>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
     <div class="subject-progress-list" aria-label="تقدم محاضرات المادة">
       ${subjectProgress("النظري", progress.theoryMastered, progress.theory, "theory")}
       ${subjectProgress("العملي", progress.practicalMastered, progress.practical, "practical")}
     </div>
-    </a><a class="subject-schedule-link" href="#schedule">المواعيد${appointmentCount ? ` (${numberText(appointmentCount)})` : ""}</a>
+    </a><a class="subject-schedule-link" href="#schedule">المواعيد</a>
   </article>`;
 }
 
