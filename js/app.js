@@ -461,7 +461,8 @@ function renderGlobalExamCountdown() {
   }
   const subject = getSubject(nearest.subjectId);
   const daysUntil = Math.max(0, dateDifference(today, nearest.date));
-  const studyDays = daysUntil > 0 ? daysUntil + 1 : 0;
+  // Study days are full calendar days strictly between today and the exam date.
+  const studyDays = Math.max(0, daysUntil - 1);
   const dateLabel = formatAppointmentDate(nearest.date);
   widget.innerHTML = `<span class="next-exam-widget-subject">${escapeHTML(subject?.name || "مادة غير معروفة")}</span>
     <span class="next-exam-widget-compact-count">${daysUntil === 0 ? "الامتحان اليوم" : `باقي ${numberText(daysUntil)} ${daysUntil === 1 ? "يوم" : "أيام"}`}</span>
