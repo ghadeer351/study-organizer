@@ -5802,3 +5802,50 @@ html {
     font-size: .54rem !important;
   }
 }
+
+
+/* Final contrast tuning for the exam cards. */
+.schedules-view .exam-appointment-row .exam-card-header {
+  background: #111a32 !important;
+  color: #fff !important;
+}
+.schedules-view .exam-appointment-row .exam-card-header .exam-subject-name,
+.schedules-view .exam-appointment-row .exam-card-header .exam-subject-label {
+  color: #fff !important;
+  font-size: 1.22rem !important;
+  font-weight: 900 !important;
+}
+.schedules-view .exam-appointment-row .exam-card-line .appointment-date,
+.schedules-view .exam-appointment-row .exam-card-line .appointment-time {
+  color: #050505 !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-exam {
+  border-color: #f3c6d0 !important;
+  background: #fff0f3 !important;
+  color: #761d36 !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-study {
+  border-color: #c3e6d3 !important;
+  background: #effaf3 !important;
+  color: #124c36 !important;
+}
+.schedules-view .exam-appointment-row .exam-countdown-pill,
+.schedules-view .exam-appointment-row .exam-countdown-pill strong,
+.schedules-view .exam-appointment-row .exam-countdown-copy,
+.schedules-view .exam-appointment-row .exam-countdown-copy small,
+.schedules-view .exam-appointment-row .exam-countdown-icon {
+  color: inherit !important;
+}
+.schedules-view .exam-appointment-row > .appointment-actions .icon-button,
+.schedules-view .exam-appointment-row > .appointment-actions .icon-button svg {
+  color: #050505 !important;
+}
+.schedules-view .exam-appointment-row > .appointment-actions .icon-button.danger-text {
+  color: #050505 !important;
+}
+@media (max-width: 480px) {
+  .schedules-view .exam-appointment-row .exam-card-header .exam-subject-name,
+  .schedules-view .exam-appointment-row .exam-card-header .exam-subject-label {
+    font-size: 1.14rem !important;
+  }
+}
