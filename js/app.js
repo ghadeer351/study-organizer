@@ -322,7 +322,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
             ${appointment.date ? renderAppointmentCountdown(appointment.date, "exam") : ""}
           </div>
           <div class="exam-card-line">
-            <span class="appointment-time"><span class="exam-time-icon" aria-hidden="true">◷</span>${f${formatExamCardTime(appointment.time)}pan>
+            <span class="appointment-time"><span class="exam-time-icon" aria-hidden="true">◷</span>${formatExamCardTime(appointment.time)}</span>
             ${appointment.date ? renderAppointmentCountdown(appointment.date, "study") : ""}
           </div>
           ${(appointment.details || appointment.location) ? `<div class="exam-details-cell"><button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div></div>` : ""}
