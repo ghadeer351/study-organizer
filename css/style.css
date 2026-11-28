@@ -6573,3 +6573,84 @@ html {
     margin-block: .4rem !important;
   }
 }
+
+
+/* Subject cards: modest typography increase and compact exam-day badges beside titles. */
+.subjects-grid .subject-card-title-row {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .32rem .5rem;
+}
+.subjects-grid .subject-name {
+  font-size: 1.48rem !important;
+  line-height: 1.22 !important;
+}
+.subjects-grid .subject-description {
+  font-size: .86rem !important;
+}
+.subjects-grid .subject-progress-line {
+  font-size: 1.06rem !important;
+}
+.subjects-grid .subject-progress-line strong {
+  font-size: 1.26rem !important;
+}
+.subject-exam-days-list {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .24rem;
+}
+.subject-exam-days-chip {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: .34rem;
+  padding: .18rem .44rem;
+  border: 1px solid;
+  border-radius: .55rem;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.subject-exam-days-chip.countdown-theory {
+  border-color: #c6d8f5;
+  background: #f1f6ff;
+  color: #1d4ed8;
+}
+.subject-exam-days-chip.countdown-practical {
+  border-color: #b7dfc4;
+  background: #effaf2;
+  color: #166534;
+}
+.subject-exam-days-type {
+  font-size: .68rem;
+  font-weight: 800;
+}
+.subject-exam-days-number {
+  font-size: 1.02rem;
+  font-weight: 950;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width:560px) {
+  .subjects-grid .subject-name {
+    font-size: 1.36rem !important;
+  }
+  .subjects-grid .subject-progress-line {
+    font-size: 1rem !important;
+  }
+  .subjects-grid .subject-progress-line strong {
+    font-size: 1.2rem !important;
+  }
+  .subject-exam-days-chip {
+    padding: .16rem .36rem;
+    gap: .28rem;
+  }
+  .subject-exam-days-type {
+    font-size: .64rem;
+  }
+  .subject-exam-days-number {
+    font-size: .96rem;
+  }
+}
