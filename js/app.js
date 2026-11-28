@@ -395,6 +395,10 @@ function renderSchedules(subjectId = null) {
   const nextPractical = orderedExams.find((item) => appointmentType(item) === "practicalExam");
   return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div>${recordedSection}</section>`;
 }
+function renderExamCardStatus(appointment) {
+  const today = new Date().toISOString().slice(0, 10);
+  return dateDifference(today, appointment.date) <= 0 ? renderExamOutcomePicker(appointment) : renderAppointmentCountdown(appointment.date);
+}
 function renderExamOutcomePicker(appointment) {
   const choices = [
     { value: "submitted", symbol: "✓", label: "قدّمت الامتحان" },
