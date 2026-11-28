@@ -231,6 +231,27 @@ function renderSubjectCard(subject, index = 0) {
   </article>`;
 }
 
+function formatExamCardDate(date) {
+  if (!date) return "لم يُحدد التاريخ";
+  const [year, month, day] = date.split("-").map(Number);
+  return Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)
+    ? `${String(day).padStart(2, "0")} / ${String(month).padStart(2, "0")} / ${year}`
+    : "تاريخ غير صالح";
+}
+
+function formatExamCardTime(time) {
+  if (!time) return "لم يُحدد الوقت";
+  const [hours, minutes] = time.split(":").map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return "لم يُحدد الوقت";
+  const period = hours >= 12 ? "PM" : "AM";
+  const displayHour = hours % 12 || 12;
+  return `${String(displayHour).padStart(2, "0")}:${String(minutes).padStart(2, "0")} ${period}`;
+}
+
+function iconExamOpen() {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6"></path><path d="M19 5 10 14"></path><path d="M18 13v5H5V5h5"></path></svg>';
+}
+
 function formatAppointmentDate(date) {
   if (!date) return "لم يُحدد التاريخ";
   const [year, month, day] = date.split("-").map(Number);
@@ -291,6 +312,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
     return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}">
       <div class="exam-card-header">
         <span class="exam-card-code" aria-hidden="true">&lt;/&gt;</span>
+        <span class="exam-card-header-divider" aria-hidden="true"></span>
         <strong class="exam-subject-name"><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
       </div>
       <div class="exam-card-body">
@@ -307,7 +329,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
         </div>
       </div>
       <div class="appointment-actions" aria-label="إجراءات الامتحان">
-        <button class="icon-button" type="button" data-action="view-subject" data-id="${escapeHTML(subject.id)}" aria-label="الانتقال إلى المادة" title="الانتقال إلى المادة">${iconArrow()}</button>
+        <button class="icon-button" type="button" data-action="view-subject" data-id="${escapeHTML(subject.id)}" aria-label="الانتقال إلى المادة" title="الانتقال إلى المادة">${iconExamOpen()}</button>
         <button class="icon-button" type="button" data-action="edit-appointment" data-id="${escapeHTML(appointment.id)}" aria-label="تعديل الامتحان" title="تعديل الامتحان">${iconEdit()}</button>
         <button class="icon-button danger-text" type="button" data-action="delete-appointment" data-id="${escapeHTML(appointment.id)}" aria-label="حذف الامتحان" title="حذف الامتحان">${iconTrash()}</button>
       </div>
