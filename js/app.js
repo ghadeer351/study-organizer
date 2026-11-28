@@ -463,15 +463,8 @@ function renderGlobalExamCountdown() {
   const daysUntil = Math.max(0, dateDifference(today, nearest.date));
   const studyDays = daysUntil > 0 ? daysUntil + 1 : 0;
   const dateLabel = formatAppointmentDate(nearest.date);
-  widget.innerHTML = `<div class="next-exam-widget-copy">
-    <span class="next-exam-widget-eyebrow">أقرب امتحان</span>
-    <strong class="next-exam-widget-subject">${escapeHTML(subject?.name || "مادة غير معروفة")}</strong>
-    <span class="next-exam-widget-date">${escapeHTML(dateLabel)}</span>
-  </div>
-  <div class="next-exam-widget-timers">
-    <span class="next-exam-widget-timer next-exam-widget-study"><strong>${numberText(studyDays)}</strong><small>أيام دراسة</small></span>
-    <span class="next-exam-widget-timer next-exam-widget-exam"><strong>${numberText(daysUntil)}</strong><small>حتى الامتحان</small></span>
-  </div>`;
+  widget.innerHTML = `<span class="next-exam-widget-subject">${escapeHTML(subject?.name || "مادة غير معروفة")}</span>
+    <span class="next-exam-widget-compact-count">${daysUntil === 0 ? "الامتحان اليوم" : `باقي ${numberText(daysUntil)} ${daysUntil === 1 ? "يوم" : "أيام"}`}</span>`;
 }
 function renderLegacyNotice() {
   if (!state.legacyRecords.length) return "";
