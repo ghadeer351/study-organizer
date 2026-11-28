@@ -239,6 +239,13 @@ function formatAppointmentDate(date) {
     : "تاريخ غير صالح";
 }
 
+function formatAppointmentWeekday(date) {
+  if (!date) return "يوم غير محدد";
+  const [year, month, day] = date.split("-").map(Number);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return "تاريخ غير صالح";
+  return new Intl.DateTimeFormat("ar", { weekday: "long" }).format(new Date(year, month - 1, day));
+}
+
 function appointmentType(appointment) {
   if (appointment?.kind === "theoryExam" || appointment?.id?.endsWith(":theoretical-exam")) return "theoryExam";
   if (appointment?.kind === "practicalExam" || appointment?.id?.endsWith(":practical-exam")) return "practicalExam";
@@ -292,10 +299,11 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
       <div class="appointment-row-main exam-row-columns">
         <strong class="exam-subject-name"><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
         <div class="exam-date-column">
+          <span class="exam-weekday"><span class="exam-weekday-icon" aria-hidden="true">☀</span>${formatAppointmentWeekday(appointment.date)}</span>
           <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatAppointmentDate(appointment.date)}</span>
-          ${appointment.date && dateDifference(new Date().toISOString().slice(0, 10), appointment.date) >= 0 ? renderAppointmentCountdown(appointment.date) : ""}
+          <span class="appointment-time"><span class="exam-time-icon" aria-hidden="true">◷</span>${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
         </div>
-        <span class="appointment-time">🕒 ${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
+        ${appointment.date && dateDifference(new Date().toISOString().slice(0, 10), appointment.date) >= 0 ? renderAppointmentCountdown(appointment.date) : '<span class="exam-days-remaining exam-days-past"><strong>انتهى</strong></span>'}
         ${(appointment.details || appointment.location) ? `<div class="exam-details-cell"><button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div></div>` : ""}
       </div>
       <div class="appointment-actions" aria-label="إجراءات الامتحان">
@@ -370,8 +378,8 @@ function renderSchedules(subjectId = null) {
     return `<ul class="appointment-list">${list.map((item, index) => {
       const subject = getSubject(item.subjectId);
       const next = list[index + 1];
-      const gap = next ? dateDifference(item.date, next.date) : null;
-      return `${renderAppointmentRow(item, subject, true, "exam-list-item")}${gap === null ? "" : `<div class="exam-gap" aria-label="${gap === 0 ? "نفس اليوم" : `${numberText(gap)} ${gap === 1 ? "يوم فاصل" : "أيام فاصلة"}`}"><span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gap === 0 ? "نفس اليوم" : gap === 1 ? "يوم فاصل" : "أيام فاصلة"}</span></span></div>`}`;
+      const gap = next ? Math.max(0, dateDifference(item.date, next.date) - 1) : null;
+      return `${renderAppointmentRow(item, subject, true, "exam-list-item")}${gap === null ? "" : `<div class="exam-gap" aria-label="${gap === 0 ? "لا يوجد يوم فاصل" : `${numberText(gap)} ${gap === 1 ? "يوم فاصل" : "أيام فاصلة"}`}"><span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : "أيام فاصلة"}</span></span></div>`}`;
     }).join("")}</ul>`;
   };
   const orderedExams = sortAppointments(upcomingExams);

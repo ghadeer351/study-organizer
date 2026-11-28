@@ -5133,3 +5133,131 @@ html {
     font-size: 1.8rem;
   }
 }
+
+
+/* Exam card three-column layout: subject | weekday/date/time | countdown. */
+.schedules-view .exam-appointment-row {
+  padding: 0.8rem 0.9rem;
+  min-height: 6.2rem;
+}
+.schedules-view .exam-appointment-row .exam-row-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) auto;
+  align-items: center;
+  gap: 0.8rem;
+  padding-inline-end: 0.2rem;
+  padding-bottom: 0;
+}
+.schedules-view .exam-subject-name {
+  font-size: 1.2rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.schedules-view .exam-date-column {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.schedules-view .exam-weekday {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #1d4ed8;
+  font-size: 1.08rem;
+  font-weight: 900;
+  line-height: 1.35;
+}
+.schedules-view .exam-weekday-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.45rem;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 0.95rem;
+}
+.schedules-view .exam-date-column .appointment-date,
+.schedules-view .exam-date-column .appointment-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 750;
+  line-height: 1.35;
+}
+.schedules-view .exam-date-icon,
+.schedules-view .exam-time-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  flex: 0 0 1.15rem;
+  color: var(--blue);
+  font-size: 1rem;
+}
+.schedules-view .exam-row-columns .exam-days-remaining {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.8rem;
+  gap: 0.15rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 0.85rem;
+  background: #eff6ff;
+  color: #1d4ed8;
+  text-align: center;
+}
+.schedules-view .exam-row-columns .exam-days-remaining .exam-days-caption,
+.schedules-view .exam-row-columns .exam-days-remaining .exam-days-unit {
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+.schedules-view .exam-row-columns .exam-days-remaining strong {
+  font-size: 1.45rem;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.schedules-view .exam-row-columns .exam-days-remaining.is-today {
+  border-color: #fcd34d;
+  background: #fef3c7;
+  color: #92400e;
+}
+.schedules-view .exam-row-columns .exam-days-past {
+  border-color: var(--border);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+}
+.schedules-view .exam-appointment-row .appointment-actions {
+  position: absolute;
+  inset-inline-start: 0.45rem;
+  bottom: 0.4rem;
+  display: flex;
+  gap: 0.15rem;
+}
+.schedules-view .exam-appointment-row .appointment-actions .icon-button {
+  width: 1.5rem;
+  height: 1.5rem;
+  min-height: 1.5rem;
+}
+.schedules-view .exam-appointment-row .exam-details-cell {
+  grid-column: 1 / -1;
+}
+@media (max-width: 720px) {
+  .schedules-view .exam-appointment-row .exam-row-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
+    gap: 0.45rem;
+  }
+  .schedules-view .exam-subject-name { font-size: 1.02rem; }
+  .schedules-view .exam-weekday { font-size: 0.92rem; }
+  .schedules-view .exam-date-column .appointment-date,
+  .schedules-view .exam-date-column .appointment-time { font-size: 0.78rem; }
+  .schedules-view .exam-row-columns .exam-days-remaining { min-width: 3.7rem; padding: 0.45rem; }
+  .schedules-view .exam-row-columns .exam-days-remaining strong { font-size: 1.2rem; }
+}
