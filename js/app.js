@@ -293,7 +293,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
         <strong class="exam-subject-name"><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
         <div class="exam-date-column">
           <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatAppointmentDate(appointment.date)}</span>
-          ${appointment.date && dateDifference(new Date().toISOString().slice(0, 10), appointment.date) >= 0 ? renderAppointmentCountdown(appointment.date) : ""}
+          ${appointment.date && dateDifference(localDateISO(), appointment.date) >= 0 ? renderAppointmentCountdown(appointment.date) : ""}
         </div>
         <span class="appointment-time">🕒 ${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
         ${(appointment.details || appointment.location) ? `<div class="exam-details-cell"><button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div></div>` : ""}
@@ -310,12 +310,12 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
 }
 
 function remainingDaysLabel(date) {
-  const days = dateDifference(new Date().toISOString().slice(0, 10), date);
+  const days = dateDifference(localDateISO(), date);
   return days === 0 ? "اليوم" : days === 1 ? "غداً" : `${numberText(days)} يوم متبقٍ`;
 }
 
 function renderAppointmentCountdown(date) {
-  const days = dateDifference(new Date().toISOString().slice(0, 10), date);
+  const days = dateDifference(localDateISO(), date);
   if (days < 0) return "";
   if (days === 0) {
     return `<span class="exam-days-remaining is-today"><span class="exam-days-caption">موعد الامتحان</span><strong>اليوم</strong></span>`;
@@ -463,7 +463,7 @@ function renderGlobalExamCountdown() {
   const studyDays = daysUntil > 0 ? daysUntil + 1 : 0;
   const parts = nearest.date.split("-").map(Number);
   const weekday = new Intl.DateTimeFormat("ar", { weekday: "long" }).format(new Date(parts[0], parts[1] - 1, parts[2]));
-  const dateLabel = `${weekday}، ${formatAppointmentDate(nearest.date)}`;
+  const dateLabel = formatAppointmentDate(nearest.date);
   widget.innerHTML = `<div class="next-exam-widget-copy">
     <span class="next-exam-widget-eyebrow">أقرب امتحان</span>
     <strong class="next-exam-widget-subject">${escapeHTML(subject?.name || "مادة غير معروفة")}</strong>
@@ -1308,7 +1308,7 @@ async function downloadDatabaseBackup() {
     const url = URL.createObjectURL(file);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `StudyFlow-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.download = `StudyFlow-backup-${localDateISO()}.json`;
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
