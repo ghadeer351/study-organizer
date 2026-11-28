@@ -5966,3 +5966,40 @@ html {
     font-size: .66rem !important;
   }
 }
+
+
+/* Exact reference card styling pass for exam cards. */
+.schedules-view .exam-appointment-row { grid-template-columns: minmax(0,1fr) 4rem !important; border-radius: 1.45rem !important; border: 1px solid #d9deeb !important; background: #fff !important; box-shadow: 0 8px 22px rgb(31 41 70 / 12%) !important; }
+.schedules-view .exam-appointment-row .exam-card-header { min-height: 4.15rem !important; gap: .95rem !important; padding: .7rem 1.2rem !important; background: #202b4b !important; }
+.schedules-view .exam-appointment-row .exam-card-code { display: inline-flex !important; align-items: center !important; justify-content: center !important; width: 3.05rem !important; height: 2.25rem !important; flex-basis: 3.05rem !important; border: 2px solid #dfe7f5 !important; border-radius: .6rem !important; color: #fff !important; font-size: 1.05rem !important; font-weight: 500 !important; }
+.schedules-view .exam-appointment-row .exam-card-header-divider { width: 2px !important; align-self: stretch !important; flex: 0 0 2px !important; background: #8592b0 !important; opacity: .55 !important; }
+.schedules-view .exam-appointment-row .exam-card-header .exam-subject-name, .schedules-view .exam-appointment-row .exam-card-header .exam-subject-label { font-size: 1.45rem !important; font-weight: 850 !important; line-height: 1.2 !important; }
+.schedules-view .exam-appointment-row .exam-card-body { padding: .9rem .95rem .95rem 1.2rem !important; }
+.schedules-view .exam-appointment-row .exam-card-line { grid-template-columns: minmax(0,1fr) minmax(0,1.08fr) !important; min-height: 3.55rem !important; gap: .7rem !important; }
+.schedules-view .exam-appointment-row .exam-card-line .appointment-date, .schedules-view .exam-appointment-row .exam-card-line .appointment-time { font-size: 1.05rem !important; font-weight: 800 !important; line-height: 1.25 !important; color: #17213e !important; }
+.schedules-view .exam-appointment-row .exam-card-line .exam-date-icon svg { width: 1.55rem !important; height: 1.55rem !important; stroke-width: 2 !important; }
+.schedules-view .exam-appointment-row .exam-card-line .exam-time-icon { font-size: 1.65rem !important; }
+.schedules-view .exam-appointment-row .exam-countdown-pill { min-height: 3.7rem !important; gap: .5rem !important; padding: .38rem .65rem !important; }
+.schedules-view .exam-appointment-row .exam-countdown-exam { background: #f8dce3 !important; border-color: #edc0ca !important; color: #791d36 !important; }
+.schedules-view .exam-appointment-row .exam-countdown-study { background: #dff3e9 !important; border-color: #c0e4d3 !important; color: #145541 !important; }
+.schedules-view .exam-appointment-row .exam-countdown-pill strong { font-size: 2.15rem !important; }
+.schedules-view .exam-appointment-row .exam-countdown-copy { font-size: .9rem !important; font-weight: 600 !important; }
+.schedules-view .exam-appointment-row > .appointment-actions { margin: .9rem 0 !important; gap: .5rem !important; padding: 0 .5rem !important; border-inline-start: 1px solid #dbe1ed !important; }
+.schedules-view .exam-appointment-row > .appointment-actions .icon-button { width: 2.5rem !important; height: 2.5rem !important; min-width: 2.5rem !important; min-height: 2.5rem !important; background: #f1f4fb !important; border: 1px solid #d8deec !important; color: #334155 !important; }
+.schedules-view .exam-appointment-row > .appointment-actions .icon-button svg { width: 1.2rem !important; height: 1.2rem !important; }
+@media (max-width: 560px) {
+  .schedules-view .exam-appointment-row { grid-template-columns: minmax(0,1fr) 3.25rem !important; }
+  .schedules-view .exam-appointment-row .exam-card-header { min-height: 3.4rem !important; gap: .65rem !important; padding: .55rem .8rem !important; }
+  .schedules-view .exam-appointment-row .exam-card-code { width: 2.45rem !important; height: 1.9rem !important; flex-basis: 2.45rem !important; font-size: .9rem !important; }
+  .schedules-view .exam-appointment-row .exam-card-header .exam-subject-name, .schedules-view .exam-appointment-row .exam-card-header .exam-subject-label { font-size: 1.12rem !important; }
+  .schedules-view .exam-appointment-row .exam-card-body { padding: .65rem .5rem .7rem .7rem !important; }
+  .schedules-view .exam-appointment-row .exam-card-line { grid-template-columns: minmax(0,.92fr) minmax(0,1.08fr) !important; min-height: 3.05rem !important; gap: .35rem !important; }
+  .schedules-view .exam-appointment-row .exam-card-line .appointment-date, .schedules-view .exam-appointment-row .exam-card-line .appointment-time { font-size: .75rem !important; gap: .3rem !important; }
+  .schedules-view .exam-appointment-row .exam-countdown-pill { min-height: 3.05rem !important; gap: .25rem !important; padding: .25rem .32rem !important; }
+  .schedules-view .exam-appointment-row .exam-countdown-icon { flex-basis: 1.35rem !important; width: 1.35rem !important; height: 1.35rem !important; }
+  .schedules-view .exam-appointment-row .exam-countdown-icon svg { width: 1.3rem !important; height: 1.3rem !important; }
+  .schedules-view .exam-appointment-row .exam-countdown-pill strong { min-width: 1.15rem !important; font-size: 1.55rem !important; }
+  .schedules-view .exam-appointment-row .exam-countdown-copy { font-size: .62rem !important; }
+  .schedules-view .exam-appointment-row > .appointment-actions { padding-inline: .25rem !important; gap: .35rem !important; }
+  .schedules-view .exam-appointment-row > .appointment-actions .icon-button { width: 2rem !important; height: 2rem !important; min-width: 2rem !important; min-height: 2rem !important; }
+}
