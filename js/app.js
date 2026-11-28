@@ -305,7 +305,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
           <span class="appointment-date"><span class="exam-date-icon">${iconCalendar()}</span>${formatAppointmentDate(appointment.date)}</span>
           <span class="appointment-time"><span class="exam-time-icon" aria-hidden="true">◷</span>${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
         </div>
-        ${appointment.date && dateDifference(new Date().toISOString().slice(0, 10), appointment.date) >= 0 ? renderAppointmentCountdown(appointment.date) : '<span class="exam-days-remaining exam-days-past"><strong>انتهى</strong></span>'}
+        ${renderExamCardStatus(appointment)}
         ${(appointment.details || appointment.location) ? `<div class="exam-details-cell"><button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div></div>` : ""}
       </div>
       <div class="appointment-actions" aria-label="إجراءات الامتحان">
