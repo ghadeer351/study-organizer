@@ -327,19 +327,19 @@ function renderAppointmentCountdown(date, kind = "exam") {
   const isPast = daysUntilExam < 0;
   const studyDays = Math.max(0, daysUntilExam - 1);
   if (kind === "study") {
-    const unit = studyDays === 1 ? "يوم" : "أيام";
-    return `<span class="exam-countdown-pill exam-countdown-study" aria-label="${studyDays === 0 ? "لا توجد أيام دراسة متبقية" : `باقي ${numberText(studyDays)} ${unit} للدراسة`}">
+    return `<span class="exam-countdown-pill exam-countdown-study" aria-label="${studyDays} Days Left to Study">
       <span class="exam-countdown-icon" aria-hidden="true">${iconBook()}</span>
-      <strong>${numberText(studyDays)}</strong>
-      <span class="exam-countdown-copy"><small>متبقي للدراسة</small><small>${unit}</small></span>
+      <span class="exam-countdown-divider" aria-hidden="true"></span>
+      <strong>${studyDays}</strong>
+      <span class="exam-countdown-copy"><small>Days</small><small>Left to Study</small></span>
     </span>`;
   }
-  const examValue = isPast ? "انتهى" : daysUntilExam === 0 ? "اليوم" : numberText(daysUntilExam);
-  const examUnit = isPast || daysUntilExam === 0 ? "" : daysUntilExam === 1 ? "يوم" : "أيام";
-  return `<span class="exam-countdown-pill exam-countdown-exam" aria-label="${isPast ? "انتهى موعد الامتحان" : daysUntilExam === 0 ? "الامتحان اليوم" : `باقي ${numberText(daysUntilExam)} ${examUnit} على الامتحان`}">
+  const examValue = isPast ? "—" : daysUntilExam === 0 ? "0" : daysUntilExam;
+  return `<span class="exam-countdown-pill exam-countdown-exam" aria-label="${examValue} Days Left for Exam">
     <span class="exam-countdown-icon" aria-hidden="true">${iconCalendar()}</span>
+    <span class="exam-countdown-divider" aria-hidden="true"></span>
     <strong>${examValue}</strong>
-    <span class="exam-countdown-copy"><small>باقي للامتحان</small>${examUnit ? `<small>${examUnit}</small>` : ""}</span>
+    <span class="exam-countdown-copy"><small>Days</small><small>Left for Exam</small></span>
   </span>`;
 }
 function renderExamSummaryCard(label, appointment, icon, tone) {
