@@ -5044,4 +5044,41 @@ html {
   .storage-actions { width: 100%; }
 }
 
+/* Card title hierarchy: larger titles and stacked title/count layouts. */
+.summary-card .summary-label,
+.exam-summary-card > div > span,
+.overview-stat > span,
+.status-count-label,
+.subject-name,
+.lecture-card h3 {
+  font-size: 1.12rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
 
+.status-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.status-count strong {
+  font-size: 1.7rem;
+  line-height: 1.15;
+}
+
+@media (max-width: 600px) {
+  .summary-card .summary-label,
+  .exam-summary-card > div > span,
+  .overview-stat > span,
+  .status-count-label,
+  .subject-name,
+  .lecture-card h3 {
+    font-size: 1.05rem;
+  }
+  .status-count strong {
+    font-size: 1.55rem;
+  }
+}
