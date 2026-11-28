@@ -431,7 +431,7 @@ function renderExamCountdown(subjectId) {
     const unit = days === 1 ? "يوم متبقٍ" : "أيام متبقية";
     return `<div class="exam-countdown-badge ${typeClass}"><span class="exam-countdown-label">${appointmentKind(item)}</span><strong class="exam-countdown-number">${numberText(days)}</strong><span class="exam-countdown-unit">${unit}</span></div>`;
   }).join("");
-  return `<aside class="exam-countdown" aria-label="العد التنازلي للامتحانات القادمة">${badges}</aside>;
+  return `<aside class="exam-countdown" aria-label="العد التنازلي للامتحانات القادمة">${badges}</aside>`;
 }
 function renderLegacyNotice() {
   if (!state.legacyRecords.length) return "";
