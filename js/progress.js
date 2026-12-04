@@ -28,10 +28,35 @@ export function getLectureCounts(lectures) {
   }, {});
 }
 
+const LECTURE_SECTION_KEYS = [
+  { id: "doctor-theory", source: "doctor", type: "theory", label: "محاضرات نظرية" },
+  { id: "doctor-practical", source: "doctor", type: "practical", label: "محاضرات عملية" },
+  { id: "library-theory", source: "library", type: "theory", label: "نظرية مكتبات" },
+  { id: "library-practical", source: "library", type: "practical", label: "عملية مكتبات" }
+];
+
+function getSectionProgress(subjectLectures) {
+  return LECTURE_SECTION_KEYS.reduce((sections, section) => {
+    const matching = subjectLectures.filter((lecture) =>
+      lecture.type === section.type
+      && (lecture.source === "library" ? "library" : "doctor") === section.source
+    );
+    const mastered = matching.filter((lecture) => lecture.status === "mastered").length;
+    sections[section.id] = {
+      label: section.label,
+      total: matching.length,
+      mastered,
+      percent: matching.length ? Math.round((mastered / matching.length) * 100) : 0
+    };
+    return sections;
+  }, {});
+}
+
 export function getSubjectProgress(subjectId, lectures) {
   const subjectLectures = getSubjectLectures(subjectId, lectures);
   const mastered = subjectLectures.filter((lecture) => lecture.status === "mastered").length;
   const total = subjectLectures.length;
+  const sections = getSectionProgress(subjectLectures);
   const theoryLectures = subjectLectures.filter((lecture) => lecture.type === "theory");
   const practicalLectures = subjectLectures.filter((lecture) => lecture.type === "practical");
   const theoryMastered = theoryLectures.filter((lecture) => lecture.status === "mastered").length;
@@ -44,6 +69,7 @@ export function getSubjectProgress(subjectId, lectures) {
     practical: practicalLectures.length,
     practicalMastered,
     practicalPercent: practicalLectures.length ? Math.round((practicalMastered / practicalLectures.length) * 100) : 0,
+    sections,
     mastered,
     percent: total ? Math.round((mastered / total) * 100) : 0,
     counts: getLectureCounts(subjectLectures)
@@ -53,7 +79,12 @@ export function getSubjectProgress(subjectId, lectures) {
 export function getOverallProgress(lectures) {
   const mastered = lectures.filter((lecture) => lecture.status === "mastered").length;
   const total = lectures.length;
-  return { mastered, total, percent: total ? Math.round((mastered / total) * 100) : 0 };
+  return {
+    mastered,
+    total,
+    percent: total ? Math.round((mastered / total) * 100) : 0,
+    sections: getSectionProgress(lectures)
+  };
 }
 
 export function getNextLectureStatus(currentStatus) {

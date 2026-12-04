@@ -199,21 +199,32 @@ function statusIcon(statusId) {
 function renderSummary() {
   const progress = getOverallProgress(state.lectures);
   const counts = getLectureCounts(state.lectures);
+  const sectionStats = LECTURE_SECTIONS.map((section) => {
+    const item = progress.sections[section.id];
+    return `<article class="summary-section-stat section-stat-${section.id}">
+      <span>${section.label}</span>
+      <strong>${numberText(item.mastered)} / ${numberText(item.total)}</strong>
+      <small>${percentText(item.percent)} متقن</small>
+    </article>`;
+  }).join("");
   return `<section class="summary-grid" aria-label="ملخص الرحلة الدراسية">
     <article class="summary-card"><span class="summary-icon icon-blue" aria-hidden="true">${iconBook()}</span><p class="summary-label">المواد الدراسية</p><p class="summary-value">${numberText(state.subjects.length)} </p></article>
     <article class="summary-card"><span class="summary-icon icon-neutral" aria-hidden="true">${iconLecture("theory")}</span><p class="summary-label">إجمالي المحاضرات</p><p class="summary-value">${numberText(progress.total)} </p></article>
     <article class="summary-card summary-card-mastered ${progress.total > 0 && progress.mastered === progress.total ? "has-progress" : ""}"><span class="summary-icon icon-green" aria-hidden="true">✓</span><p class="summary-label">نسبة المحاضرات المتقنة</p><p class="summary-value">${percentText(progress.percent)}</p><progress class="progress progress-mastered summary-progress" value="${progress.mastered}" max="${progress.total || 1}" aria-label="أتقنت ${progress.mastered} من ${progress.total} محاضرة">${progress.percent}%</progress></article>
     <article class="summary-card"><span class="summary-icon icon-amber" aria-hidden="true">◷</span><p class="summary-label">تحتاج مراجعة</p><p class="summary-value">${numberText(counts.needsReview || 0)} <span>محاضرة</span></p></article>
-  </section>`;
+  </section><section class="summary-section-breakdown" aria-label="إحصائيات أقسام المحاضرات">${sectionStats}</section>`;
 }
 
 function renderSubjectCard(subject, index = 0) {
   const progress = getSubjectProgress(subject.id, state.lectures);
   const isComplete = progress.total > 0 && progress.mastered === progress.total;
-  const subjectProgress = (label, mastered, total, type) => `<div class="subject-progress-item">
-    <span class="subject-progress-line"><span>${label}</span><strong>${numberText(mastered)} / ${numberText(total)}</strong></span>
-    <progress class="progress progress-${type}" value="${mastered}" max="${total || 1}" aria-label="${label}: ${numberText(mastered)} من ${numberText(total)}"></progress>
-  </div>`;
+  const subjectProgress = (section) => {
+    const item = progress.sections[section.id];
+    return `<div class="subject-progress-item subject-progress-${section.id}">
+      <span class="subject-progress-line"><span>${section.label}</span><strong>${numberText(item.mastered)} / ${numberText(item.total)}</strong></span>
+      <progress class="progress progress-mastered" value="${item.mastered}" max="${item.total || 1}" aria-label="${section.label}: ${numberText(item.mastered)} من ${numberText(item.total)}"></progress>
+    </div>`;
+  };
   const today = new Date().toISOString().slice(0, 10);
   const appointmentCount = state.appointments.filter((appointment) =>
     appointment.subjectId === subject.id
@@ -225,9 +236,8 @@ function renderSubjectCard(subject, index = 0) {
     <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
     <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
     <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
-    <div class="subject-progress-list" aria-label="تقدم محاضرات المادة">
-      ${subjectProgress("النظري", progress.theoryMastered, progress.theory, "theory")}
-      ${subjectProgress("العملي", progress.practicalMastered, progress.practical, "practical")}
+    <div class="subject-progress-list" aria-label="تقدم أقسام محاضرات المادة">
+      ${LECTURE_SECTIONS.map(subjectProgress).join("")}
     </div>
     </a><a class="subject-schedule-link" href="#schedule">المواعيد${appointmentCount ? ` (${numberText(appointmentCount)})` : ""}</a>
   </article>`;
@@ -387,12 +397,12 @@ function renderSchedules(subjectId = null) {
     }).join("")}</ul>`;
   };
   const recordedExams = sortAppointments(exams.filter((item) => item.examOutcome));
-  const recordedSection = recordedExams.length ? `<section class="exam-group exam-recorded-group"><h2><span aria-hidden="true">✓</span> الامتحانات التي تم تسجيل حالتها</h2><ul class="appointment-list">${recordedExams.map((item, index) => {
-    const subject = getSubject(item.subjectId);
-    const next = recordedExams[index + 1];
-    const gap = next ? Math.max(0, dateDifference(item.date, next.date) - 1) : null;
-    return `${renderAppointmentRow(item, subject, true, "exam-list-item")}${gap === null ? "" : `<div class="exam-gap"><span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : "أيام فاصلة"}</span></span></div>`}`;
-  }).join("")}</ul></section>` : "";
+  const recordedSection = recordedExams.length
+    ? `<section class="exam-recorded-group" aria-label="الامتحانات التي تم تسجيل حالتها"><ul class="appointment-list">${recordedExams.map((item) => {
+      const subject = getSubject(item.subjectId);
+      return renderAppointmentRow(item, subject, true, "exam-list-item");
+    }).join("")}</ul></section>`
+    : "";
   const orderedExams = sortAppointments(upcomingExams);
   const nearest = orderedExams[0];
   const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");
@@ -671,13 +681,14 @@ function renderSubjectDetails(subject) {
   const sectionSettings = getSectionSettings(subject);
   const subjectGrade = (type, label, value) => `<label class="subject-grade-badge"><span>${label}</span><input class="subject-grade-input" type="number" min="0" step="any" inputmode="decimal" value="${value ?? ""}" placeholder="—" data-subject-grade="${type}" data-subject-id="${escapeHTML(subject.id)}" aria-label="درجة ${label}"></label>`;
   const sectionPicker = ["doctor", "library"].map((source) => `<div class="lecture-section-picker-group"><strong>${source === "doctor" ? "الدكتور" : "المكتبات"}</strong>${LECTURE_SECTIONS.filter((section) => section.source === source).map((section) => `<label><input type="checkbox" data-action="toggle-lecture-section-enabled" data-section-id="${section.id}"${sectionSettings[section.id] ? " checked" : ""}>${section.label}</label>`).join("")}</div>`).join("");
-  const overviewStat = (label, percent, total, type, typeLabel) => {
-    const completed = type === "total" ? progress.mastered : type === "theory" ? progress.theoryMastered : progress.practicalMastered;
+  const overviewStat = (label, completed, total, type, typeLabel) => {
+    const percent = total ? Math.round((completed / total) * 100) : 0;
     const isComplete = total > 0 && completed === total;
     return `<article class="overview-stat overview-stat-${type} ${isComplete ? "is-complete" : ""}">
       <span>${label}</span>
       <strong>${numberText(completed)} / ${numberText(total)}</strong>
       <progress class="progress progress-mastered overview-stat-progress" value="${percent}" max="100" aria-label="${typeLabel}: ${numberText(completed)} من ${numberText(total)} محاضرة، النسبة ${percent}%">${percent}%</progress>
+      <small>${percentText(percent)} متقن</small>
     </article>`;
   };
   return `<section class="page-view details-view" aria-labelledby="detail-title">
@@ -688,9 +699,11 @@ function renderSubjectDetails(subject) {
       <div class="subject-grade-badges" aria-label="علامات المادة">${subjectGrade("theoryGrade", "نظري", subject.theoryGrade)}${subjectGrade("practicalGrade", "عملي", subject.practicalGrade)}</div>
     </div>
     <section class="subject-overview" aria-label="إحصاءات المادة">
-      ${overviewStat("إجمالي المحاضرات", progress.total ? Math.round((progress.mastered / progress.total) * 100) : 0, progress.total, "total", "إجمالي المحاضرات")}
-      ${overviewStat("محاضرات نظرية", progress.theory ? Math.round((progress.theoryMastered / progress.theory) * 100) : 0, progress.theory, "theory", "محاضرات نظرية")}
-      ${overviewStat("محاضرات عملية", progress.practical ? Math.round((progress.practicalMastered / progress.practical) * 100) : 0, progress.practical, "practical", "محاضرات عملية")}
+      ${overviewStat("إجمالي المحاضرات", progress.mastered, progress.total, "total", "إجمالي المحاضرات")}
+      ${LECTURE_SECTIONS.map((section) => {
+        const item = progress.sections[section.id];
+        return overviewStat(section.label, item.mastered, item.total, section.id, section.label);
+      }).join("")}
       ${LECTURE_STATUSES.map((status) => {
       const count = progress.counts[status.id] || 0;
       return `<article class="status-count ${status.color}">
