@@ -5430,3 +5430,190 @@ html {
   .schedules-view .exam-row-columns > .exam-outcome-picker { gap: 0.2rem; }
   .schedules-view .exam-row-columns > .exam-outcome-picker .exam-outcome-option { width: 1.2rem; min-width: 1.2rem; height: 1.2rem; min-height: 1.2rem; }
   .schedules-view .exam-recorded-group { padding: 0.65rem; }}
+
+
+/* December 2026 refinements: stronger countdown, recorded outcomes and four-section statistics. */
+.schedules-view .exam-row-columns .exam-days-remaining {
+  min-width: 5.4rem;
+  min-height: 5.1rem;
+  padding: 0.65rem 0.85rem;
+  border: 2px solid #1d4ed8;
+  border-radius: 0.9rem;
+  background: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 5px 14px rgba(29, 78, 216, 0.2);
+}
+.schedules-view .exam-row-columns .exam-days-remaining .exam-days-caption,
+.schedules-view .exam-row-columns .exam-days-remaining .exam-days-unit {
+  color: #dbeafe;
+  font-weight: 800;
+}
+.schedules-view .exam-row-columns .exam-days-remaining strong {
+  color: #ffffff;
+  font-size: 1.9rem;
+  line-height: 1;
+}
+.schedules-view .exam-row-columns .exam-days-remaining.is-today {
+  border-color: #b45309;
+  background: #b45309;
+  color: #ffffff;
+}
+.schedules-view .exam-row-columns .exam-days-remaining.is-today .exam-days-caption,
+.schedules-view .exam-row-columns .exam-days-remaining.is-today strong {
+  color: #ffffff;
+}
+.schedules-view .exam-row-columns > .exam-subject-name {
+  font-size: 1.32rem;
+  font-weight: 900;
+  line-height: 1.5;
+}
+.schedules-view .exam-row-columns > .exam-subject-name .exam-subject-label {
+  font-weight: 900;
+}
+.schedules-view .exam-recorded-group {
+  margin-top: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.schedules-view .exam-recorded-group .appointment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row {
+  opacity: 1;
+  border-width: 1px;
+  color: #ffffff;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted.is-past {
+  border-color: #14532d;
+  border-inline-start-color: #052e16;
+  background: #166534;
+  color: #ffffff;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed.is-past {
+  border-color: #7f1d1d;
+  border-inline-start-color: #450a0a;
+  background: #991b1b;
+  color: #ffffff;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain.is-past {
+  border-color: #854d0e;
+  border-inline-start-color: #713f12;
+  background: #a16207;
+  color: #ffffff;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row .exam-subject-name,
+.schedules-view .exam-recorded-group .exam-appointment-row .exam-weekday,
+.schedules-view .exam-recorded-group .exam-appointment-row .exam-date-column .appointment-date,
+.schedules-view .exam-recorded-group .exam-appointment-row .exam-date-column .appointment-time,
+.schedules-view .exam-recorded-group .exam-appointment-row .exam-date-icon,
+.schedules-view .exam-recorded-group .exam-appointment-row .exam-time-icon {
+  color: #ffffff;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row .exam-weekday-icon {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.18);
+}
+.schedules-view .exam-recorded-group .exam-outcome-tag {
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+.schedules-view .exam-recorded-group .exam-outcome-picker .exam-outcome-option {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+.schedules-view .exam-recorded-group .exam-outcome-picker .exam-outcome-option.is-selected {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #111827;
+}
+.schedules-view .exam-recorded-group .appointment-actions .icon-button {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.12);
+}
+.summary-section-breakdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-top: 0.85rem;
+}
+.summary-section-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid var(--border-color, #dbe3f0);
+  border-radius: 0.85rem;
+  background: var(--surface, #ffffff);
+}
+.summary-section-stat > span {
+  color: var(--text-secondary, #475569);
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+.summary-section-stat > strong {
+  color: var(--navy, #1e3a8a);
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+.summary-section-stat > small {
+  color: var(--text-muted, #64748b);
+  font-size: 0.78rem;
+}
+.subject-progress-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.subject-progress-item {
+  min-width: 0;
+}
+.subject-progress-line > span {
+  overflow-wrap: anywhere;
+}
+.details-view .subject-overview {
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+}
+.details-view .overview-stat > small {
+  color: var(--text-muted, #64748b);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+@media (max-width: 760px) {
+  .summary-section-breakdown {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .schedules-view .exam-row-columns > .exam-subject-name {
+    font-size: 1.08rem;
+  }
+  .schedules-view .exam-row-columns .exam-days-remaining {
+    min-width: 4.2rem;
+    min-height: 4.5rem;
+    padding: 0.45rem;
+  }
+  .schedules-view .exam-row-columns .exam-days-remaining strong {
+    font-size: 1.55rem;
+  }
+}
+@media (max-width: 430px) {
+  .summary-section-breakdown {
+    gap: 0.45rem;
+  }
+  .summary-section-stat {
+    padding: 0.65rem;
+  }
+  .subject-progress-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
