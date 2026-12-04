@@ -5617,3 +5617,99 @@ html {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Accessible, unified palette for recorded exam outcomes.
+   Semantic colors: success #15803D, danger #B91C1C, warning #B45309.
+   White text contrast: 5.02:1, 6.47:1 and 5.02:1 respectively. */
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted.is-past {
+  background: #15803D !important;
+  border: 1px solid #166534 !important;
+  border-inline-start: 5px solid #14532D !important;
+  color: #FFFFFF !important;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed.is-past {
+  background: #B91C1C !important;
+  border: 1px solid #991B1B !important;
+  border-inline-start: 5px solid #7F1D1D !important;
+  color: #FFFFFF !important;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain.is-past {
+  background: #B45309 !important;
+  border: 1px solid #92400E !important;
+  border-inline-start: 5px solid #78350F !important;
+  color: #FFFFFF !important;
+}
+
+/* Explicit foreground colors are required: several older component rules
+   set dark text directly on nested labels, dates and icons. */
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted .exam-subject-name,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted .exam-subject-label,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted .exam-weekday,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted .appointment-date,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted .appointment-time,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted .exam-date-icon,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted .exam-time-icon,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted .exam-weekday-icon,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed .exam-subject-name,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed .exam-subject-label,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed .exam-weekday,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed .appointment-date,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed .appointment-time,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed .exam-date-icon,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed .exam-time-icon,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed .exam-weekday-icon,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain .exam-subject-name,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain .exam-subject-label,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain .exam-weekday,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain .appointment-date,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain .appointment-time,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain .exam-date-icon,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain .exam-time-icon,
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain .exam-weekday-icon {
+  color: #FFFFFF !important;
+}
+
+/* Outcome label: a quiet light chip, not white text lost against the card. */
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-submitted .exam-outcome-tag {
+  background: #DCFCE7 !important;
+  border: 1px solid #BBF7D0 !important;
+  color: #14532D !important;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-failed .exam-outcome-tag {
+  background: #FEE2E2 !important;
+  border: 1px solid #FECACA !important;
+  color: #7F1D1D !important;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row.exam-outcome-uncertain .exam-outcome-tag {
+  background: #FEF3C7 !important;
+  border: 1px solid #FDE68A !important;
+  color: #78350F !important;
+}
+
+/* Outcome controls remain legible and visibly selected on each dark card. */
+.schedules-view .exam-recorded-group .exam-appointment-row .exam-outcome-picker .exam-outcome-option {
+  background: rgb(255 255 255 / 12%) !important;
+  border: 1px solid rgb(255 255 255 / 68%) !important;
+  color: #FFFFFF !important;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row .exam-outcome-picker .exam-outcome-option.is-selected {
+  background: #FFFFFF !important;
+  border: 2px solid #FFFFFF !important;
+  color: #0F172A !important;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row .appointment-actions .icon-button {
+  background: rgb(15 23 42 / 16%) !important;
+  border-color: rgb(255 255 255 / 55%) !important;
+  color: #FFFFFF !important;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row .appointment-actions .icon-button svg {
+  stroke: currentColor;
+}
+.schedules-view .exam-recorded-group .exam-appointment-row .exam-weekday-icon {
+  background: rgb(255 255 255 / 16%) !important;
+  border-radius: 0.35rem;
+}
