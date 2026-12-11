@@ -514,6 +514,19 @@ body { font-size: 1rem; }
 .section-chip-purple { --chip-color: #7c3aed; --chip-soft: #f5f3ff; }
 .section-chip-orange { --chip-color: #c2410c; --chip-soft: #fff7ed; }
 .lecture-section-heading { align-items: center; }
+.lecture-section-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+.lecture-section-actions .button {
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .lecture-section-actions { gap: 0.25rem; }
+  .lecture-section-actions .button { padding-inline: 0.55rem; font-size: 0.72rem; }
+}
 .lecture-section-toggle {
   display: flex;
   min-width: 0;
