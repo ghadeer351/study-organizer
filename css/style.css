@@ -5726,3 +5726,31 @@ html {
   background: rgb(255 255 255 / 16%) !important;
   border-radius: 0.35rem;
 }
+
+
+/* Dashboard subject progress and linked exam countdown badges. */
+.subjects-grid .subject-progress-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+.subjects-grid .subject-progress-item { gap: 0.25rem; }
+.subjects-grid .subject-progress-line { font-size: 0.82rem; }
+.subjects-grid .subject-progress-line strong { font-size: 0.88rem; }
+.subjects-grid .subject-card .subject-progress-list .progress { height: 0.42rem; }
+.exam-countdown-badge-link {
+  display: inline-flex;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 0.5rem;
+}
+.exam-countdown-badge-link:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.exam-countdown-badge-link:hover .exam-countdown-badge { filter: brightness(0.97); }
+@media (max-width: 560px) {
+  .subjects-grid .subject-progress-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+  }
+}
