@@ -5,6 +5,7 @@ import {
   addSubject,
   deleteGrade,
   deleteLecture,
+  deleteLecturesForSection,
   deleteSubjectCourseFile,
   deleteAppointment,
   deleteSubject,
@@ -597,7 +598,10 @@ function renderLectureSection(subjectId, section) {
   const lectures = getSubjectLectures(subjectId, state.lectures).filter((lecture) => lecture.type === section.type && lectureSource(lecture) === section.source);
   return `<section class="lecture-section lecture-section-${section.id} section-accent-${section.color}" aria-labelledby="${section.id}-heading">
     <div class="section-heading compact-heading lecture-section-heading"><button class="lecture-section-toggle" type="button" data-action="toggle-lecture-section" data-section-id="${section.id}" data-subject-id="${escapeHTML(subjectId)}" aria-expanded="false"><span class="section-type-icon">${iconLecture(section.type)}</span><span class="lecture-section-copy"><h2 id="${section.id}-heading">${section.label}</h2><span class="section-description">${numberText(lectures.length)} محاضرات</span></span><span class="lecture-section-chevron" aria-hidden="true">⌄</span></button>
-      <button class="button button-small button-secondary" type="button" data-action="add-lecture" data-type="${section.type}" data-source="${section.source}" data-subject-id="${escapeHTML(subjectId)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button></div>
+      <div class="lecture-section-actions">
+        ${lectures.length ? `<button class="button button-small button-secondary danger-text" type="button" data-action="delete-section-lectures" data-section-id="${section.id}" data-subject-id="${escapeHTML(subjectId)}" aria-label="حذف جميع محاضرات قسم ${section.label}">حذف الكل</button>` : ""}
+        <button class="button button-small button-secondary" type="button" data-action="add-lecture" data-type="${section.type}" data-source="${section.source}" data-subject-id="${escapeHTML(subjectId)}"><span class="button-plus" aria-hidden="true">+</span>إضافة محاضرة</button>
+      </div></div>
     <div class="lecture-section-content" data-lazy-section="${section.id}" data-subject-id="${escapeHTML(subjectId)}" hidden></div>
   </section>`;
 }
@@ -1719,6 +1723,21 @@ document.addEventListener("click", async (event) => {
     content.hidden = expanded;
     button.setAttribute("aria-expanded", String(!expanded));
     button.closest(".lecture-section")?.classList.toggle("is-expanded", !expanded);
+  }
+  else if (action === "delete-section-lectures") {
+    if (mutationInProgress) return;
+    const section = LECTURE_SECTIONS.find((item) => item.id === button.dataset.sectionId);
+    const targetSubjectId = button.dataset.subjectId || getCurrentSubjectId();
+    if (!section || !getSubject(targetSubjectId)) return;
+    const count = getSubjectLectures(targetSubjectId, state.lectures)
+      .filter((lecture) => lecture.type === section.type && lectureSource(lecture) === section.source).length;
+    if (!count) return;
+    if (confirm(`حذف جميع محاضرات قسم «${section.label}» وعددها ${numberText(count)} من هذه المادة؟ سيتم حذف مرفقات هذه المحاضرات أيضاً، ولا يمكن التراجع عن ذلك.`)) {
+      runMutation(
+        () => deleteLecturesForSection({ subjectId: targetSubjectId, type: section.type, source: section.source }),
+        `تم حذف ${numberText(count)} محاضرة من قسم «${section.label}».`
+      );
+    }
   }
   else if (action === "edit-lecture") {
     const lecture = getRecord("lecture", id);
