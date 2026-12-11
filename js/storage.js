@@ -562,6 +562,52 @@ export function deleteLecture(id) {
 }
 
 
+export function deleteLecturesForSection({ subjectId, type, source }) {
+  if (typeof subjectId !== "string" || !subjectId
+    || !LECTURE_TYPES.has(type) || !LECTURE_SOURCES.has(source)) {
+    return Promise.reject(new StorageError("تعذّر حذف محاضرات القسم: بيانات المادة أو القسم غير صالحة."));
+  }
+  return transact(
+    [STORES.lectures, STORES.attachments, STORES.lectureContents, STORES.secondaryAttachments],
+    "readwrite",
+    "تعذّر حذف محاضرات القسم ومرفقاتها.",
+    (transaction, setResult) => {
+      const lectures = transaction.objectStore(STORES.lectures);
+      const attachments = transaction.objectStore(STORES.attachments);
+      const contents = transaction.objectStore(STORES.lectureContents);
+      const secondary = transaction.objectStore(STORES.secondaryAttachments);
+      const request = lectures.index("subjectId").openCursor(subjectId);
+      let deletedCount = 0;
+      request.onerror = () => transaction.abort();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) {
+          setResult(deletedCount);
+          return;
+        }
+        const lecture = cursor.value;
+        if (lecture.type === type && (lecture.source === "library" ? "library" : "doctor") === source) {
+          deletedCount += 1;
+          const lectureId = lecture.id;
+          cursor.delete();
+          attachments.delete(lectureId);
+          contents.delete(lectureId);
+          const secondaryCursor = secondary.index("lectureId").openCursor(lectureId);
+          secondaryCursor.onerror = () => transaction.abort();
+          secondaryCursor.onsuccess = () => {
+            if (secondaryCursor.result) {
+              secondaryCursor.result.delete();
+              secondaryCursor.result.continue();
+            }
+          };
+        }
+        cursor.continue();
+      };
+    }
+  );
+}
+
+
 
 export function getSecondaryLectureAttachments(lectureId = null) {
   return transact([STORES.secondaryAttachments], "readonly", "تعذّر تحميل الملفات الثانوية للمحاضرة.", (transaction, setResult) => {
