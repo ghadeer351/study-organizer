@@ -211,13 +211,6 @@ function renderSummary() {
 function renderSubjectCard(subject, index = 0) {
   const progress = getSubjectProgress(subject.id, state.lectures);
   const isComplete = progress.total > 0 && progress.mastered === progress.total;
-  const today = new Date().toISOString().slice(0, 10);
-  const appointmentCount = state.appointments.filter((appointment) =>
-    appointment.subjectId === subject.id
-    && appointmentType(appointment) !== "personal"
-    && /^\\d{4}-\\d{2}-\\d{2}$/.test(appointment.date || "")
-    && appointment.date >= today
-  ).length;
   const progressBars = [
     { type: "theory", label: "نظري", total: progress.theory, mastered: progress.theoryMastered, percent: progress.theoryPercent },
     { type: "practical", label: "عملي", total: progress.practical, mastered: progress.practicalMastered, percent: progress.practicalPercent }
@@ -229,7 +222,7 @@ function renderSubjectCard(subject, index = 0) {
     <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
     <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
     <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
-    </a>${progressBars ? `<div class="subject-progress-list" aria-label="تقدم دراسة المادة">${progressBars}</div>` : ""}<a class="subject-schedule-link" href="#schedule=${encodeURIComponent(subject.id)}">المواعيد${appointmentCount ? ` (${numberText(appointmentCount)})` : ""}</a>
+    </a>${progressBars ? `<div class="subject-progress-list" aria-label="تقدم دراسة المادة">${progressBars}</div>` : ""}
   </article>`;
 }
 
@@ -429,7 +422,7 @@ function renderExamCountdown(subjectId) {
     const days = dateDifference(today, item.date);
     const typeClass = `countdown-${appointmentType(item)}`;
     const unit = days === 1 ? "يوم متبقٍ" : "أيام متبقية";
-    return `<a class="exam-countdown-badge-link" href="#schedule=${encodeURIComponent(subjectId)}" aria-label="فتح امتحانات المادة: ${appointmentKind(item)}، متبقي ${numberText(days)} ${unit}"><span class="exam-countdown-badge ${typeClass}"><span class="exam-countdown-label">${appointmentKind(item)}</span><strong class="exam-countdown-number">${numberText(days)}</strong><span class="exam-countdown-unit">${unit}</span></span></a>`;
+    return `<a class="exam-countdown-badge ${typeClass}" href="#schedule=${encodeURIComponent(subjectId)}" aria-label="فتح امتحانات المادة: ${appointmentKind(item)}، متبقي ${numberText(days)} ${unit}"><span class="exam-countdown-label">${appointmentKind(item)}</span><strong class="exam-countdown-number">${numberText(days)}</strong><span class="exam-countdown-unit">${unit}</span></a>`;
   }).join("");
   return `<aside class="exam-countdown" aria-label="العد التنازلي للامتحانات القادمة">${badges}</aside>`;
 }
