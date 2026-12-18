@@ -881,27 +881,27 @@ function appointmentDatePicker(value = "") {
   const daysInMonth = new Date(year, month, 0).getDate();
   const selectedDay = Math.min(day, daysInMonth);
   const options = (items, selected) => items.map(([optionValue, label]) =>
-    \`<option value="\${optionValue}"\${optionValue === selected ? " selected" : ""}>\${label}</option>\`
+    `<option value="${optionValue}"${optionValue === selected ? " selected" : ""}>${label}</option>`
   ).join("");
   const dayItems = Array.from({ length: daysInMonth }, (_, index) => [index + 1, numberText(index + 1)]);
-  const monthItems = monthNames.map((name, index) => [index + 1, \`\${name} (\${index + 1})\`]);
+  const monthItems = monthNames.map((name, index) => [index + 1, `${name} (${index + 1})`]);
   const yearItems = yearOptions.map((item) => [item, String(item)]);
   const dateLabel = new Intl.DateTimeFormat("ar", { day: "numeric", month: "long", year: "numeric" })
     .format(new Date(year, month - 1, selectedDay));
-  return \`<div class="form-field appointment-date-field">
+  return `<div class="form-field appointment-date-field">
     <span>التاريخ</span>
-    <input type="hidden" name="date" value="\${year}-\${String(month).padStart(2, "0")}-\${String(selectedDay).padStart(2, "0")}">
+    <input type="hidden" name="date" value="${year}-${String(month).padStart(2, "0")}-${String(selectedDay).padStart(2, "0")}">
     <button class="date-picker-trigger" type="button" data-action="open-date-picker" aria-haspopup="dialog" aria-expanded="false">
       <span class="date-picker-trigger-icon" aria-hidden="true">▦</span>
-      <span data-date-label>\${dateLabel}</span>
+      <span data-date-label>${dateLabel}</span>
       <span class="date-picker-trigger-caret" aria-hidden="true">⌄</span>
     </button>
     <div class="date-picker-popover" data-date-popover hidden>
       <div class="date-picker-popover-heading"><strong>اختيار التاريخ</strong><span>اختر اليوم والشهر والسنة</span></div>
       <div class="date-wheel" role="group" aria-label="اختيار تاريخ الحدث">
-        <label class="date-wheel-column"><span>اليوم</span><select size="5" data-date-part="day" aria-label="اليوم">\${options(dayItems, selectedDay)}</select></label>
-        <label class="date-wheel-column"><span>الشهر</span><select size="5" data-date-part="month" aria-label="الشهر">\${options(monthItems, month)}</select></label>
-        <label class="date-wheel-column"><span>السنة</span><select size="5" data-date-part="year" aria-label="السنة">\${options(yearItems, year)}</select></label>
+        <label class="date-wheel-column"><span>اليوم</span><select size="5" data-date-part="day" aria-label="اليوم">${options(dayItems, selectedDay)}</select></label>
+        <label class="date-wheel-column"><span>الشهر</span><select size="5" data-date-part="month" aria-label="الشهر">${options(monthItems, month)}</select></label>
+        <label class="date-wheel-column"><span>السنة</span><select size="5" data-date-part="year" aria-label="السنة">${options(yearItems, year)}</select></label>
       </div>
       <div class="date-picker-popover-actions">
         <button type="button" class="button button-secondary" data-action="cancel-date-picker">إلغاء</button>
@@ -909,7 +909,7 @@ function appointmentDatePicker(value = "") {
       </div>
     </div>
     <span class="field-error" data-error-for="date" hidden></span>
-  </div>\`;
+  </div>`;
 }
 
 function updateAppointmentDatePicker() {
@@ -924,7 +924,7 @@ function updateAppointmentDatePicker() {
   const selectedDay = Math.min(day, dayCount);
   if (daySelect.options.length !== dayCount) {
     daySelect.innerHTML = Array.from({ length: dayCount }, (_, index) =>
-      \`<option value="\${index + 1}">\${numberText(index + 1)}</option>\`
+      `<option value="${index + 1}">${numberText(index + 1)}</option>`
     ).join("");
   }
   daySelect.value = String(selectedDay);
@@ -943,7 +943,7 @@ function confirmAppointmentDatePicker() {
   const month = Number(form.querySelector('[data-date-part="month"]')?.value);
   const year = Number(form.querySelector('[data-date-part="year"]')?.value);
   if (!day || !month || !year) return;
-  const date = \`\${year}-\${String(month).padStart(2, "0")}-\${String(day).padStart(2, "0")}\`;
+  const date = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   form.elements.namedItem("date").value = date;
   form.querySelector("[data-date-label]").textContent =
     new Intl.DateTimeFormat("ar", { day: "numeric", month: "long", year: "numeric" })
