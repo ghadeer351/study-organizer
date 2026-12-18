@@ -992,10 +992,10 @@ function openRecordDialog(type, record = {}, subjectId = "", defaultLectureType 
       field("status", "حالة الدراسة", record.status || "notStarted", { select: LECTURE_STATUSES.map((status) => [status.id, status.label]) }) +
       attachmentField(record);
   } else if (type === "appointment") {
-    const eventType = appointmentType(record);
+    const eventType = isEdit ? appointmentType(record) : "theoryExam";
     const subjectChoices = [["", "حدث عام بدون مادة"], ...state.subjects.map((item) => [item.id, item.name])];
     fields = field("eventType", "نوع الحدث", eventType, { select: [["theoryExam", "امتحان نظري"], ["practicalExam", "امتحان عملي"], ["personal", "حدث شخصي"]] }) +
-      field("subjectId", "المادة", record.subjectId || subjectId, { select: subjectChoices }) +
+      field("subjectId", "المادة", isEdit ? record.subjectId : "", { select: subjectChoices }) +
       field("name", "عنوان الحدث", eventType === "personal" ? record.title : appointmentTitle(record), { required: eventType === "personal", maxLength: 120 }) +
       appointmentDatePicker(record.date) +
       field("time", "الوقت (اختياري)", record.time, { type: "time" }) +
