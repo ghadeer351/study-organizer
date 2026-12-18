@@ -872,29 +872,31 @@ function appointmentDatePicker(value = "") {
   const year = savedYear || today.getFullYear();
   const month = savedMonth || today.getMonth() + 1;
   const day = savedDay || today.getDate();
-  const yearOptions = Array.from({ length: 11 }, (_, index) => today.getFullYear() - 2 + index);
+  const firstYear = Math.min(today.getFullYear() - 2, year);
+  const lastYear = Math.max(today.getFullYear() + 8, year);
+  const yearOptions = Array.from({ length: lastYear - firstYear + 1 }, (_, index) => firstYear + index);
   const monthNames = Array.from({ length: 12 }, (_, index) =>
     new Intl.DateTimeFormat("ar", { month: "long" }).format(new Date(2024, index, 1))
   );
   const daysInMonth = new Date(year, month, 0).getDate();
   const selectedDay = Math.min(day, daysInMonth);
   const options = (items, selected) => items.map(([optionValue, label]) =>
-    \`<option value="\${optionValue}"\${optionValue === selected ? " selected" : ""}>\${label}</option>\`
+    `<option value="${optionValue}"${optionValue === selected ? " selected" : ""}>${label}</option>`
   ).join("");
   const dayItems = Array.from({ length: daysInMonth }, (_, index) => [index + 1, numberText(index + 1)]);
   const monthItems = monthNames.map((name, index) => [index + 1, name]);
   const yearItems = yearOptions.map((item) => [item, numberText(item)]);
-  return \`<div class="form-field appointment-date-field">
+  return `<div class="form-field appointment-date-field">
     <span>التاريخ</span>
-    <input type="hidden" name="date" value="\${year}-\${String(month).padStart(2, "0")}-\${String(selectedDay).padStart(2, "0")}" required>
+    <input type="hidden" name="date" value="${year}-${String(month).padStart(2, "0")}-${String(selectedDay).padStart(2, "0")}" required>
     <div class="date-wheel" role="group" aria-label="اختيار تاريخ الحدث">
-      <label class="date-wheel-column"><span>اليوم</span><select size="5" data-date-part="day" aria-label="اليوم">\${options(dayItems, selectedDay)}</select></label>
-      <label class="date-wheel-column"><span>الشهر</span><select size="5" data-date-part="month" aria-label="الشهر">\${options(monthItems, month)}</select></label>
-      <label class="date-wheel-column"><span>السنة</span><select size="5" data-date-part="year" aria-label="السنة">\${options(yearItems, year)}</select></label>
+      <label class="date-wheel-column"><span>اليوم</span><select size="5" data-date-part="day" aria-label="اليوم">${options(dayItems, selectedDay)}</select></label>
+      <label class="date-wheel-column"><span>الشهر</span><select size="5" data-date-part="month" aria-label="الشهر">${options(monthItems, month)}</select></label>
+      <label class="date-wheel-column"><span>السنة</span><select size="5" data-date-part="year" aria-label="السنة">${options(yearItems, year)}</select></label>
     </div>
     <span class="date-wheel-hint">مرّر داخل كل عمود لاختيار اليوم والشهر والسنة.</span>
     <span class="field-error" data-error-for="date" hidden></span>
-  </div>\`;
+  </div>`;
 }
 
 function updateAppointmentDatePicker() {
@@ -910,11 +912,11 @@ function updateAppointmentDatePicker() {
   const selectedDay = Math.min(day, dayCount);
   if (daySelect.options.length !== dayCount) {
     daySelect.innerHTML = Array.from({ length: dayCount }, (_, index) =>
-      \`<option value="\${index + 1}">\${numberText(index + 1)}</option>\`
+      `<option value="${index + 1}">${numberText(index + 1)}</option>`
     ).join("");
   }
   daySelect.value = String(selectedDay);
-  dateInput.value = \`\${year}-\${String(month).padStart(2, "0")}-\${String(selectedDay).padStart(2, "0")}\`;
+  dateInput.value = `${year}-${String(month).padStart(2, "0")}-${String(selectedDay).padStart(2, "0")}`;
   dateInput.removeAttribute("aria-invalid");
   const error = form.querySelector('[data-error-for="date"]');
   if (error) {
