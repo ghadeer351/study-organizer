@@ -865,6 +865,64 @@ function attachmentField(lecture) {
   </div>`;
 }
 
+
+function appointmentDatePicker(value = "") {
+  const today = new Date();
+  const [savedYear, savedMonth, savedDay] = String(value || "").split("-").map(Number);
+  const year = savedYear || today.getFullYear();
+  const month = savedMonth || today.getMonth() + 1;
+  const day = savedDay || today.getDate();
+  const yearOptions = Array.from({ length: 11 }, (_, index) => today.getFullYear() - 2 + index);
+  const monthNames = Array.from({ length: 12 }, (_, index) =>
+    new Intl.DateTimeFormat("ar", { month: "long" }).format(new Date(2024, index, 1))
+  );
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const selectedDay = Math.min(day, daysInMonth);
+  const options = (items, selected) => items.map(([optionValue, label]) =>
+    \`<option value="\${optionValue}"\${optionValue === selected ? " selected" : ""}>\${label}</option>\`
+  ).join("");
+  const dayItems = Array.from({ length: daysInMonth }, (_, index) => [index + 1, numberText(index + 1)]);
+  const monthItems = monthNames.map((name, index) => [index + 1, name]);
+  const yearItems = yearOptions.map((item) => [item, numberText(item)]);
+  return \`<div class="form-field appointment-date-field">
+    <span>التاريخ</span>
+    <input type="hidden" name="date" value="\${year}-\${String(month).padStart(2, "0")}-\${String(selectedDay).padStart(2, "0")}" required>
+    <div class="date-wheel" role="group" aria-label="اختيار تاريخ الحدث">
+      <label class="date-wheel-column"><span>اليوم</span><select size="5" data-date-part="day" aria-label="اليوم">\${options(dayItems, selectedDay)}</select></label>
+      <label class="date-wheel-column"><span>الشهر</span><select size="5" data-date-part="month" aria-label="الشهر">\${options(monthItems, month)}</select></label>
+      <label class="date-wheel-column"><span>السنة</span><select size="5" data-date-part="year" aria-label="السنة">\${options(yearItems, year)}</select></label>
+    </div>
+    <span class="date-wheel-hint">مرّر داخل كل عمود لاختيار اليوم والشهر والسنة.</span>
+    <span class="field-error" data-error-for="date" hidden></span>
+  </div>\`;
+}
+
+function updateAppointmentDatePicker() {
+  const daySelect = form.querySelector('[data-date-part="day"]');
+  const monthSelect = form.querySelector('[data-date-part="month"]');
+  const yearSelect = form.querySelector('[data-date-part="year"]');
+  const dateInput = form.elements.namedItem("date");
+  if (!daySelect || !monthSelect || !yearSelect || !dateInput) return;
+  const year = Number(yearSelect.value);
+  const month = Number(monthSelect.value);
+  const day = Number(daySelect.value);
+  const dayCount = new Date(year, month, 0).getDate();
+  const selectedDay = Math.min(day, dayCount);
+  if (daySelect.options.length !== dayCount) {
+    daySelect.innerHTML = Array.from({ length: dayCount }, (_, index) =>
+      \`<option value="\${index + 1}">\${numberText(index + 1)}</option>\`
+    ).join("");
+  }
+  daySelect.value = String(selectedDay);
+  dateInput.value = \`\${year}-\${String(month).padStart(2, "0")}-\${String(selectedDay).padStart(2, "0")}\`;
+  dateInput.removeAttribute("aria-invalid");
+  const error = form.querySelector('[data-error-for="date"]');
+  if (error) {
+    error.hidden = true;
+    error.textContent = "";
+  }
+}
+
 function openRecordDialog(type, record = {}, subjectId = "", defaultLectureType = "theory") {
   const isEdit = Boolean(record.id);
   const titles = {
@@ -894,7 +952,7 @@ function openRecordDialog(type, record = {}, subjectId = "", defaultLectureType 
     fields = field("eventType", "نوع الحدث", eventType, { select: [["theoryExam", "امتحان نظري"], ["practicalExam", "امتحان عملي"], ["personal", "حدث شخصي"]] }) +
       field("subjectId", "المادة", record.subjectId || subjectId, { select: subjectChoices }) +
       field("name", "عنوان الحدث", eventType === "personal" ? record.title : appointmentTitle(record), { required: eventType === "personal", maxLength: 120 }) +
-      field("date", "التاريخ", record.date, { type: "date", required: true }) +
+      appointmentDatePicker(record.date) +
       field("time", "الوقت (اختياري)", record.time, { type: "time" }) +
       field("location", "المكان أو القاعة (اختياري)", record.location, { maxLength: 120 }) +
       field("details", "تفاصيل إضافية (اختياري)", record.details, { maxLength: 500, multiline: true });
@@ -1881,6 +1939,7 @@ form.addEventListener("input", (event) => {
 
 form.addEventListener("change", (event) => {
   if (event.target.name === "attachment") updateAttachmentControls();
+  if (event.target.matches("[data-date-part]")) updateAppointmentDatePicker();
 });
 
 pageContent.addEventListener("change", (event) => {
