@@ -881,30 +881,42 @@ function appointmentDatePicker(value = "") {
   const daysInMonth = new Date(year, month, 0).getDate();
   const selectedDay = Math.min(day, daysInMonth);
   const options = (items, selected) => items.map(([optionValue, label]) =>
-    `<option value="${optionValue}"${optionValue === selected ? " selected" : ""}>${label}</option>`
+    \`<option value="\${optionValue}"\${optionValue === selected ? " selected" : ""}>\${label}</option>\`
   ).join("");
   const dayItems = Array.from({ length: daysInMonth }, (_, index) => [index + 1, numberText(index + 1)]);
-  const monthItems = monthNames.map((name, index) => [index + 1, name]);
-  const yearItems = yearOptions.map((item) => [item, numberText(item)]);
-  return `<div class="form-field appointment-date-field">
+  const monthItems = monthNames.map((name, index) => [index + 1, \`\${name} (\${index + 1})\`]);
+  const yearItems = yearOptions.map((item) => [item, String(item)]);
+  const dateLabel = new Intl.DateTimeFormat("ar", { day: "numeric", month: "long", year: "numeric" })
+    .format(new Date(year, month - 1, selectedDay));
+  return \`<div class="form-field appointment-date-field">
     <span>التاريخ</span>
-    <input type="hidden" name="date" value="${year}-${String(month).padStart(2, "0")}-${String(selectedDay).padStart(2, "0")}" required>
-    <div class="date-wheel" role="group" aria-label="اختيار تاريخ الحدث">
-      <label class="date-wheel-column"><span>اليوم</span><select size="5" data-date-part="day" aria-label="اليوم">${options(dayItems, selectedDay)}</select></label>
-      <label class="date-wheel-column"><span>الشهر</span><select size="5" data-date-part="month" aria-label="الشهر">${options(monthItems, month)}</select></label>
-      <label class="date-wheel-column"><span>السنة</span><select size="5" data-date-part="year" aria-label="السنة">${options(yearItems, year)}</select></label>
+    <input type="hidden" name="date" value="\${year}-\${String(month).padStart(2, "0")}-\${String(selectedDay).padStart(2, "0")}">
+    <button class="date-picker-trigger" type="button" data-action="open-date-picker" aria-haspopup="dialog" aria-expanded="false">
+      <span class="date-picker-trigger-icon" aria-hidden="true">▦</span>
+      <span data-date-label>\${dateLabel}</span>
+      <span class="date-picker-trigger-caret" aria-hidden="true">⌄</span>
+    </button>
+    <div class="date-picker-popover" data-date-popover hidden>
+      <div class="date-picker-popover-heading"><strong>اختيار التاريخ</strong><span>اختر اليوم والشهر والسنة</span></div>
+      <div class="date-wheel" role="group" aria-label="اختيار تاريخ الحدث">
+        <label class="date-wheel-column"><span>اليوم</span><select size="5" data-date-part="day" aria-label="اليوم">\${options(dayItems, selectedDay)}</select></label>
+        <label class="date-wheel-column"><span>الشهر</span><select size="5" data-date-part="month" aria-label="الشهر">\${options(monthItems, month)}</select></label>
+        <label class="date-wheel-column"><span>السنة</span><select size="5" data-date-part="year" aria-label="السنة">\${options(yearItems, year)}</select></label>
+      </div>
+      <div class="date-picker-popover-actions">
+        <button type="button" class="button button-secondary" data-action="cancel-date-picker">إلغاء</button>
+        <button type="button" class="button button-primary" data-action="confirm-date-picker">تأكيد التاريخ</button>
+      </div>
     </div>
-    <span class="date-wheel-hint">مرّر داخل كل عمود لاختيار اليوم والشهر والسنة.</span>
     <span class="field-error" data-error-for="date" hidden></span>
-  </div>`;
+  </div>\`;
 }
 
 function updateAppointmentDatePicker() {
   const daySelect = form.querySelector('[data-date-part="day"]');
   const monthSelect = form.querySelector('[data-date-part="month"]');
   const yearSelect = form.querySelector('[data-date-part="year"]');
-  const dateInput = form.elements.namedItem("date");
-  if (!daySelect || !monthSelect || !yearSelect || !dateInput) return;
+  if (!daySelect || !monthSelect || !yearSelect) return;
   const year = Number(yearSelect.value);
   const month = Number(monthSelect.value);
   const day = Number(daySelect.value);
@@ -912,17 +924,48 @@ function updateAppointmentDatePicker() {
   const selectedDay = Math.min(day, dayCount);
   if (daySelect.options.length !== dayCount) {
     daySelect.innerHTML = Array.from({ length: dayCount }, (_, index) =>
-      `<option value="${index + 1}">${numberText(index + 1)}</option>`
+      \`<option value="\${index + 1}">\${numberText(index + 1)}</option>\`
     ).join("");
   }
   daySelect.value = String(selectedDay);
-  dateInput.value = `${year}-${String(month).padStart(2, "0")}-${String(selectedDay).padStart(2, "0")}`;
-  dateInput.removeAttribute("aria-invalid");
+}
+
+function setAppointmentDatePickerOpen(open) {
+  const popover = form.querySelector("[data-date-popover]");
+  const trigger = form.querySelector('[data-action="open-date-picker"]');
+  if (!popover || !trigger) return;
+  popover.hidden = !open;
+  trigger.setAttribute("aria-expanded", String(open));
+}
+
+function confirmAppointmentDatePicker() {
+  const day = Number(form.querySelector('[data-date-part="day"]')?.value);
+  const month = Number(form.querySelector('[data-date-part="month"]')?.value);
+  const year = Number(form.querySelector('[data-date-part="year"]')?.value);
+  if (!day || !month || !year) return;
+  const date = \`\${year}-\${String(month).padStart(2, "0")}-\${String(day).padStart(2, "0")}\`;
+  form.elements.namedItem("date").value = date;
+  form.querySelector("[data-date-label]").textContent =
+    new Intl.DateTimeFormat("ar", { day: "numeric", month: "long", year: "numeric" })
+      .format(new Date(year, month - 1, day));
+  setAppointmentDatePickerOpen(false);
   const error = form.querySelector('[data-error-for="date"]');
-  if (error) {
-    error.hidden = true;
-    error.textContent = "";
-  }
+  if (error) { error.hidden = true; error.textContent = ""; }
+}
+
+function resetAppointmentDatePicker() {
+  const value = form.elements.namedItem("date")?.value;
+  if (!value) return;
+  const [year, month, day] = value.split("-").map(Number);
+  const yearSelect = form.querySelector('[data-date-part="year"]');
+  const monthSelect = form.querySelector('[data-date-part="month"]');
+  if (!yearSelect || !monthSelect) return;
+  yearSelect.value = String(year);
+  monthSelect.value = String(month);
+  updateAppointmentDatePicker();
+  const daySelect = form.querySelector('[data-date-part="day"]');
+  if (daySelect) daySelect.value = String(day);
+  setAppointmentDatePickerOpen(false);
 }
 
 function openRecordDialog(type, record = {}, subjectId = "", defaultLectureType = "theory") {
@@ -1942,6 +1985,17 @@ form.addEventListener("input", (event) => {
 form.addEventListener("change", (event) => {
   if (event.target.name === "attachment") updateAttachmentControls();
   if (event.target.matches("[data-date-part]")) updateAppointmentDatePicker();
+});
+
+form.addEventListener("click", (event) => {
+  const action = event.target.closest("[data-action]")?.dataset.action;
+  if (action === "open-date-picker") {
+    setAppointmentDatePickerOpen(true);
+  } else if (action === "confirm-date-picker") {
+    confirmAppointmentDatePicker();
+  } else if (action === "cancel-date-picker") {
+    resetAppointmentDatePicker();
+  }
 });
 
 pageContent.addEventListener("change", (event) => {
