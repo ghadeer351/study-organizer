@@ -708,11 +708,90 @@ function renderSubjectDetails(subject) {
   </section>`;
 }
 
+function gradeCategoryLabel(category) {
+  return ({ theory: "نظري", practical: "عملي", oral: "شفهي", coursework: "أعمال السنة", assignment: "وظائف" })[category] || "تقييم";
+}
+
+function gradePercent(grade) {
+  return Number(grade.maxScore) > 0 ? Number(grade.score) / Number(grade.maxScore) * 100 : null;
+}
+
+function subjectGradeSummary(subjectId) {
+  const records = state.grades.filter((grade) => grade.subjectId === subjectId && gradePercent(grade) !== null);
+  if (!records.length) return null;
+  const totalWeight = records.reduce((sum, grade) => sum + Math.max(0, Number(grade.weight) || 0), 0);
+  const average = totalWeight > 0
+    ? records.reduce((sum, grade) => sum + gradePercent(grade) * Math.max(0, Number(grade.weight) || 0), 0) / totalWeight
+    : records.reduce((sum, grade) => sum + gradePercent(grade), 0) / records.length;
+  return { records, average };
+}
+
+function renderGradeRecord(grade, subject) {
+  const percent = gradePercent(grade);
+  const passed = percent >= 50;
+  return `<article class="grade-record">
+    <div class="grade-record-main">
+      <span class="grade-category-tag">${escapeHTML(gradeCategoryLabel(grade.category))}</span>
+      <strong>${escapeHTML(grade.name || gradeCategoryLabel(grade.category))}</strong>
+      <span class="grade-record-score ${passed ? "grade-pass" : "grade-fail"}">${numberText(grade.score)} <small>/ ${numberText(grade.maxScore)}</small></span>
+      <span class="grade-record-percent">${numberText(percent.toFixed(1))}٪</span>
+    </div>
+    <div class="grade-record-actions">
+      <button class="icon-button" type="button" data-action="edit-grade" data-id="${escapeHTML(grade.id)}" aria-label="تعديل ${escapeHTML(grade.name)}" title="تعديل">${iconEdit()}</button>
+      <button class="icon-button danger-text" type="button" data-action="delete-grade" data-id="${escapeHTML(grade.id)}" aria-label="حذف ${escapeHTML(grade.name)}" title="حذف">${iconTrash()}</button>
+    </div>
+  </article>`;
+}
+
+function renderGradesPage() {
+  const summaries = state.subjects.map((subject) => ({ subject, summary: subjectGradeSummary(subject.id) }));
+  const recorded = summaries.filter((item) => item.summary);
+  const allGrades = state.grades.filter((grade) => state.subjects.some((subject) => subject.id === grade.subjectId));
+  const percentages = allGrades.map(gradePercent).filter(Number.isFinite);
+  const totalWeight = allGrades.reduce((sum, grade) => sum + Math.max(0, Number(grade.weight) || 0), 0);
+  const average = percentages.length
+    ? totalWeight > 0
+      ? allGrades.reduce((sum, grade) => sum + gradePercent(grade) * Math.max(0, Number(grade.weight) || 0), 0) / totalWeight
+      : percentages.reduce((sum, value) => sum + value, 0) / percentages.length
+    : null;
+  const passedSubjects = recorded.filter((item) => item.summary.average >= 50).length;
+  const successRate = recorded.length ? passedSubjects / recorded.length * 100 : null;
+  const highest = percentages.length ? Math.max(...percentages) : null;
+  const lowest = percentages.length ? Math.min(...percentages) : null;
+  const stats = [
+    ["المواد المسجّلة", numberText(recorded.length), "من " + numberText(state.subjects.length) + " مادة"],
+    ["المعدل الحالي", average === null ? "—" : numberText(average.toFixed(1)) + "٪", "متوسط التقييمات بحسب أوزانها"],
+    ["أعلى علامة", highest === null ? "—" : numberText(highest.toFixed(1)) + "٪", "من التقييمات المسجلة"],
+    ["أقل علامة", lowest === null ? "—" : numberText(lowest.toFixed(1)) + "٪", "من التقييمات المسجلة"],
+    ["نسبة النجاح", successRate === null ? "—" : numberText(successRate.toFixed(1)) + "٪", "المواد بمعدل 50٪ فأكثر"]
+  ];
+  const cards = summaries.map(({ subject, summary }) => {
+    const records = state.grades.filter((grade) => grade.subjectId === subject.id);
+    return `<article class="grades-subject-card">
+      <header class="grades-subject-heading">
+        <div><h2>${escapeHTML(subject.name)}</h2>${subject.code ? `<span>${escapeHTML(subject.code)}</span>` : ""}</div>
+        <span class="grade-status ${summary ? "is-recorded" : "is-empty"}">${summary ? "تم تسجيل العلامات" : "لم تُسجّل العلامة بعد"}</span>
+      </header>
+      ${summary ? `<div class="grades-subject-average"><span>معدل المادة</span><strong class="${summary.average >= 50 ? "grade-pass" : "grade-fail"}">${numberText(summary.average.toFixed(1))}٪</strong></div>` : '<p class="grade-empty-hint">لم تتم إضافة أي تقييم لهذه المادة.</p>'}
+      <div class="grade-record-list">${records.length ? records.map((grade) => renderGradeRecord(grade, subject)).join("") : ""}</div>
+      <button class="button button-secondary button-small grade-add-button" type="button" data-action="add-grade" data-subject-id="${escapeHTML(subject.id)}"><span aria-hidden="true">+</span> إضافة تقييم</button>
+    </article>`;
+  }).join("");
+  return `<section class="page-view grades-view" aria-labelledby="grades-page-title">
+    <header class="page-heading"><div><p class="eyebrow">متابعة الأداء الأكاديمي</p><h1 id="grades-page-title">العلامات</h1><p class="page-subtitle">سجّل تقييماتك وتابع نتائجك في جميع المواد.</p></div></header>
+    <section class="grades-stats-grid" aria-label="إحصائيات العلامات">${stats.map(([label, value, hint]) => `<article class="grades-stat-card"><span>${label}</span><strong>${value}</strong><small>${hint}</small></article>`).join("")}</section>
+    <section class="grades-subjects" aria-label="علامات المواد">${cards || '<div class="empty-state"><h3>لا توجد مواد مسجلة</h3><p>أضف المواد أولاً من صفحة رحلتي الدراسية.</p></div>'}</section>
+    ${renderPageFooter()}
+  </section>`;
+}
+
 function renderApp() {
   const isSettings = location.hash === "#settings";
+  const isGrades = location.hash === "#grades";
   const isSchedule = location.hash.startsWith("#schedule");
-  const subject = isSettings ? null : getSubject(getCurrentSubjectId());
+  const subject = isSettings || isGrades ? null : getSubject(getCurrentSubjectId());
   pageContent.innerHTML = isSettings ? renderSettings()
+    : isGrades ? renderGradesPage()
     : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
   updateNavigation(Boolean(subject) && !isSchedule, isSettings);
   // PDF attachment inspection is deferred until the user starts a merge.
@@ -1007,7 +1086,8 @@ function openRecordDialog(type, record = {}, subjectId = "", defaultLectureType 
       field("location", "المكان أو القاعة (اختياري)", record.location, { maxLength: 120 }) +
       field("details", "تفاصيل إضافية (اختياري)", record.details, { maxLength: 500, multiline: true });
   } else {
-    fields = field("name", "اسم التقييم", record.name, { required: true, maxLength: 100 }) +
+    fields = field("category", "نوع التقييم", record.category || "theory", { select: [["theory", "نظري"], ["practical", "عملي"], ["oral", "شفهي"], ["coursework", "أعمال السنة"], ["assignment", "وظائف"]] }) +
+      field("name", "اسم التقييم", record.name, { required: true, maxLength: 100 }) +
       field("score", "الدرجة المحصّلة", record.score ?? "", { required: true, type: "number", min: 0, step: "any" }) +
       field("maxScore", "الدرجة القصوى", record.maxScore ?? "", { required: true, type: "number", min: 0.01, step: "any" }) +
       field("weight", "الوزن (٪)", record.weight ?? "", { required: true, type: "number", min: 0, max: 100, step: "any" });
