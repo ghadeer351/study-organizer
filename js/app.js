@@ -748,14 +748,19 @@ function renderGradesPage() {
   const recorded = summaries.filter((item) => item.summary);
   const allGrades = state.grades.filter((grade) => state.subjects.some((subject) => subject.id === grade.subjectId));
   const percentages = allGrades.map(gradePercent).filter(Number.isFinite);
-  const average = percentages.length ? percentages.reduce((sum, value) => sum + value, 0) / percentages.length : null;
+  const totalWeight = allGrades.reduce((sum, grade) => sum + Math.max(0, Number(grade.weight) || 0), 0);
+  const average = percentages.length
+    ? totalWeight > 0
+      ? allGrades.reduce((sum, grade) => sum + gradePercent(grade) * Math.max(0, Number(grade.weight) || 0), 0) / totalWeight
+      : percentages.reduce((sum, value) => sum + value, 0) / percentages.length
+    : null;
   const passedSubjects = recorded.filter((item) => item.summary.average >= 50).length;
   const successRate = recorded.length ? passedSubjects / recorded.length * 100 : null;
   const highest = percentages.length ? Math.max(...percentages) : null;
   const lowest = percentages.length ? Math.min(...percentages) : null;
   const stats = [
     ["المواد المسجّلة", numberText(recorded.length), "من " + numberText(state.subjects.length) + " مادة"],
-    ["المعدل الحالي", average === null ? "—" : numberText(average.toFixed(1)) + "٪", "متوسط نسب التقييمات"],
+    ["المعدل الحالي", average === null ? "—" : numberText(average.toFixed(1)) + "٪", "متوسط التقييمات بحسب أوزانها"],
     ["أعلى علامة", highest === null ? "—" : numberText(highest.toFixed(1)) + "٪", "من التقييمات المسجلة"],
     ["أقل علامة", lowest === null ? "—" : numberText(lowest.toFixed(1)) + "٪", "من التقييمات المسجلة"],
     ["نسبة النجاح", successRate === null ? "—" : numberText(successRate.toFixed(1)) + "٪", "المواد بمعدل 50٪ فأكثر"]
