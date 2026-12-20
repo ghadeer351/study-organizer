@@ -67,5 +67,7 @@ export function readFormRecord(data, type, existingRecord) {
     || maxScore <= 0 || score < 0 || score > maxScore || weight < 0 || weight > 100) {
     invalid("تحقق من الدرجات: الدرجة من ٠ إلى الدرجة القصوى، والوزن من ٠ إلى ١٠٠٪.", "score");
   }
-  return { id, name, score, maxScore, weight };
+  const category = value(data, "category") || "theory";
+  if (!["theory", "practical", "oral", "coursework", "assignment"].includes(category)) invalid("اختر نوع تقييم صالحاً.", "category");
+  return { id, name, category, score, maxScore, weight };
 }
