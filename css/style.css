@@ -6198,3 +6198,47 @@ html {
     padding-inline: 0.3rem;
   }
 }
+
+
+/* Grades page */
+.grades-view { display: grid; gap: 1.25rem; }
+.grades-stats-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .8rem; }
+.grades-stat-card { min-width: 0; display: grid; gap: .35rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); }
+.grades-stat-card > span { color: var(--text-muted); font-size: .82rem; }
+.grades-stat-card > strong { color: var(--text); font-size: clamp(1.25rem, 2vw, 1.8rem); font-variant-numeric: tabular-nums; }
+.grades-stat-card > small { color: var(--text-muted); font-size: .72rem; }
+.grades-subjects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.grades-subject-card { min-width: 0; display: grid; align-content: start; gap: .85rem; padding: 1.1rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); }
+.grades-subject-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .7rem; }
+.grades-subject-heading h2 { margin: 0; color: var(--text); font-size: 1.05rem; }
+.grades-subject-heading > div { display: grid; gap: .2rem; }
+.grades-subject-heading > div > span { color: var(--text-muted); font-size: .75rem; }
+.grade-status, .grade-category-tag { width: fit-content; border-radius: 999px; padding: .25rem .55rem; font-size: .72rem; white-space: nowrap; }
+.grade-status.is-recorded { color: var(--status-mastered-text); background: var(--green-soft, #dcfce7); }
+.grade-status.is-empty { color: var(--text-muted); background: var(--surface-hover); }
+.grades-subject-average { display: flex; align-items: center; justify-content: space-between; padding: .55rem .7rem; border-radius: var(--radius-sm); background: var(--surface-hover); }
+.grades-subject-average > span, .grade-empty-hint { color: var(--text-muted); font-size: .82rem; }
+.grades-subject-average > strong { font-size: 1.1rem; }
+.grade-pass { color: var(--status-mastered-text, #15803d); }
+.grade-fail { color: var(--status-needs-review-text, #b45309); }
+.grade-empty-hint { margin: 0; }
+.grade-record-list { display: grid; gap: .45rem; }
+.grade-record { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .55rem .65rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.grade-record-main { min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .6rem; }
+.grade-category-tag { color: var(--text-muted); background: var(--surface-hover); }
+.grade-record-main > strong { color: var(--text); font-size: .84rem; }
+.grade-record-score { font-weight: 700; font-variant-numeric: tabular-nums; }
+.grade-record-score small { color: var(--text-muted); font-weight: 400; }
+.grade-record-percent { color: var(--text-muted); font-size: .78rem; }
+.grade-record-actions { display: flex; flex: 0 0 auto; gap: .15rem; }
+.grade-record-actions .icon-button { width: 2rem; height: 2rem; }
+.grade-add-button { justify-self: start; }
+@media (max-width: 1050px) { .grades-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .grades-subjects { grid-template-columns: 1fr; } }
+@media (max-width: 520px) {
+  .grades-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+  .grades-stat-card { padding: .8rem; }
+  .grades-subject-card { padding: .9rem; }
+  .grades-subject-heading { flex-direction: column; }
+  .grade-record { align-items: flex-start; }
+}
