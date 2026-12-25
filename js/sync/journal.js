@@ -1,25 +1,25 @@
 /**
- * Durable local change journal for StudyFlow.
+ * StudyFlow's durable sync journal API.
  *
- * Stored in a separate IndexedDB database so the existing StudyFlowDB schema
- * and all user records remain untouched. This module is dormant until a caller
- * explicitly enqueues a change; it performs no network requests.
+ * The journal lives inside StudyFlowDB (version 11), alongside user records.
+ * Storage mutations append journal entries in their original readwrite
+ * transaction, making each local change and its sync pointer atomic.
+ * This module performs no network requests.
  */
 
-import { SYNC_STORE_DEFINITIONS } from "./core.js";
+import { openDatabase } from "../storage.js";
+import { SYNCABLE_STORE_NAMES } from "./core.js";
 
-export const SYNC_JOURNAL_DATABASE = "StudyFlowSyncDB";
-export const SYNC_JOURNAL_VERSION = 1;
-export const SYNC_JOURNAL_STORE = "journal";
-export const SYNC_JOURNAL_META_STORE = "meta";
+export const SYNC_JOURNAL_DATABASE = "StudyFlowDB";
+export const SYNC_JOURNAL_VERSION = 11;
+export const SYNC_JOURNAL_STORE = "syncJournal";
+export const SYNC_JOURNAL_META_STORE = "syncMetadata";
 export const DEFAULT_LEASE_MS = 60_000;
-
-let databasePromise;
 
 export function normalizeJournalChange(change, now = new Date().toISOString()) {
   const storeName = change?.storeName;
-  if (!Object.hasOwn(SYNC_STORE_DEFINITIONS, storeName)) {
-    throw new TypeError("Unsupported store in sync journal change.");
+  if (!SYNCABLE_STORE_NAMES.includes(storeName)) {
+    throw new TypeError("Unsupported or device-local store in sync journal change.");
   }
 
   const recordId = change?.recordId;
@@ -46,13 +46,6 @@ export function isJournalEntryLeaseExpired(entry, now = Date.now()) {
   return !Number.isFinite(leaseUntil) || leaseUntil <= now;
 }
 
-function requestResult(request) {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error("IndexedDB request failed."));
-  });
-}
-
 function transactionDone(transaction) {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve();
@@ -61,56 +54,20 @@ function transactionDone(transaction) {
   });
 }
 
-export function openSyncJournal() {
-  if (databasePromise) return databasePromise;
-  if (!globalThis.indexedDB) {
-    return Promise.reject(new Error("IndexedDB is unavailable; the sync journal cannot be opened."));
-  }
-
-  databasePromise = new Promise((resolve, reject) => {
-    const request = indexedDB.open(SYNC_JOURNAL_DATABASE, SYNC_JOURNAL_VERSION);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(SYNC_JOURNAL_STORE)) {
-        const store = db.createObjectStore(SYNC_JOURNAL_STORE, {
-          keyPath: "sequence",
-          autoIncrement: true
-        });
-        store.createIndex("status", "status", { unique: false });
-        store.createIndex("createdAt", "createdAt", { unique: false });
-        store.createIndex("recordKey", ["storeName", "recordId"], { unique: false });
-      }
-      if (!db.objectStoreNames.contains(SYNC_JOURNAL_META_STORE)) {
-        db.createObjectStore(SYNC_JOURNAL_META_STORE, { keyPath: "key" });
-      }
-    };
-    request.onerror = () => reject(request.error || new Error("Could not open sync journal."));
-    request.onblocked = () => reject(new Error("Sync journal upgrade is blocked by another open tab."));
-    request.onsuccess = () => {
-      const db = request.result;
-      db.onversionchange = () => {
-        db.close();
-        databasePromise = undefined;
-      };
-      resolve(db);
-    };
-  }).catch((error) => {
-    databasePromise = undefined;
-    throw error;
-  });
-
-  return databasePromise;
+export async function openSyncJournal() {
+  return openDatabase();
 }
 
 export async function enqueueSyncChanges(changes, options = {}) {
   if (!Array.isArray(changes) || changes.length === 0) return [];
   const now = options.now || new Date().toISOString();
   const normalized = changes.map((change) => normalizeJournalChange(change, now));
-  const db = await openSyncJournal();
+  const db = await openDatabase();
   const transaction = db.transaction([SYNC_JOURNAL_STORE], "readwrite");
   const done = transactionDone(transaction);
   const store = transaction.objectStore(SYNC_JOURNAL_STORE);
-  const sequences = normalized.map((change) => {
+  const sequences = [];
+  for (const change of normalized) {
     const request = store.add({
       ...change,
       status: "pending",
@@ -118,8 +75,11 @@ export async function enqueueSyncChanges(changes, options = {}) {
       leaseUntil: null,
       lastError: null
     });
-    return requestResult(request);
-  });
+    sequences.push(new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("Could not enqueue sync change."));
+    }));
+  }
   const result = await Promise.all(sequences);
   await done;
   return result;
@@ -131,38 +91,37 @@ export async function claimPendingSyncChanges(options = {}) {
   const nowMs = Number(options.nowMs) || Date.now();
   const now = new Date(nowMs).toISOString();
   const leaseUntil = new Date(nowMs + leaseMs).toISOString();
-  const db = await openSyncJournal();
+  const db = await openDatabase();
   const transaction = db.transaction([SYNC_JOURNAL_STORE], "readwrite");
   const done = transactionDone(transaction);
   const store = transaction.objectStore(SYNC_JOURNAL_STORE);
-  const entries = await requestResult(store.getAll());
-  const eligible = entries
-    .filter((entry) => entry.status === "pending" || isJournalEntryLeaseExpired(entry, nowMs))
-    .sort((a, b) => a.sequence - b.sequence)
-    .slice(0, limit);
+  let claimed = [];
 
-  for (const entry of eligible) {
-    store.put({
+  const request = store.getAll();
+  request.onsuccess = () => {
+    const eligible = request.result
+      .filter((entry) => entry.status === "pending" || isJournalEntryLeaseExpired(entry, nowMs))
+      .sort((a, b) => a.sequence - b.sequence)
+      .slice(0, limit);
+
+    claimed = eligible.map((entry) => ({
       ...entry,
       status: "processing",
       attempts: (Number(entry.attempts) || 0) + 1,
       leaseUntil,
       lastAttemptAt: now
-    });
-  }
+    }));
+
+    for (const entry of claimed) store.put(entry);
+  };
+  request.onerror = () => transaction.abort();
   await done;
-  return eligible.map((entry) => ({
-    ...entry,
-    status: "processing",
-    attempts: (Number(entry.attempts) || 0) + 1,
-    leaseUntil,
-    lastAttemptAt: now
-  }));
+  return claimed;
 }
 
 export async function acknowledgeSyncChanges(sequences) {
   if (!Array.isArray(sequences) || sequences.length === 0) return 0;
-  const db = await openSyncJournal();
+  const db = await openDatabase();
   const transaction = db.transaction([SYNC_JOURNAL_STORE], "readwrite");
   const done = transactionDone(transaction);
   const store = transaction.objectStore(SYNC_JOURNAL_STORE);
@@ -175,49 +134,52 @@ export async function acknowledgeSyncChanges(sequences) {
 
 export async function retrySyncChanges(sequences, errorMessage = "Sync failed") {
   if (!Array.isArray(sequences) || sequences.length === 0) return 0;
-  const db = await openSyncJournal();
+  const db = await openDatabase();
   const transaction = db.transaction([SYNC_JOURNAL_STORE], "readwrite");
   const done = transactionDone(transaction);
   const store = transaction.objectStore(SYNC_JOURNAL_STORE);
+  let retried = 0;
 
-  const entries = await Promise.all(sequences
-    .filter((sequence) => Number.isSafeInteger(sequence) && sequence > 0)
-    .map((sequence) => requestResult(store.get(sequence))));
-
-  for (const entry of entries) {
-    if (!entry) continue;
-    store.put({
-      ...entry,
-      status: "pending",
-      leaseUntil: null,
-      lastError: String(errorMessage).slice(0, 500)
-    });
+  for (const sequence of sequences) {
+    if (!Number.isSafeInteger(sequence) || sequence <= 0) continue;
+    const request = store.get(sequence);
+    request.onsuccess = () => {
+      if (!request.result) return;
+      store.put({
+        ...request.result,
+        status: "pending",
+        leaseUntil: null,
+        lastError: String(errorMessage).slice(0, 500)
+      });
+      retried += 1;
+    };
+    request.onerror = () => transaction.abort();
   }
   await done;
-  return entries.filter(Boolean).length;
+  return retried;
 }
 
 export async function getSyncJournalSnapshot() {
-  const db = await openSyncJournal();
+  const db = await openDatabase();
   const transaction = db.transaction([SYNC_JOURNAL_STORE], "readonly");
   const done = transactionDone(transaction);
-  const entries = await requestResult(transaction.objectStore(SYNC_JOURNAL_STORE).getAll());
+  const request = transaction.objectStore(SYNC_JOURNAL_STORE).getAll();
+  let entries = [];
+  request.onsuccess = () => { entries = request.result; };
+  request.onerror = () => transaction.abort();
   await done;
-  const pending = entries.filter((entry) => entry.status === "pending").length;
-  const processing = entries.filter((entry) => entry.status === "processing").length;
+  const pendingEntries = entries.filter((entry) => entry.status === "pending").sort((a, b) => a.sequence - b.sequence);
   return {
     total: entries.length,
-    pending,
-    processing,
-    oldestPendingAt: entries
-      .filter((entry) => entry.status === "pending")
-      .sort((a, b) => a.sequence - b.sequence)[0]?.createdAt || null
+    pending: pendingEntries.length,
+    processing: entries.filter((entry) => entry.status === "processing").length,
+    oldestPendingAt: pendingEntries[0]?.createdAt || null
   };
 }
 
 export async function setSyncJournalMeta(key, value) {
   if (typeof key !== "string" || !key.trim()) throw new TypeError("Journal metadata key is required.");
-  const db = await openSyncJournal();
+  const db = await openDatabase();
   const transaction = db.transaction([SYNC_JOURNAL_META_STORE], "readwrite");
   const done = transactionDone(transaction);
   transaction.objectStore(SYNC_JOURNAL_META_STORE).put({ key, value, updatedAt: new Date().toISOString() });
@@ -225,10 +187,13 @@ export async function setSyncJournalMeta(key, value) {
 }
 
 export async function getSyncJournalMeta(key) {
-  const db = await openSyncJournal();
+  const db = await openDatabase();
   const transaction = db.transaction([SYNC_JOURNAL_META_STORE], "readonly");
   const done = transactionDone(transaction);
-  const result = await requestResult(transaction.objectStore(SYNC_JOURNAL_META_STORE).get(key));
+  const request = transaction.objectStore(SYNC_JOURNAL_META_STORE).get(key);
+  let result;
+  request.onsuccess = () => { result = request.result; };
+  request.onerror = () => transaction.abort();
   await done;
   return result?.value;
 }
