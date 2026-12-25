@@ -49,6 +49,12 @@ import {
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
 import { getStorageReport, formatBytes } from "./storage-manager.js";
+import { STUDYFLOW_SYNC_CONFIG, isStudyFlowSyncConfigured } from "./sync/config.js";
+import {
+  getStudyFlowSupabaseClient, getStudyFlowSession, onStudyFlowAuthStateChange,
+  signInWithGoogle, signOutStudyFlow
+} from "./sync/auth.js";
+import { getSyncConflicts, resolveSyncConflict, runSyncCycle } from "./sync/engine.js";
 
 try {
   localStorage.removeItem("studyFlowTimoChat");
@@ -84,6 +90,15 @@ const exportedPdfUrls = new Map();
 let pdfExportInProgress = false;
 let backupOperationInProgress = false;
 let folderImportInProgress = false;
+let syncClient = null;
+let syncSession = null;
+let syncUnsubscribe = null;
+let syncBusy = false;
+let syncQueued = false;
+let syncDebounceTimer = null;
+let syncStatusMessage = "المزامنة غير مفعّلة حالياً";
+let syncLastError = "";
+let syncConflicts = [];
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -560,9 +575,124 @@ async function refreshStorageReport() {
   }
 }
 
+function renderSyncTools() {
+  const configured = isStudyFlowSyncConfigured();
+  const status = !configured ? "المزامنة السحابية غير مفعّلة"
+    : syncSession ? syncStatusMessage : "لم يتم تسجيل الدخول";
+  const account = syncSession?.user?.email || "لم يتم ربط حساب Google";
+  const controls = !configured
+    ? '<button class="button button-secondary" type="button" disabled>تسجيل الدخول عبر Google</button>'
+    : syncSession
+      ? '<button class="button button-primary" type="button" data-action="sync-now">مزامنة الآن</button><button class="button button-secondary" type="button" data-action="sync-logout">تسجيل الخروج</button>'
+      : '<button class="button button-primary" type="button" data-action="sync-google-login">المتابعة باستخدام Google</button>';
+
+  return `<section class="settings-panel sync-settings-panel" aria-labelledby="sync-settings-title">
+    <div class="settings-panel-heading">
+      <div><h2 id="sync-settings-title">المزامنة بين الأجهزة</h2><p class="page-subtitle">احتفظ بموادك ومحاضراتك وملفاتك متزامنة بين اللابتوب والموبايل.</p></div>
+      <span class="settings-status-icon" aria-hidden="true">☁</span>
+    </div>
+    <div class="sync-account-row">
+      <div><strong id="sync-status">${escapeHTML(status)}</strong><small id="sync-account">${escapeHTML(account)}</small></div>
+      <div class="sync-actions">${controls}</div>
+    </div>
+    <p class="sync-help" id="sync-help">${configured
+      ? "تعمل المزامنة تلقائياً عند الاتصال بالإنترنت وبعد تسجيل الدخول."
+      : "تم تجهيز أساس المزامنة، وسيبقى التخزين المحلي آمناً ومستقلاً حتى إكمال إعداد Supabase وGoogle OAuth في مرحلة التفعيل الأخيرة."}</p>
+    <div class="sync-conflicts" id="sync-conflicts" aria-live="polite"></div>
+  </section>`;
+}
+
+function updateSyncPanel() {
+  const status = document.querySelector("#sync-status");
+  const account = document.querySelector("#sync-account");
+  const help = document.querySelector("#sync-help");
+  if (status) status.textContent = syncLastError ? "تعذّرت المزامنة" : syncStatusMessage;
+  if (account) account.textContent = syncSession?.user?.email || "لم يتم ربط حساب Google";
+  if (help && syncLastError) help.textContent = syncLastError;
+  const host = document.querySelector("#sync-conflicts");
+  if (host) {
+    host.innerHTML = syncConflicts.length
+      ? '<h3>تعارضات تحتاج قرارك</h3>' + syncConflicts.map((item) => `<article class="sync-conflict-row">
+          <div><strong>${escapeHTML(item.storeName)} / ${escapeHTML(item.recordId)}</strong><small>${escapeHTML(item.reason)}</small></div>
+          <div class="sync-conflict-actions">
+            <button type="button" class="button button-secondary" data-action="resolve-sync-conflict" data-store="${escapeHTML(item.storeName)}" data-id="${escapeHTML(item.recordId)}" data-choice="keep-local">اعتماد نسخة هذا الجهاز</button>
+            <button type="button" class="button button-secondary" data-action="resolve-sync-conflict" data-store="${escapeHTML(item.storeName)}" data-id="${escapeHTML(item.recordId)}" data-choice="use-cloud">اعتماد النسخة السحابية</button>
+          </div>
+        </article>`).join("")
+      : "";
+  }
+}
+
+async function refreshSyncConflicts() {
+  try {
+    syncConflicts = await getSyncConflicts();
+    updateSyncPanel();
+  } catch (error) {
+    syncLastError = error.message || "تعذّر تحميل تعارضات المزامنة.";
+    updateSyncPanel();
+  }
+}
+
+async function runAutomaticSync() {
+  if (!isStudyFlowSyncConfigured() || !syncClient || !syncSession) return;
+  if (syncBusy) { syncQueued = true; return; }
+  syncBusy = true;
+  syncLastError = "";
+  syncStatusMessage = "جارٍ مزامنة البيانات والملفات…";
+  updateSyncPanel();
+  try {
+    const result = await runSyncCycle(syncClient, syncSession.user.id);
+    syncStatusMessage = result.conflicts
+      ? `اكتملت المزامنة مع ${result.conflicts} تعارض يحتاج مراجعة`
+      : "تمت مزامنة بياناتك بنجاح";
+    await refreshSyncConflicts();
+  } catch (error) {
+    syncLastError = error.message || "حدث خطأ أثناء المزامنة.";
+  } finally {
+    syncBusy = false;
+    updateSyncPanel();
+    if (syncQueued) {
+      syncQueued = false;
+      window.setTimeout(() => void runAutomaticSync(), 250);
+    }
+  }
+}
+
+async function initializeCloudSync() {
+  if (!isStudyFlowSyncConfigured()) return;
+  try {
+    syncClient = await getStudyFlowSupabaseClient(STUDYFLOW_SYNC_CONFIG);
+    syncSession = await getStudyFlowSession(syncClient);
+    if (syncUnsubscribe) syncUnsubscribe();
+    syncUnsubscribe = onStudyFlowAuthStateChange(syncClient, (_event, session) => {
+      syncSession = session;
+      updateSyncPanel();
+      if (session) void runAutomaticSync();
+      else {
+        syncStatusMessage = "تم تسجيل الخروج؛ بياناتك المحلية لم تتغير";
+        updateSyncPanel();
+      }
+    });
+    if (syncSession) {
+      await refreshSyncConflicts();
+      await runAutomaticSync();
+    }
+  } catch (error) {
+    syncLastError = error.message || "تعذّر تهيئة المزامنة.";
+    updateSyncPanel();
+  }
+}
+
+function scheduleAutomaticSync() {
+  if (!syncSession || !isStudyFlowSyncConfigured()) return;
+  window.clearTimeout(syncDebounceTimer);
+  syncDebounceTimer = window.setTimeout(() => void runAutomaticSync(), 900);
+}
+
 function renderSettings() {
   return `<section class="page-view settings-view" id="settings" aria-labelledby="page-title">
     <header class="page-heading"><div><p class="eyebrow">إدارة StudyFlow</p><h1 id="page-title">الإعدادات</h1><p class="page-subtitle">إدارة مجلدات المحاضرات والنسخ الاحتياطية لبياناتك.</p></div><span class="heading-mark" aria-hidden="true">⚙</span></header>
+    ${renderSyncTools()}
     ${renderFolderImportTools()}
     ${renderDatabaseBackupTools()}
     ${renderStorageTools()}
