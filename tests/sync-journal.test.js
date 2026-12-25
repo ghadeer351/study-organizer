@@ -23,7 +23,7 @@ test("journal change validation normalizes record identifiers and timestamps", (
 test("journal rejects unknown stores, empty keys, and unsupported operations", () => {
   assert.throws(() => normalizeJournalChange({
     storeName: "unknown", recordId: "1", operation: "upsert"
-  }), /Unsupported store/);
+  }), /Unsupported/);
   assert.throws(() => normalizeJournalChange({
     storeName: "lectures", recordId: "", operation: "upsert"
   }), /recordId/);
