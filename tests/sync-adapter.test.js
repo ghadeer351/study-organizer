@@ -202,3 +202,35 @@ test("remote batch rejects duplicates, invalid revisions and missing file payloa
     /file payload is required/
   );
 });
+
+
+test("remote file batches use the same record key format as the sync engine", async () => {
+  const { prepareRemoteSyncBatch } = await import("../js/sync/adapter.js");
+  const blob = new Blob(["remote pdf"], { type: "application/pdf" });
+  const { hashBlob } = await import("../js/sync/core.js");
+  const sha256 = await hashBlob(blob);
+  const prepared = await prepareRemoteSyncBatch([{
+    store_name: "subjectCourseFiles",
+    record_id: "file-key-1",
+    data: {
+      id: "file-key-1",
+      subjectId: "subject-1",
+      fileName: "remote.pdf",
+      mimeType: "application/pdf",
+      size: blob.size
+    },
+    file_metadata: {
+      file_name: "remote.pdf",
+      mime_type: "application/pdf",
+      size: blob.size,
+      sha256
+    },
+    updated_at: "2026-12-25T12:00:00.000Z",
+    deleted_at: null,
+    revision: 1
+  }], {
+    files: { "subjectCourseFiles:file-key-1": blob }
+  });
+
+  assert.equal(prepared[0].record.blob, blob);
+});
