@@ -6632,3 +6632,66 @@ button:disabled, input:disabled, select:disabled { cursor: not-allowed; opacity:
   .sidebar .brand { display: inline-flex; }
   .sidebar .navigation { position: static; width: auto; }
 }
+
+
+/* Cloud sync settings */
+.sync-settings-panel .settings-panel-heading { align-items: center; }
+.settings-status-icon {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: 0 0 auto;
+  border-radius: 0.9rem;
+  color: var(--primary);
+  background: var(--surface-soft, var(--surface));
+  font-size: 1.35rem;
+}
+.sync-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.sync-account-row > div:first-child {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.sync-account-row strong { color: var(--navy); }
+.sync-account-row small, .sync-help, .sync-conflict-row small {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+.sync-actions, .sync-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.sync-help { margin: 0.75rem 0 0; line-height: 1.7; }
+.sync-conflicts { display: grid; gap: 0.65rem; margin-top: 0.9rem; }
+.sync-conflicts:empty { display: none; }
+.sync-conflicts > h3 { color: var(--navy); font-size: 0.95rem; }
+.sync-conflict-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.sync-conflict-row > div:first-child { display: grid; gap: 0.25rem; }
+.sync-conflict-row strong { overflow-wrap: anywhere; }
+.sync-conflict-actions .button { min-height: 2.25rem; font-size: 0.8rem; }
+@media (max-width: 620px) {
+  .sync-account-row { align-items: stretch; }
+  .sync-actions, .sync-conflict-actions { width: 100%; }
+  .sync-actions .button, .sync-conflict-actions .button { flex: 1 1 auto; }
+}
