@@ -36,7 +36,8 @@ export function normalizeJournalChange(change, now = new Date().toISOString()) {
     storeName,
     recordId: String(recordId),
     operation,
-    createdAt: now
+    createdAt: now,
+    origin: change?.origin === "remote" ? "remote" : "local"
   };
 }
 
