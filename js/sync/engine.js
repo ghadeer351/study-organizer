@@ -10,6 +10,7 @@ import {
   deleteLocalSyncRecord,
   fingerprintSyncData,
   prepareJournalChange,
+  prepareSyncRecord,
   readSyncRecord
 } from "./adapter.js";
 import {
@@ -103,6 +104,22 @@ async function pullRemoteRows(client, ownerId, remoteRows) {
     }
 
     try {
+      const localRecord = await readSyncRecord(row.store_name, row.record_id);
+      if (row.deleted_at && !localRecord) {
+        await saveRemoteMetadata(row, null);
+        skipped += 1;
+        continue;
+      }
+      if (!row.deleted_at && localRecord) {
+        const localPrepared = await prepareSyncRecord(row.store_name, localRecord);
+        const cloudFingerprint = await remoteFingerprint(row);
+        if (localPrepared.fingerprint === cloudFingerprint) {
+          await saveRemoteMetadata(row, cloudFingerprint);
+          skipped += 1;
+          continue;
+        }
+      }
+
       const files = {};
       if (!row.deleted_at && row.file_metadata?.storage_path) {
         files[key] = await downloadSyncFile(client, row);
