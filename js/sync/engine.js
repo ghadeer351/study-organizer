@@ -95,7 +95,7 @@ async function pullRemoteRows(client, ownerId, remoteRows) {
 
   for (const row of remoteRows) {
     const key = identity(row.store_name, row.record_id);
-    if (locallyPending.has(key)) {
+    if (locallyPending.has(key) || await getSyncJournalMeta(conflictMetaKey(row.store_name, row.record_id))) {
       skipped += 1;
       continue;
     }
@@ -172,10 +172,11 @@ async function processJournalEntry(client, ownerId, entry, remoteByKey) {
       await persistConflict(entry, remote, localFingerprint, "both-local-and-cloud-have-changed");
       return { status: "conflict" };
     }
-  } else if (remote?.deleted_at) {
+  } else if (remote?.deleted_at
+    && (baseRevision === null || Number(remote.revision) !== baseRevision)) {
     await persistConflict(entry, remote, prepared.fingerprint, "cloud-record-was-deleted");
     return { status: "conflict" };
-  } else if (baseRevision !== null) {
+  } else if (baseRevision !== null && !remote) {
     await persistConflict(entry, null, prepared.fingerprint, "previously-synced-cloud-record-is-missing");
     return { status: "conflict" };
   }
@@ -188,7 +189,6 @@ async function processJournalEntry(client, ownerId, entry, remoteByKey) {
   const expectedRevision = remote ? Number(remote.revision) : null;
   const result = await applyRemoteSyncRow(client, ownerId, cloudRow, expectedRevision);
   if (result.status === "conflict") {
-    if (fileMetadata?.storage_path) await removeSyncFile(client, fileMetadata.storage_path);
     await persistConflict(entry, remote, prepared.fingerprint, "cloud-revision-raced-with-local-write");
     return { status: "conflict" };
   }
@@ -295,6 +295,11 @@ export async function resolveSyncConflict(client, ownerId, storeName, recordId, 
   if (!conflict) throw new Error("The requested sync conflict no longer exists.");
 
   if (choice === "keep-local") {
+    const rows = await fetchRemoteSyncRows(client, ownerId);
+    const remote = rows.find((row) => row.store_name === storeName && row.record_id === String(recordId));
+    if (remote) {
+      await saveRemoteMetadata(remote, remote.deleted_at ? null : await remoteFingerprint(remote));
+    }
     const record = await readSyncRecord(storeName, recordId);
     await enqueueSyncChanges([{
       storeName,
