@@ -190,7 +190,7 @@ export async function restoreDatabaseBackup(backup) {
 
   const currentStoreNames = [...db.objectStoreNames];
   const backupStoreNames = Object.keys(backup.stores);
-  const expectedStoreNames = STORE_NAMES_BY_VERSION[backup.databaseVersion];
+  const expectedStoreNames = BACKUP_STORE_NAMES_BY_VERSION[backup.databaseVersion];
   if (backupStoreNames.length !== expectedStoreNames.length
     || expectedStoreNames.some((name) => !backupStoreNames.includes(name) || !currentStoreNames.includes(name))) {
     throw new Error("النسخة الاحتياطية ناقصة أو تحتوي على أقسام غير متوافقة مع قاعدة البيانات الحالية.");
