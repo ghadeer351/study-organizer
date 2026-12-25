@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   isJournalEntryLeaseExpired,
-  normalizeJournalChange
+  normalizeJournalChange,
+  SYNC_JOURNAL_DATABASE,
+  SYNC_JOURNAL_VERSION
 } from "../js/sync/journal.js";
 
 test("journal change validation normalizes record identifiers and timestamps", () => {
@@ -41,4 +43,16 @@ test("expired processing leases can be recovered after an interrupted session", 
   assert.equal(isJournalEntryLeaseExpired({
     status: "pending", leaseUntil: "2026-12-25T09:59:00.000Z"
   }, now), false);
+});
+
+
+test("journal is stored in the same versioned database as user records", () => {
+  assert.equal(SYNC_JOURNAL_DATABASE, "StudyFlowDB");
+  assert.equal(SYNC_JOURNAL_VERSION, 11);
+});
+
+test("device-local settings cannot enter the sync journal", () => {
+  assert.throws(() => normalizeJournalChange({
+    storeName: "settings", recordId: "import-root-handle", operation: "upsert"
+  }), /device-local/);
 });
