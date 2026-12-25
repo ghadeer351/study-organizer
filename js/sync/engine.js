@@ -107,7 +107,7 @@ async function pullRemoteRows(client, ownerId, remoteRows) {
       if (!row.deleted_at && row.file_metadata?.storage_path) {
         files[key] = await downloadSyncFile(client, row);
       }
-      const result = await applyRemoteSyncBatch([row], { files });
+      const result = await applyRemoteSyncBatch([row], { files, suppressEvent: true });
       if (row.deleted_at) {
         await saveRemoteMetadata(row, null);
       } else {
@@ -122,6 +122,11 @@ async function pullRemoteRows(client, ownerId, remoteRows) {
     }
   }
 
+  if (applied > 0 && typeof globalThis.dispatchEvent === "function" && typeof globalThis.CustomEvent === "function") {
+    globalThis.dispatchEvent(new CustomEvent("studyflow:remote-change", {
+      detail: { applied, deleted: 0 }
+    }));
+  }
   return { applied, skipped };
 }
 
