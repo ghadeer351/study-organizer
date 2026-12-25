@@ -272,7 +272,7 @@ function transact(storeNames, mode, action, operation) {
         resolve(result);
         if (mode === "readwrite" && typeof globalThis.dispatchEvent === "function"
           && typeof globalThis.CustomEvent === "function") {
-          globalThis.dispatchEvent(new CustomEvent("studyflow:local-change"));
+          globalThis.dispatchEvent(new CustomEvent("studyflow:local-change", { detail: { storeNames: [...storeNames] } }));
         }
       };
       transaction.onabort = () => reject(storageError(action, transaction.error));
