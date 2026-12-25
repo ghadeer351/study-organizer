@@ -2025,7 +2025,10 @@ document.addEventListener("click", async (event) => {
   } else if (action === "sync-google-login") {
     try {
       if (!syncClient) syncClient = await getStudyFlowSupabaseClient(STUDYFLOW_SYNC_CONFIG);
-      await signInWithGoogle(syncClient, globalThis.location.href);
+      const redirectUrl = new URL(globalThis.location.href);
+      redirectUrl.hash = "";
+      redirectUrl.search = "";
+      await signInWithGoogle(syncClient, redirectUrl.toString());
     } catch (error) {
       showNotice(error.message || "تعذّر بدء تسجيل الدخول عبر Google.", true);
     }
