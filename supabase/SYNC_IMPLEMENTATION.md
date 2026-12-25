@@ -27,9 +27,9 @@ The `settings` store is intentionally excluded from sync. It may contain browser
 
 ## Data adapter
 
-`js/sync/adapter.js` reads one local record by its actual IndexedDB key path and converts it into the `studyflow_records` column shape (`store_name`, `record_id`, `data`, `updated_at`, `deleted_at`, `revision`). It converts dates to ISO strings, rejects unsupported/cyclic values and nested binary data, and computes a deterministic SHA-256 fingerprint. The three file stores keep their Blob separate from the JSON row; the adapter returns a file descriptor with size, MIME type, name, and SHA-256 for a future private Storage upload. Restoring a file record requires the downloaded Blob and validates both size and optional SHA-256 before returning a record suitable for IndexedDB. Tombstones use `data: null` and `deleted_at`; missing records for stale upsert entries are reported as stale rather than being misinterpreted as deletes. `prepareRemoteSyncBatch()` validates an entire incoming batch and all required file bytes before any write begins. `applyRemoteSyncBatch()` then applies the prepared batch in one IndexedDB transaction, records remote revision metadata separately, and refuses to overwrite a record with a pending or leased local journal entry. Remote writes do not create local journal entries, preventing sync echo loops.
+`js/sync/adapter.js` reads one local record by its actual IndexedDB key path and converts it into the `studyflow_records` column shape (`store_name`, `record_id`, `data`, `updated_at`, `deleted_at`, `revision`). It converts dates to ISO strings, rejects unsupported/cyclic values and nested binary data, and computes a deterministic SHA-256 fingerprint. The three file stores keep their Blob separate from the JSON row; cloud rows carry a separate `file_metadata` column, and the adapter returns a file descriptor with size, MIME type, name, and SHA-256 for private Storage upload. Restoring a file record requires the downloaded Blob and validates both size and optional SHA-256 before returning a record suitable for IndexedDB. Tombstones use `data: null` and `deleted_at`; missing records for stale upsert entries are reported as stale rather than being misinterpreted as deletes. `prepareRemoteSyncBatch()` validates an entire incoming batch and all required file bytes before any write begins. `applyRemoteSyncBatch()` then applies the prepared batch in one IndexedDB transaction, records remote revision metadata separately, and refuses to overwrite a record with a pending or leased local journal entry. Remote writes do not create local journal entries, preventing sync echo loops.
 
-The adapter remains transport-independent: it performs no network requests and is not connected to application startup.
+`js/sync/transport.js` contains authenticated-client transport primitives for deterministic per-user private object paths, upload/download hash checks, paginated account-scoped reads, and RPC-based cloud writes. The SQL migration adds `studyflow_apply_sync_record`, a compare-and-swap function that increments cloud revisions only when the caller's expected revision still matches. These modules are not connected to application startup and no network request occurs unless a caller explicitly invokes them.
 
 ## Legacy-record reconciliation
 
@@ -57,6 +57,7 @@ Before the first cloud bootstrap, call `reconcileExistingRecords()` once. It sca
 1. Implement Supabase Auth and a per-user transport adapter.
 2. Implement private file upload/download with SHA-256 verification and deterministic per-user object paths.
 3. Implement bootstrap, bidirectional sync, tombstone application, revision increments, and conflict review.
-4. Implement the authenticated Supabase transport and private file object lifecycle.
-5. Implement bootstrap, cursor-based bidirectional sync, revision-safe conflict handling, and sync status UI.
-6. Add browser-level IndexedDB transaction tests and complete a backed-up laptop-first bootstrap before enabling sync.
+4. Connect Google OAuth to an authenticated Supabase client without embedding secrets in the repository.
+5. Implement the sync coordinator: laptop-first bootstrap, journal draining, remote paging, conflict classification, tombstone propagation, and metadata checkpoints.
+6. Add account/session UI and sync status/error visibility.
+7. Add browser-level IndexedDB transaction tests and complete a backed-up laptop-first bootstrap before enabling sync.
