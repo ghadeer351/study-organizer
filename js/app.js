@@ -645,10 +645,10 @@ async function runAutomaticSync() {
   updateSyncPanel();
   try {
     const result = await runSyncCycle(syncClient, syncSession.user.id);
-    syncStatusMessage = result.conflicts
-      ? `اكتملت المزامنة مع ${result.conflicts} تعارض يحتاج مراجعة`
-      : "تمت مزامنة بياناتك بنجاح";
     await refreshSyncConflicts();
+    syncStatusMessage = syncConflicts.length
+      ? `اكتملت المزامنة مع ${syncConflicts.length} تعارض يحتاج مراجعة`
+      : "تمت مزامنة بياناتك بنجاح";
   } catch (error) {
     syncLastError = error.message || "حدث خطأ أثناء المزامنة.";
   } finally {
