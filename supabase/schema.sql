@@ -11,6 +11,7 @@ create table if not exists public.studyflow_records (
   )),
   record_id text not null,
   data jsonb,
+  file_metadata jsonb,
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
   revision bigint not null default 1,
@@ -68,3 +69,8 @@ drop policy if exists "Users can delete their StudyFlow files" on storage.object
 create policy "Users can delete their StudyFlow files"
   on storage.objects for delete to authenticated
   using (bucket_id = 'studyflow-files' and (storage.foldername(name))[1] = auth.uid()::text);
+
+
+-- Idempotent upgrade for projects where the initial table was already created.
+alter table public.studyflow_records
+  add column if not exists file_metadata jsonb;
