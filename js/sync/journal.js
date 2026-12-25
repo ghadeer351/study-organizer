@@ -19,7 +19,7 @@ export const DEFAULT_LEASE_MS = 60_000;
 export function normalizeJournalChange(change, now = new Date().toISOString()) {
   const storeName = change?.storeName;
   if (!SYNCABLE_STORE_NAMES.includes(storeName)) {
-    throw new TypeError("Unsupported or device-local store in sync journal change.");
+    throw new TypeError("Unsupported store or device-local store in sync journal change.");
   }
 
   const recordId = change?.recordId;
