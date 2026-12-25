@@ -35,7 +35,7 @@ function storageError(action, cause) {
   const detail = cause?.name === "QuotaExceededError"
     ? "مساحة التخزين في المتصفح ممتلئة."
     : cause?.name
-      ? `تعذّر إكمال العملية في قاعدة البيانات (\${cause.name}\${cause.message ? `: \${cause.message}` : ""}).`
+      ? "تعذّر إكمال العملية في قاعدة البيانات (" + cause.name + (cause.message ? ": " + cause.message : "") + ")."
       : "تعذّر إكمال العملية في قاعدة البيانات بسبب غير معروف.";
   return new StorageError(`${action} ${detail} لم يتم تأكيد أي تغيير في الواجهة.`, cause);
 }
