@@ -303,6 +303,10 @@ export async function resolveSyncConflict(client, ownerId, storeName, recordId, 
   if (!["keep-local", "use-cloud"].includes(choice)) {
     throw new TypeError("Conflict resolution must be keep-local or use-cloud.");
   }
+  const binding = await getSyncJournalMeta(ACCOUNT_BINDING_META_KEY);
+  if (binding?.accountId && binding.accountId !== ownerId) {
+    throw new Error("This device is linked to a different StudyFlow account.");
+  }
   const key = conflictMetaKey(storeName, recordId);
   const conflict = await getSyncJournalMeta(key);
   if (!conflict) throw new Error("The requested sync conflict no longer exists.");
