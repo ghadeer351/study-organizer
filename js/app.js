@@ -2036,6 +2036,10 @@ document.addEventListener("click", async (event) => {
     try {
       await signOutStudyFlow(syncClient);
       syncSession = null;
+      syncBackupRequired = false;
+      syncAccountMismatch = false;
+      if (syncPollTimer) window.clearInterval(syncPollTimer);
+      syncPollTimer = null;
       syncStatusMessage = "تم تسجيل الخروج؛ بياناتك المحلية لم تتغير";
       updateSyncPanel();
       renderApp();
