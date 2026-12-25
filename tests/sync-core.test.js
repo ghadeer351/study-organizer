@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   SYNC_FILE_STORE_NAMES,
   SYNC_STORE_NAMES,
+  SYNCABLE_STORE_NAMES,
   compareSyncVersions,
   describeSyncFile,
   getSyncRecordId,
@@ -11,6 +12,8 @@ import {
 
 test("sync manifest covers the current eleven IndexedDB stores", () => {
   assert.equal(SYNC_STORE_NAMES.length, 11);
+  assert.equal(SYNCABLE_STORE_NAMES.length, 10);
+  assert.equal(SYNCABLE_STORE_NAMES.includes("settings"), false);
   assert.deepEqual(SYNC_FILE_STORE_NAMES, [
     "attachments",
     "subjectCourseFiles",
