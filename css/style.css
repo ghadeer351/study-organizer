@@ -6443,3 +6443,165 @@ html {
 :root[data-theme="dark"] .subject-name,
 :root[data-theme="dark"] .lecture-card h3,
 :root[data-theme="dark"] .compact-heading h2 { color: var(--text); }
+
+:root[data-theme="dark"] .summary-label,
+:root[data-theme="dark"] .summary-caption,
+:root[data-theme="dark"] .subject-description,
+:root[data-theme="dark"] .subject-progress-line,
+:root[data-theme="dark"] .subject-progress-line strong,
+:root[data-theme="dark"] .overview-stat > span,
+:root[data-theme="dark"] .overview-stat > strong,
+:root[data-theme="dark"] .lecture-card h3,
+:root[data-theme="dark"] .lecture-description,
+:root[data-theme="dark"] .lecture-type,
+:root[data-theme="dark"] .compact-heading .section-description,
+:root[data-theme="dark"] .empty-state h3,
+:root[data-theme="dark"] .empty-state p,
+:root[data-theme="dark"] .settings-panel-heading h2,
+:root[data-theme="dark"] .storage-tools h3,
+:root[data-theme="dark"] .grades-subject-heading h2,
+:root[data-theme="dark"] .grade-record-main > strong,
+:root[data-theme="dark"] .grade-record-score,
+:root[data-theme="dark"] .appointment-row strong,
+:root[data-theme="dark"] .appointment-row span,
+:root[data-theme="dark"] .appointment-row p,
+:root[data-theme="dark"] .schedule-subject-heading strong { color: var(--text); }
+:root[data-theme="dark"] .form-field input,
+:root[data-theme="dark"] .form-field select,
+:root[data-theme="dark"] .form-field textarea,
+:root[data-theme="dark"] .subject-grade-input,
+:root[data-theme="dark"] .lecture-menu summary,
+:root[data-theme="dark"] .subject-count,
+:root[data-theme="dark"] .grade-table-wrap,
+:root[data-theme="dark"] .grade-table,
+:root[data-theme="dark"] .secondary-file-row,
+:root[data-theme="dark"] .folder-import-tools,
+:root[data-theme="dark"] .database-backup-tools,
+:root[data-theme="dark"] .subject-course-files,
+:root[data-theme="dark"] .pdf-lecture-choice,
+:root[data-theme="dark"] .pdf-export-selection select,
+:root[data-theme="dark"] .schedule-subject-content,
+:root[data-theme="dark"] .schedules-view .exam-group h2 {
+  border-color: var(--border);
+  background-color: var(--surface-raised);
+  color: var(--text);
+}
+:root[data-theme="dark"] .grade-table thead th,
+:root[data-theme="dark"] .grade-record,
+:root[data-theme="dark"] .grades-subject-average,
+:root[data-theme="dark"] .grade-category-tag,
+:root[data-theme="dark"] .grade-status.is-empty,
+:root[data-theme="dark"] .lecture-menu-items button:hover,
+:root[data-theme="dark"] .nav-link.is-active {
+  background-color: var(--surface-hover);
+  color: var(--text);
+}
+:root[data-theme="dark"] .schedules-view .exam-group:first-child h2,
+:root[data-theme="dark"] .schedules-view .exam-group:last-child h2,
+:root[data-theme="dark"] .schedules-view .exam-group:first-child .exam-appointment-row,
+:root[data-theme="dark"] .schedules-view .exam-group:last-child .exam-appointment-row,
+:root[data-theme="dark"] .schedules-view .exam-appointment-row:not(.exam-outcome-submitted):not(.exam-outcome-failed):not(.exam-outcome-uncertain),
+:root[data-theme="dark"] .exam-summary-card,
+:root[data-theme="dark"] .summary-next,
+:root[data-theme="dark"] .summary-section-stat,
+:root[data-theme="dark"] .schedule-summary article,
+:root[data-theme="dark"] .personal-events {
+  background-color: var(--surface);
+  color: var(--text);
+}
+:root[data-theme="dark"] .schedules-view .exam-subject-name,
+:root[data-theme="dark"] .schedules-view .exam-appointment-row .appointment-date,
+:root[data-theme="dark"] .schedules-view .exam-appointment-row .appointment-time,
+:root[data-theme="dark"] .exam-summary-card > div > span,
+:root[data-theme="dark"] .exam-summary-card strong,
+:root[data-theme="dark"] .exam-summary-card small,
+:root[data-theme="dark"] .summary-section-stat > span,
+:root[data-theme="dark"] .summary-section-stat > strong { color: var(--text); }
+:root[data-theme="dark"] .status-cycle-mark { background: var(--surface-raised); }
+:root[data-theme="dark"] .subject-card.is-complete .subject-card-icon,
+:root[data-theme="dark"] .subject-mastery-label.is-complete { border-color: #4ade80; background: #166534; color: #f0fdf4; }
+:root[data-theme="dark"] .notice { border-color: #166534; background: #14532d; color: #dcfce7; }
+:root[data-theme="dark"] .notice-error,
+:root[data-theme="dark"] .form-error { border-color: #991b1b; background: #7f1d1d; color: #fee2e2; }
+:root[data-theme="dark"] .folder-import-copy strong,
+:root[data-theme="dark"] .database-backup-copy strong,
+:root[data-theme="dark"] .folder-import-report,
+:root[data-theme="dark"] .folder-import-report details summary,
+:root[data-theme="dark"] .folder-import-copy span,
+:root[data-theme="dark"] .folder-import-copy small,
+:root[data-theme="dark"] .database-backup-copy span,
+:root[data-theme="dark"] .grade-empty-hint,
+:root[data-theme="dark"] .grade-record-percent,
+:root[data-theme="dark"] .grade-record-score small,
+:root[data-theme="dark"] .schedule-subject-heading small { color: var(--text-secondary); }
+:root[data-theme="dark"] .button-secondary,
+:root[data-theme="dark"] .lecture-menu summary,
+:root[data-theme="dark"] .subject-grade-input {
+  border-color: var(--border);
+  background-color: var(--surface);
+  color: var(--text);
+}
+:root[data-theme="dark"] .button-secondary:hover {
+  border-color: var(--blue);
+  background-color: var(--surface-hover);
+  color: var(--text);
+}
+:root[data-theme="dark"] .button-primary,
+:root[data-theme="dark"] .button-primary:hover {
+  border-color: #1d4ed8;
+  background-color: #1d4ed8;
+  color: #fff;
+}
+:root[data-theme="dark"] .nav-link { color: var(--text-secondary); }
+:root[data-theme="dark"] .nav-link svg,
+:root[data-theme="dark"] .navigation-label { color: var(--text-muted); }
+:root[data-theme="dark"] .nav-link.is-active,
+:root[data-theme="dark"] .nav-link.is-active svg { color: #bfdbfe; }
+:root[data-theme="dark"] .folder-import-report,
+:root[data-theme="dark"] .database-backup-tools,
+:root[data-theme="dark"] .details-view .detail-heading,
+:root[data-theme="dark"] .details-view .detail-primary-action,
+:root[data-theme="dark"] .subject-overview,
+:root[data-theme="dark"] .lecture-section,
+:root[data-theme="dark"] .lecture-section-content,
+:root[data-theme="dark"] .subject-course-files {
+  border-color: var(--border);
+  background-color: var(--surface-raised);
+}
+:root[data-theme="dark"] .lecture-section-toggle h2 { color: var(--text); }
+:root[data-theme="dark"] .lecture-card.status-not-started { --status-background: #172033; --status-color: #cbd5e1; }
+:root[data-theme="dark"] .lecture-card.status-needs-review { --status-background: #3b2b16; --status-color: #fbbf24; }
+:root[data-theme="dark"] .lecture-card.status-mastered { --status-background: #153821; --status-color: #86efac; border-color: #22c55e; }
+:root[data-theme="dark"] .status-cycle { border-color: var(--status-color); background: var(--surface); color: var(--status-color); }
+:root[data-theme="dark"] .exam-countdown,
+:root[data-theme="dark"] .exam-countdown-badge,
+:root[data-theme="dark"] .exam-countdown-link,
+:root[data-theme="dark"] .exam-days-remaining,
+:root[data-theme="dark"] .exam-gap-content {
+  border-color: var(--border);
+  background-color: var(--surface-hover) !important;
+  color: var(--text);
+}
+:root[data-theme="dark"] .exam-countdown-number,
+:root[data-theme="dark"] .exam-countdown-label,
+:root[data-theme="dark"] .exam-countdown-unit,
+:root[data-theme="dark"] .exam-days-remaining strong,
+:root[data-theme="dark"] .exam-days-remaining .exam-days-caption,
+:root[data-theme="dark"] .exam-days-remaining .exam-days-unit,
+:root[data-theme="dark"] .exam-gap-content strong { color: var(--text); }
+:root[data-theme="dark"] .exam-countdown-badge.countdown-practical,
+:root[data-theme="dark"] .exam-countdown-badge.countdown-theory { color: #bfdbfe; }
+:root[data-theme="dark"] .grade-table th,
+:root[data-theme="dark"] .grade-table td { border-color: var(--border-subtle); color: var(--text); }
+:root[data-theme="dark"] .subject-grade-badge,
+:root[data-theme="dark"] .subject-mastery-label,
+:root[data-theme="dark"] .exam-countdown-due,
+:root[data-theme="dark"] .exam-outcome-badge {
+  border-color: var(--border);
+  background-color: var(--surface-hover);
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
