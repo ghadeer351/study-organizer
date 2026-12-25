@@ -297,3 +297,16 @@ export async function getSyncJournalMeta(key) {
   await done;
   return result?.value;
 }
+
+
+export async function getSyncJournalEntries() {
+  const db = await openDatabase();
+  const transaction = db.transaction([SYNC_JOURNAL_STORE], "readonly");
+  const done = transactionDone(transaction);
+  const request = transaction.objectStore(SYNC_JOURNAL_STORE).getAll();
+  let entries = [];
+  request.onsuccess = () => { entries = request.result; };
+  request.onerror = () => transaction.abort();
+  await done;
+  return entries.sort((a, b) => a.sequence - b.sequence);
+}
