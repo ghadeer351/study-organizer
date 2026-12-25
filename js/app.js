@@ -103,6 +103,7 @@ let syncStatusMessage = "المزامنة غير مفعّلة حالياً";
 let syncLastError = "";
 let syncConflicts = [];
 let syncBackupRequired = false;
+let syncAccountMismatch = false;
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -583,15 +584,18 @@ function renderSyncTools() {
   const configured = isStudyFlowSyncConfigured();
   const status = !configured ? "المزامنة السحابية غير مفعّلة"
     : syncLastError ? "تعذّرت المزامنة"
+    : syncAccountMismatch ? "هذا الجهاز مرتبط بحساب Google آخر"
     : syncBackupRequired ? "يلزم حفظ نسخة احتياطية قبل أول مزامنة"
     : syncSession ? syncStatusMessage : "لم يتم تسجيل الدخول";
   const account = syncSession?.user?.email || "لم يتم ربط حساب Google";
   const controls = !configured
     ? '<button class="button button-secondary" type="button" disabled>تسجيل الدخول عبر Google</button>'
     : syncSession
-      ? `${syncBackupRequired
-          ? '<button class="button button-primary" type="button" data-action="sync-first-backup">تنزيل نسخة احتياطية وبدء المزامنة</button>'
-          : '<button class="button button-primary" type="button" data-action="sync-now">مزامنة الآن</button>'}<button class="button button-secondary" type="button" data-action="sync-logout">تسجيل الخروج</button>`
+      ? `${syncAccountMismatch
+          ? '<button class="button button-secondary" type="button" data-action="sync-logout">تسجيل الخروج</button>'
+          : syncBackupRequired
+            ? '<button class="button button-primary" type="button" data-action="sync-first-backup">تنزيل نسخة احتياطية وبدء المزامنة</button>'
+            : '<button class="button button-primary" type="button" data-action="sync-now">مزامنة الآن</button>'}<button class="button button-secondary" type="button" data-action="sync-logout">تسجيل الخروج</button>`
       : '<button class="button button-primary" type="button" data-action="sync-google-login">المتابعة باستخدام Google</button>';
 
   return `<section class="settings-panel sync-settings-panel" aria-labelledby="sync-settings-title">
@@ -603,9 +607,11 @@ function renderSyncTools() {
       <div><strong id="sync-status">${escapeHTML(status)}</strong><small id="sync-account">${escapeHTML(account)}</small></div>
       <div class="sync-actions">${controls}</div>
     </div>
-    <p class="sync-help" id="sync-help">${syncBackupRequired
-      ? "لحماية بيانات هذا الجهاز، يجب تنزيل نسخة احتياطية كاملة قبل أول رفع أو تنزيل من السحابة. لن تبدأ المزامنة قبل إتمام هذه الخطوة."
-      : configured
+    <p class="sync-help" id="sync-help">${syncAccountMismatch
+      ? "حمايةً لخصوصية بياناتك، لا يمكن مزامنة هذا الجهاز مع حساب مختلف عن الحساب الذي ارتبطت به بياناته سابقاً. سجّل الخروج واستخدم الحساب الأصلي."
+      : syncBackupRequired
+        ? "لحماية بيانات هذا الجهاز، يجب تنزيل نسخة احتياطية كاملة قبل أول رفع أو تنزيل من السحابة. لن تبدأ المزامنة قبل إتمام هذه الخطوة."
+        : configured
         ? "تعمل المزامنة تلقائياً عند الاتصال بالإنترنت وبعد تسجيل الدخول."
         : "تم تجهيز أساس المزامنة، وسيبقى التخزين المحلي آمناً ومستقلاً حتى إكمال إعداد Supabase وGoogle OAuth في مرحلة التفعيل الأخيرة."}</p>
     <div class="sync-conflicts" id="sync-conflicts" aria-live="polite"></div>
@@ -644,7 +650,7 @@ async function refreshSyncConflicts() {
 }
 
 async function runAutomaticSync() {
-  if (!isStudyFlowSyncConfigured() || !syncClient || !syncSession || syncBackupRequired) return;
+  if (!isStudyFlowSyncConfigured() || !syncClient || !syncSession || syncBackupRequired || syncAccountMismatch) return;
   if (syncBusy) { syncQueued = true; return; }
   syncBusy = true;
   syncLastError = "";
@@ -679,11 +685,15 @@ async function initializeCloudSync() {
   try {
     syncClient = await getStudyFlowSupabaseClient(STUDYFLOW_SYNC_CONFIG);
     syncSession = await getStudyFlowSession(syncClient);
-    const initialBootstrap = syncSession ? await getSyncJournalMeta("syncBootstrapV1") : null;
-    syncBackupRequired = Boolean(syncSession && (
+    const initialBinding = syncSession ? await getSyncJournalMeta("syncAccountBindingV1") : null;
+    syncAccountMismatch = Boolean(initialBinding?.accountId && initialBinding.accountId !== syncSession.user.id);
+    const initialBootstrap = syncSession && !syncAccountMismatch
+      ? await getSyncJournalMeta("syncBootstrapV1") : null;
+    syncBackupRequired = Boolean(syncSession && !syncAccountMismatch && (
       !initialBootstrap?.completedAt || initialBootstrap.accountId !== syncSession.user.id
     ));
-    if (syncBackupRequired) syncStatusMessage = "بانتظار تنزيل النسخة الاحتياطية الأولى";
+    if (syncAccountMismatch) syncStatusMessage = "هذا الجهاز مرتبط بحساب Google آخر";
+    else if (syncBackupRequired) syncStatusMessage = "بانتظار تنزيل النسخة الاحتياطية الأولى";
     renderApp();
     if (syncUnsubscribe) syncUnsubscribe();
     syncUnsubscribe = onStudyFlowAuthStateChange(syncClient, (_event, session) => {
@@ -692,9 +702,15 @@ async function initializeCloudSync() {
       syncPollTimer = null;
       if (session) {
         void (async () => {
-          const bootstrap = await getSyncJournalMeta("syncBootstrapV1");
-          syncBackupRequired = !bootstrap?.completedAt || bootstrap.accountId !== session.user.id;
-          if (syncBackupRequired) {
+          const binding = await getSyncJournalMeta("syncAccountBindingV1");
+          syncAccountMismatch = Boolean(binding?.accountId && binding.accountId !== session.user.id);
+          const bootstrap = !syncAccountMismatch
+            ? await getSyncJournalMeta("syncBootstrapV1") : null;
+          syncBackupRequired = !syncAccountMismatch
+            && (!bootstrap?.completedAt || bootstrap.accountId !== session.user.id);
+          if (syncAccountMismatch) {
+            syncStatusMessage = "هذا الجهاز مرتبط بحساب Google آخر";
+          } else if (syncBackupRequired) {
             syncStatusMessage = "بانتظار تنزيل النسخة الاحتياطية الأولى";
           } else {
             syncPollTimer = window.setInterval(() => void runAutomaticSync(), 60_000);
@@ -708,6 +724,7 @@ async function initializeCloudSync() {
         });
       } else {
         syncBackupRequired = false;
+        syncAccountMismatch = false;
         syncStatusMessage = "تم تسجيل الخروج؛ بياناتك المحلية لم تتغير";
         renderApp();
       }
@@ -725,7 +742,7 @@ async function initializeCloudSync() {
 }
 
 function scheduleAutomaticSync() {
-  if (!syncSession || syncBackupRequired || !isStudyFlowSyncConfigured()) return;
+  if (!syncSession || syncBackupRequired || syncAccountMismatch || !isStudyFlowSyncConfigured()) return;
   window.clearTimeout(syncDebounceTimer);
   syncDebounceTimer = window.setTimeout(() => void runAutomaticSync(), 900);
 }
