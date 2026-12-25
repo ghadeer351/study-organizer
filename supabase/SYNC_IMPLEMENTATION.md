@@ -17,7 +17,7 @@ No existing object store, key path, record, or attachment is deleted or rewritte
 
 Every application write transaction now includes the journal stores. A mutation appends its journal entry in the same IndexedDB transaction as the original write. If either the data mutation or journal write fails, the whole transaction aborts.
 
-Journal entries contain only the store name, record key, operation, timestamp, and retry state. They never duplicate record payloads or Blob/PDF bytes.
+Journal entries contain only the store name, record key, operation, origin, timestamp, and retry state. They never duplicate record payloads or Blob/PDF bytes.
 
 Covered operations include subjects and their generated appointments; lectures and primary attachments; course files; secondary attachments and renames; grades; appointments; extracted lecture text; and cascading deletions for subjects, lectures, and sections.
 
