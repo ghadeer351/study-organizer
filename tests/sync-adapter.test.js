@@ -139,3 +139,66 @@ test("tombstones reject empty record identifiers", () => {
   assert.throws(() => createRemoteTombstone("grades", ""), /record identifier/);
   assert.throws(() => createRemoteTombstone("settings", "local-setting"), /not eligible/);
 });
+
+
+test("remote batches validate and prepare records and tombstones before writing", async () => {
+  const prepared = await import("../js/sync/adapter.js").then(({ prepareRemoteSyncBatch }) =>
+    prepareRemoteSyncBatch([
+      {
+        store_name: "lectures",
+        record_id: "lecture-remote",
+        data: { id: "lecture-remote", title: "Remote lecture" },
+        updated_at: "2026-12-25T12:00:00.000Z",
+        deleted_at: null,
+        revision: 3
+      },
+      {
+        store_name: "grades",
+        record_id: "grade-remote",
+        data: null,
+        updated_at: "2026-12-25T12:01:00.000Z",
+        deleted_at: "2026-12-25T12:01:00.000Z",
+        revision: 2
+      }
+    ])
+  );
+
+  assert.equal(prepared.length, 2);
+  assert.equal(prepared[0].operation, "upsert");
+  assert.equal(prepared[0].record.title, "Remote lecture");
+  assert.equal(prepared[0].metadata.value.revision, 3);
+  assert.equal(prepared[1].operation, "delete");
+  assert.equal(prepared[1].metadata.value.deletedAt, "2026-12-25T12:01:00.000Z");
+});
+
+test("remote batch rejects duplicates, invalid revisions and missing file payloads", async () => {
+  const { prepareRemoteSyncBatch } = await import("../js/sync/adapter.js");
+  const valid = {
+    store_name: "lectures",
+    record_id: "lecture-remote",
+    data: { id: "lecture-remote" },
+    updated_at: "2026-12-25T12:00:00.000Z",
+    deleted_at: null,
+    revision: 1
+  };
+
+  await assert.rejects(
+    prepareRemoteSyncBatch([valid, valid]),
+    /Duplicate remote record/
+  );
+  await assert.rejects(
+    prepareRemoteSyncBatch([{ ...valid, revision: 0 }]),
+    /Invalid remote revision/
+  );
+  await assert.rejects(
+    prepareRemoteSyncBatch([{
+      store_name: "subjectCourseFiles",
+      record_id: "file-remote",
+      data: { id: "file-remote", fileName: "remote.pdf" },
+      updated_at: "2026-12-25T12:00:00.000Z",
+      deleted_at: null,
+      revision: 1
+    }]),
+    /file payload is required/
+  );
+});
