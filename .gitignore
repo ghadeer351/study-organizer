@@ -1,0 +1,15 @@
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Python runtime artifacts
+__pycache__/
+*.py[cod]
+
+# Telegram local session and downloaded runtime data
+telegram-sync/data/
+*.session
