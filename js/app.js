@@ -653,9 +653,15 @@ async function runAutomaticSync() {
   try {
     const result = await runSyncCycle(syncClient, syncSession.user.id);
     await refreshSyncConflicts();
-    syncStatusMessage = syncConflicts.length
-      ? `اكتملت المزامنة مع ${syncConflicts.length} تعارض يحتاج مراجعة`
-      : "تمت مزامنة بياناتك بنجاح";
+    const failedRecords = result.retried + result.pullErrors;
+    if (failedRecords) {
+      syncLastError = `تعذّرت مزامنة ${failedRecords} سجل أو ملف؛ ستتم إعادة المحاولة تلقائياً.`;
+      syncStatusMessage = "بعض البيانات تحتاج إلى إعادة المحاولة";
+    } else {
+      syncStatusMessage = syncConflicts.length
+        ? `اكتملت المزامنة مع ${syncConflicts.length} تعارض يحتاج مراجعة`
+        : "تمت مزامنة بياناتك بنجاح";
+    }
   } catch (error) {
     syncLastError = error.message || "حدث خطأ أثناء المزامنة.";
   } finally {
