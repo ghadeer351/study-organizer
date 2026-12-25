@@ -6643,7 +6643,7 @@ button:disabled, input:disabled, select:disabled { cursor: not-allowed; opacity:
   height: 2.6rem;
   flex: 0 0 auto;
   border-radius: 0.9rem;
-  color: var(--primary);
+  color: var(--blue);
   background: var(--surface-soft, var(--surface));
   font-size: 1.35rem;
 }
@@ -6664,7 +6664,7 @@ button:disabled, input:disabled, select:disabled { cursor: not-allowed; opacity:
 }
 .sync-account-row strong { color: var(--navy); }
 .sync-account-row small, .sync-help, .sync-conflict-row small {
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 0.84rem;
 }
 .sync-actions, .sync-conflict-actions {
