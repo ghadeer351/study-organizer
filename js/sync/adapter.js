@@ -427,6 +427,11 @@ export async function applyRemoteSyncBatch(rows, options = {}) {
 
   applyNext();
   await done;
+  if (typeof globalThis.dispatchEvent === "function" && typeof globalThis.CustomEvent === "function") {
+    globalThis.dispatchEvent(new CustomEvent("studyflow:remote-change", {
+      detail: { applied, deleted }
+    }));
+  }
   return { applied, deleted };
 }
 
@@ -469,5 +474,10 @@ export async function deleteLocalSyncRecord(storeName, recordId) {
   metadata.delete(`remote:${storeName}:${normalizedId}`);
   metadata.delete(`conflict:${storeName}:${normalizedId}`);
   await done;
+  if (typeof globalThis.dispatchEvent === "function" && typeof globalThis.CustomEvent === "function") {
+    globalThis.dispatchEvent(new CustomEvent("studyflow:remote-change", {
+      detail: { applied: 0, deleted: 1 }
+    }));
+  }
   return true;
 }
