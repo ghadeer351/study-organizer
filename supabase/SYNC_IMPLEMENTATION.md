@@ -54,8 +54,8 @@ Before the first cloud bootstrap, call `reconcileExistingRecords()` once. It sca
 
 ## Remaining implementation
 
-1. Add reconciliation and migration handling for existing records that predate the journal.
-2. Implement Supabase Auth and a per-user transport adapter.
-3. Implement private file upload/download with SHA-256 verification.
-4. Implement bootstrap, bidirectional sync, tombstones, and conflict review.
+1. Implement Supabase Auth and a per-user transport adapter.
+2. Implement private file upload/download with SHA-256 verification and deterministic per-user object paths.
+3. Implement bootstrap, bidirectional sync, tombstone application, revision increments, and conflict review.
+4. Add safe remote-to-IndexedDB transactions with remote-origin journal suppression.
 5. Add sync status UI and run browser-level tests before enabling it.
