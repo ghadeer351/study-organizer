@@ -1,5 +1,5 @@
 const DATABASE_NAME = "StudyFlowDB";
-const DATABASE_VERSION = 10;
+const DATABASE_VERSION = 11;
 
 const STORES = {
   subjects: "subjects",
