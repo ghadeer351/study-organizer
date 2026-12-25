@@ -2,17 +2,32 @@
 
 ## Current state
 
-The application remains local-first and continues to use IndexedDB as its only active data store. The sync foundation in `js/sync/core.js` and the durable journal in `js/sync/journal.js` are isolated modules. They make no network requests and are not wired into application mutations or startup.
+The application remains local-first and continues to use IndexedDB as its only active data store. The sync foundation and journal are not connected to Supabase, make no network requests, and do not enable sync.
 
-## Local databases
+## IndexedDB inventory
 
-- `StudyFlowDB` version 10 remains unchanged and continues to own all user records and files.
-- `StudyFlowSyncDB` version 1 is a separate, disposable sync-metadata database. It contains a journal queue and a small metadata store. It does not migrate, copy, or delete user records.
-- Journal entries contain only a store name, record key, operation, and retry metadata. File bytes and record payloads are not duplicated into the journal.
+The existing `StudyFlowDB` version 10 stores remain unchanged. Version 11 is an additive upgrade that creates only two new stores:
+
+- `syncJournal`: durable queue of record keys and upsert/delete operations.
+- `syncMetadata`: small sync bootstrap/checkpoint metadata.
+
+No existing object store, key path, record, or attachment is deleted or rewritten by this upgrade.
+
+## Atomic mutation journal
+
+Every application write transaction now includes the journal stores. A mutation appends its journal entry in the same IndexedDB transaction as the original write. If either the data mutation or journal write fails, the whole transaction aborts.
+
+Journal entries contain only the store name, record key, operation, timestamp, and retry state. They never duplicate record payloads or Blob/PDF bytes.
+
+Covered operations include subjects and their generated appointments; lectures and primary attachments; course files; secondary attachments and renames; grades; appointments; extracted lecture text; and cascading deletions for subjects, lectures, and sections.
+
+## Local-only data
+
+The `settings` store is intentionally excluded from sync. It may contain browser-specific values such as file-system directory handles and local preferences. The sync manifest retains the store inventory for auditing, but `settings` is marked non-syncable and rejected by the journal API.
 
 ## Journal lifecycle
 
-1. A successful local mutation will enqueue an `upsert` or `delete` pointer.
+1. A local mutation commits together with its pending journal entry.
 2. A future sync worker claims pending entries using a time-limited lease.
 3. After successful remote application, the worker acknowledges and removes those entries.
 4. On network or server failure, the worker returns entries to pending with a bounded error message.
@@ -20,7 +35,7 @@ The application remains local-first and continues to use IndexedDB as its only a
 
 ## Safety rules
 
-- Do not bump or recreate the existing `StudyFlowDB` schema to add cloud sync metadata.
+- Do not replace or recreate the existing `StudyFlowDB`; version 11 is additive only.
 - Keep file bytes separate from JSON records; upload them to private object storage and store only object paths and verified hashes in database rows.
 - Do not overwrite equal-version records when fingerprints differ. Mark them as conflicts for explicit resolution.
 - The first cloud bootstrap must be an explicit, one-time laptop-to-cloud import after a fresh backup.
@@ -29,9 +44,8 @@ The application remains local-first and continues to use IndexedDB as its only a
 
 ## Remaining implementation
 
-1. Connect successful storage mutations and cascaded deletions to the journal.
-2. Add a reconciliation scan to recover a mutation if the browser closes between local commit and journal enqueue.
-3. Implement Supabase Auth and a per-user data adapter.
-4. Implement private file upload/download with SHA-256 verification.
-5. Implement bootstrap, bidirectional sync, tombstones, and conflict review.
-6. Add sync status UI and run browser-level tests before enabling it.
+1. Add reconciliation and migration handling for existing records that predate the journal.
+2. Implement Supabase Auth and a per-user data adapter.
+3. Implement private file upload/download with SHA-256 verification.
+4. Implement bootstrap, bidirectional sync, tombstones, and conflict review.
+5. Add sync status UI and run browser-level tests before enabling it.
