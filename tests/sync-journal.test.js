@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  isJournalEntryLeaseExpired,
+  normalizeJournalChange
+} from "../js/sync/journal.js";
+
+test("journal change validation normalizes record identifiers and timestamps", () => {
+  assert.deepEqual(normalizeJournalChange({
+    storeName: "lectures",
+    recordId: 123,
+    operation: "upsert"
+  }, "2026-12-25T10:00:00.000Z"), {
+    storeName: "lectures",
+    recordId: "123",
+    operation: "upsert",
+    createdAt: "2026-12-25T10:00:00.000Z"
+  });
+});
+
+test("journal rejects unknown stores, empty keys, and unsupported operations", () => {
+  assert.throws(() => normalizeJournalChange({
+    storeName: "unknown", recordId: "1", operation: "upsert"
+  }), /Unsupported store/);
+  assert.throws(() => normalizeJournalChange({
+    storeName: "lectures", recordId: "", operation: "upsert"
+  }), /recordId/);
+  assert.throws(() => normalizeJournalChange({
+    storeName: "lectures", recordId: "1", operation: "update"
+  }), /upsert or delete/);
+});
+
+test("expired processing leases can be recovered after an interrupted session", () => {
+  const now = Date.parse("2026-12-25T10:00:00.000Z");
+  assert.equal(isJournalEntryLeaseExpired({
+    status: "processing", leaseUntil: "2026-12-25T09:59:00.000Z"
+  }, now), true);
+  assert.equal(isJournalEntryLeaseExpired({
+    status: "processing", leaseUntil: "2026-12-25T10:01:00.000Z"
+  }, now), false);
+  assert.equal(isJournalEntryLeaseExpired({
+    status: "pending", leaseUntil: "2026-12-25T09:59:00.000Z"
+  }, now), false);
+});
