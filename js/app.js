@@ -579,6 +579,7 @@ async function refreshStorageReport() {
 function renderSyncTools() {
   const configured = isStudyFlowSyncConfigured();
   const status = !configured ? "المزامنة السحابية غير مفعّلة"
+    : syncLastError ? "تعذّرت المزامنة"
     : syncSession ? syncStatusMessage : "لم يتم تسجيل الدخول";
   const account = syncSession?.user?.email || "لم يتم ربط حساب Google";
   const controls = !configured
@@ -682,6 +683,7 @@ async function initializeCloudSync() {
       }
     });
     if (syncSession) {
+      if (syncPollTimer) window.clearInterval(syncPollTimer);
       syncPollTimer = window.setInterval(() => void runAutomaticSync(), 60_000);
       await refreshSyncConflicts();
       await runAutomaticSync();
@@ -933,6 +935,7 @@ function renderApp() {
     : isGrades ? renderGradesPage()
     : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
   updateNavigation(Boolean(subject) && !isSchedule, isSettings);
+  updateSyncPanel();
   // PDF attachment inspection is deferred until the user starts a merge.
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
 }
