@@ -16,7 +16,8 @@ test("journal change validation normalizes record identifiers and timestamps", (
     storeName: "lectures",
     recordId: "123",
     operation: "upsert",
-    createdAt: "2026-12-25T10:00:00.000Z"
+    createdAt: "2026-12-25T10:00:00.000Z",
+    origin: "local"
   });
 });
 
@@ -55,4 +56,11 @@ test("device-local settings cannot enter the sync journal", () => {
   assert.throws(() => normalizeJournalChange({
     storeName: "settings", recordId: "import-root-handle", operation: "upsert"
   }), /device-local/);
+});
+
+
+test("journal preserves an explicit remote origin", () => {
+  assert.equal(normalizeJournalChange({
+    storeName: "lectures", recordId: "l-1", operation: "upsert", origin: "remote"
+  }).origin, "remote");
 });
