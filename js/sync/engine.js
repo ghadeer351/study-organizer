@@ -175,6 +175,13 @@ async function processJournalEntry(client, ownerId, entry, remoteByKey) {
     if (remote.file_metadata?.storage_path) {
       await removeSyncFile(client, remote.file_metadata.storage_path);
     }
+    const storedTombstone = {
+      ...prepared.row,
+      owner_id: ownerId,
+      revision: result.revision,
+      file_metadata: null
+    };
+    remoteByKey.set(key, storedTombstone);
     await setSyncJournalMeta(remoteMetaKey(entry.storeName, entry.recordId), {
       revision: result.revision,
       updatedAt: prepared.row.updated_at,
