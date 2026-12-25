@@ -27,9 +27,9 @@ The `settings` store is intentionally excluded from sync. It may contain browser
 
 ## Data adapter
 
-`js/sync/adapter.js` reads one local record by its actual IndexedDB key path and converts it into the `studyflow_records` column shape (`store_name`, `record_id`, `data`, `updated_at`, `deleted_at`, `revision`). It converts dates to ISO strings, rejects unsupported/cyclic values and nested binary data, and computes a deterministic SHA-256 fingerprint. The three file stores keep their Blob separate from the JSON row; the adapter returns a file descriptor with size, MIME type, name, and SHA-256 for a future private Storage upload. Restoring a file record requires the downloaded Blob and validates both size and optional SHA-256 before returning a record suitable for IndexedDB. Tombstones use `data: null` and `deleted_at`; missing records for stale upsert entries are reported as stale rather than being misinterpreted as deletes.
+`js/sync/adapter.js` reads one local record by its actual IndexedDB key path and converts it into the `studyflow_records` column shape (`store_name`, `record_id`, `data`, `updated_at`, `deleted_at`, `revision`). It converts dates to ISO strings, rejects unsupported/cyclic values and nested binary data, and computes a deterministic SHA-256 fingerprint. The three file stores keep their Blob separate from the JSON row; the adapter returns a file descriptor with size, MIME type, name, and SHA-256 for a future private Storage upload. Restoring a file record requires the downloaded Blob and validates both size and optional SHA-256 before returning a record suitable for IndexedDB. Tombstones use `data: null` and `deleted_at`; missing records for stale upsert entries are reported as stale rather than being misinterpreted as deletes. `prepareRemoteSyncBatch()` validates an entire incoming batch and all required file bytes before any write begins. `applyRemoteSyncBatch()` then applies the prepared batch in one IndexedDB transaction, records remote revision metadata separately, and refuses to overwrite a record with a pending or leased local journal entry. Remote writes do not create local journal entries, preventing sync echo loops.
 
-The adapter is local-only: it performs no network requests and does not apply remote records to IndexedDB.
+The adapter remains transport-independent: it performs no network requests and is not connected to application startup.
 
 ## Legacy-record reconciliation
 
@@ -57,5 +57,6 @@ Before the first cloud bootstrap, call `reconcileExistingRecords()` once. It sca
 1. Implement Supabase Auth and a per-user transport adapter.
 2. Implement private file upload/download with SHA-256 verification and deterministic per-user object paths.
 3. Implement bootstrap, bidirectional sync, tombstone application, revision increments, and conflict review.
-4. Add safe remote-to-IndexedDB transactions with remote-origin journal suppression.
-5. Add sync status UI and run browser-level tests before enabling it.
+4. Implement the authenticated Supabase transport and private file object lifecycle.
+5. Implement bootstrap, cursor-based bidirectional sync, revision-safe conflict handling, and sync status UI.
+6. Add browser-level IndexedDB transaction tests and complete a backed-up laptop-first bootstrap before enabling sync.
