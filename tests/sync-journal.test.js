@@ -1,3 +1,4 @@
+import { BACKUP_STORE_NAMES_BY_VERSION } from "../js/backup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -90,4 +91,13 @@ test("reconciliation entries contain only a key pointer and retry metadata", () 
 test("reconciliation rejects device-local and unknown stores", () => {
   assert.throws(() => createReconciliationEntry("settings", "local-handle"), /device-local/);
   assert.throws(() => createReconciliationEntry("not-a-store", "record-1"), /Unsupported/);
+});
+
+
+test("version 11 backup layout includes both sync metadata stores", () => {
+  const stores = BACKUP_STORE_NAMES_BY_VERSION[11];
+  assert.equal(stores.length, 13);
+  assert.equal(stores.includes("syncJournal"), true);
+  assert.equal(stores.includes("syncMetadata"), true);
+  assert.equal(stores.includes("settings"), true);
 });
