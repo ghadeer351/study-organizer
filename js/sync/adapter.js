@@ -1,0 +1,301 @@
+/**
+ * Local StudyFlow <-> cloud payload adapter.
+ *
+ * This module only reads IndexedDB and prepares/validates transport payloads.
+ * It does not authenticate, access Supabase, upload files, or enable sync.
+ */
+
+import { openDatabase } from "../storage.js";
+import {
+  SYNC_FILE_STORE_NAMES,
+  SYNC_STORE_DEFINITIONS,
+  SYNCABLE_STORE_NAMES,
+  describeSyncFile,
+  getSyncRecordId,
+  splitSyncRecord
+} from "./core.js";
+
+const RESERVED_SYNC_FIELD = "__studyflowSync";
+
+function assertSyncableStore(storeName) {
+  if (!SYNCABLE_STORE_NAMES.includes(storeName)) {
+    throw new TypeError(`Store is not eligible for sync: ${String(storeName)}`);
+  }
+}
+
+function toJsonSafe(value, path = "data", seen = new WeakSet()) {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new TypeError(`Non-finite number at ${path} is not sync-safe.`);
+    return value;
+  }
+  if (typeof value === "undefined") return undefined;
+  if (typeof value === "bigint" || typeof value === "function" || typeof value === "symbol") {
+    throw new TypeError(`Unsupported value at ${path}; cloud records must be JSON-safe.`);
+  }
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) throw new TypeError(`Invalid date at ${path}.`);
+    return value.toISOString();
+  }
+  if (typeof Blob !== "undefined" && value instanceof Blob) {
+    throw new TypeError(`Binary payload found inside ${path}; files must use the separate file channel.`);
+  }
+  if (typeof value !== "object") {
+    throw new TypeError(`Unsupported value at ${path}.`);
+  }
+  if (seen.has(value)) throw new TypeError(`Circular data detected at ${path}.`);
+
+  if (Array.isArray(value)) {
+    seen.add(value);
+    const result = value.map((item, index) => {
+      const safe = toJsonSafe(item, `${path}[${index}]`, seen);
+      return safe === undefined ? null : safe;
+    });
+    seen.delete(value);
+    return result;
+  }
+
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError(`Unsupported object type at ${path}; only plain JSON objects are sync-safe.`);
+  }
+
+  seen.add(value);
+  const result = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (["__proto__", "constructor", "prototype"].includes(key)) {
+      throw new TypeError(`Unsafe property name at ${path}.`);
+    }
+    if (key === RESERVED_SYNC_FIELD) {
+      throw new TypeError(`Reserved property ${RESERVED_SYNC_FIELD} is not allowed in StudyFlow records.`);
+    }
+    const safe = toJsonSafe(item, `${path}.${key}`, seen);
+    if (safe !== undefined) result[key] = safe;
+  }
+  seen.delete(value);
+  return result;
+}
+
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export async function fingerprintSyncData(data, file = null) {
+  if (!globalThis.crypto?.subtle) {
+    throw new Error("Secure fingerprinting is unavailable in this browser.");
+  }
+  const normalized = toJsonSafe(data);
+  const input = stableJson({
+    data: normalized,
+    file: file ? {
+      fileName: file.fileName,
+      mimeType: file.mimeType,
+      size: file.size,
+      sha256: file.sha256
+    } : null
+  });
+  const digest = await globalThis.crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(input)
+  );
+  return [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * Converts one IndexedDB record into a transport-ready row and optional
+ * binary payload. Blob bytes are never embedded in the JSON row.
+ */
+export async function prepareSyncRecord(storeName, record, options = {}) {
+  assertSyncableStore(storeName);
+  const separated = splitSyncRecord(storeName, record);
+  const data = toJsonSafe(separated.data);
+
+  let file = null;
+  if (SYNC_FILE_STORE_NAMES.includes(storeName)) {
+    if (!separated.blob) {
+      throw new TypeError(`The file payload for ${storeName}/${separated.recordId} is missing.`);
+    }
+    file = {
+      ...(await describeSyncFile(storeName, record)),
+      blob: separated.blob
+    };
+    if (Number.isFinite(Number(data.size)) && Number(data.size) !== file.size) {
+      throw new Error(`Stored file size does not match the binary payload for ${storeName}/${separated.recordId}.`);
+    }
+  } else if (separated.blob) {
+    throw new TypeError(`Unexpected file payload in non-file store: ${storeName}`);
+  }
+
+  const updatedAtCandidate = options.updatedAt || record.updatedAt || options.now;
+  const updatedAtDate = updatedAtCandidate ? new Date(updatedAtCandidate) : new Date();
+  if (Number.isNaN(updatedAtDate.getTime())) {
+    throw new TypeError(`Invalid updatedAt value for ${storeName}/${separated.recordId}.`);
+  }
+
+  const requestedRevision = options.revision ?? record.revision;
+  const revision = Number.isSafeInteger(requestedRevision) && requestedRevision > 0
+    ? requestedRevision
+    : 1;
+  const fingerprint = await fingerprintSyncData(data, file);
+
+  return Object.freeze({
+    row: Object.freeze({
+      store_name: storeName,
+      record_id: separated.recordId,
+      data,
+      updated_at: updatedAtDate.toISOString(),
+      deleted_at: null,
+      revision
+    }),
+    file: file ? Object.freeze(file) : null,
+    fingerprint
+  });
+}
+
+/**
+ * Reads one record by its real IndexedDB keyPath. This deliberately does not
+ * read whole stores, keeping file transfer work bounded to claimed journal rows.
+ */
+export async function readSyncRecord(storeName, recordId) {
+  assertSyncableStore(storeName);
+  if ((typeof recordId !== "string" && typeof recordId !== "number") || String(recordId).length === 0) {
+    throw new TypeError("A valid sync record identifier is required.");
+  }
+
+  const db = await openDatabase();
+  const transaction = db.transaction([storeName], "readonly");
+  const done = new Promise((resolve, reject) => {
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(transaction.error || new Error("Could not read the local sync record."));
+    transaction.onerror = () => reject(transaction.error || new Error("Could not read the local sync record."));
+  });
+  const request = transaction.objectStore(storeName).get(recordId);
+  let record;
+  request.onsuccess = () => { record = request.result; };
+  request.onerror = () => transaction.abort();
+  await done;
+  return record ?? null;
+}
+
+/**
+ * Converts a journal item into a prepared upsert or tombstone.
+ * A missing upsert is returned as stale rather than inventing a delete;
+ * a later delete journal item remains responsible for the tombstone.
+ */
+export async function prepareJournalChange(entry, options = {}) {
+  assertSyncableStore(entry?.storeName);
+  if (entry.operation === "delete") {
+    return Object.freeze({
+      status: "ready",
+      operation: "delete",
+      row: Object.freeze({
+        store_name: entry.storeName,
+        record_id: String(entry.recordId),
+        data: null,
+        updated_at: new Date(entry.createdAt || options.now || Date.now()).toISOString(),
+        deleted_at: new Date(entry.createdAt || options.now || Date.now()).toISOString(),
+        revision: 1
+      }),
+      file: null,
+      fingerprint: null
+    });
+  }
+  if (entry.operation !== "upsert") {
+    throw new TypeError("Journal operation must be upsert or delete.");
+  }
+
+  const record = await readSyncRecord(entry.storeName, entry.recordId);
+  if (!record) {
+    return Object.freeze({
+      status: "stale",
+      operation: "upsert",
+      storeName: entry.storeName,
+      recordId: String(entry.recordId),
+      reason: "record-no-longer-exists"
+    });
+  }
+
+  const prepared = await prepareSyncRecord(entry.storeName, record, options);
+  return Object.freeze({
+    status: "ready",
+    operation: "upsert",
+    ...prepared
+  });
+}
+
+/**
+ * Validates and rebuilds a local record from a cloud row.
+ * File-store rows require the separately downloaded Blob; no empty placeholder
+ * is ever written over a real local attachment.
+ */
+export async function restoreSyncRecord(row, options = {}) {
+  const storeName = row?.store_name;
+  assertSyncableStore(storeName);
+  if (row.deleted_at) {
+    throw new TypeError("Tombstones must be applied through the deletion path, not restored as records.");
+  }
+  if (!row.data || typeof row.data !== "object" || Array.isArray(row.data)) {
+    throw new TypeError("Remote record data must be a JSON object.");
+  }
+
+  const data = toJsonSafe(row.data);
+  if (Object.hasOwn(data, RESERVED_SYNC_FIELD)) {
+    throw new TypeError(`Remote record contains reserved field ${RESERVED_SYNC_FIELD}.`);
+  }
+
+  const recordId = String(row.record_id ?? "");
+  if (!recordId) throw new TypeError("Remote record is missing record_id.");
+  const derivedId = getSyncRecordId(storeName, data);
+  if (derivedId !== recordId) {
+    throw new Error(`Remote record key mismatch for ${storeName}: expected ${recordId}, received ${derivedId}.`);
+  }
+
+  let record = { ...data };
+  if (SYNC_FILE_STORE_NAMES.includes(storeName)) {
+    const blob = options.blob;
+    if (!(typeof Blob !== "undefined" && blob instanceof Blob)) {
+      throw new TypeError(`Remote file payload is required for ${storeName}/${recordId}.`);
+    }
+    if (Number.isFinite(Number(data.size)) && Number(data.size) !== blob.size) {
+      throw new Error(`Downloaded file size mismatch for ${storeName}/${recordId}.`);
+    }
+    if (options.expectedSha256) {
+      const actual = (await describeSyncFile(storeName, {
+        ...data,
+        [SYNC_STORE_DEFINITIONS[storeName].keyPath]: recordId,
+        blob
+      })).sha256;
+      if (actual !== options.expectedSha256) {
+        throw new Error(`Downloaded file hash mismatch for ${storeName}/${recordId}.`);
+      }
+    }
+    record.blob = blob;
+  } else if (options.blob) {
+    throw new TypeError(`Unexpected downloaded file for non-file store: ${storeName}`);
+  }
+
+  return record;
+}
+
+export function createRemoteTombstone(storeName, recordId, options = {}) {
+  assertSyncableStore(storeName);
+  const timestamp = new Date(options.deletedAt || options.now || Date.now());
+  if (Number.isNaN(timestamp.getTime())) throw new TypeError("Invalid tombstone timestamp.");
+  const revision = Number.isSafeInteger(options.revision) && options.revision > 0
+    ? options.revision
+    : 1;
+  return Object.freeze({
+    store_name: storeName,
+    record_id: String(recordId),
+    data: null,
+    updated_at: timestamp.toISOString(),
+    deleted_at: timestamp.toISOString(),
+    revision
+  });
+}
