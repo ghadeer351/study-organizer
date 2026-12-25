@@ -95,6 +95,7 @@ async function pullRemoteRows(client, ownerId, remoteRows) {
   );
   let applied = 0;
   let skipped = 0;
+  let errors = 0;
 
   for (const row of remoteRows) {
     const key = identity(row.store_name, row.record_id);
@@ -132,6 +133,7 @@ async function pullRemoteRows(client, ownerId, remoteRows) {
       }
       applied += result.applied + result.deleted;
     } catch (error) {
+      errors += 1;
       await setSyncJournalMeta(`pullError:${key}`, {
         message: String(error?.message || error).slice(0, 500),
         occurredAt: new Date().toISOString()
@@ -144,7 +146,7 @@ async function pullRemoteRows(client, ownerId, remoteRows) {
       detail: { applied, deleted: 0 }
     }));
   }
-  return { applied, skipped };
+  return { applied, skipped, errors };
 }
 
 async function processJournalEntry(client, ownerId, entry, remoteByKey) {
@@ -304,6 +306,7 @@ export async function runSyncCycle(client, ownerId, options = {}) {
     acknowledged,
     conflicts,
     retried,
+    pullErrors: pulled.errors + refreshed.errors,
     journal: await getSyncJournalSnapshot(),
     cloudRecords: latestByKey.size
   };
