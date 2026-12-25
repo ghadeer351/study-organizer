@@ -40,9 +40,9 @@ create policy "Users can update their StudyFlow records"
   with check (auth.uid() = owner_id);
 
 drop policy if exists "Users can delete their StudyFlow records" on public.studyflow_records;
-create policy "Users can delete their StudyFlow records"
-  on public.studyflow_records for delete
-  to authenticated using (auth.uid() = owner_id);
+
+revoke all on table public.studyflow_records from anon, authenticated;
+grant select, insert, update on table public.studyflow_records to authenticated;
 
 -- Private bucket: object names must begin with the authenticated user's UUID.
 insert into storage.buckets (id, name, public, file_size_limit)
