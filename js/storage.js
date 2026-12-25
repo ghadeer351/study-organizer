@@ -265,7 +265,7 @@ function transact(storeNames, mode, action, operation) {
     let result;
     try {
       const transactionStores = mode === "readwrite" && !storeNames.includes(SYNC_JOURNAL_STORE)
-        ? [...new Set([...storeNames, SYNC_JOURNAL_STORE, SYNC_JOURNAL_META_STORE])]
+        ? [...new Set([...storeNames, SYNC_JOURNAL_STORE])]
         : storeNames;
       transaction = db.transaction(transactionStores, mode);
       transaction.oncomplete = () => resolve(result);
@@ -290,7 +290,7 @@ function recordSyncChange(transaction, storeName, recordId, operation) {
   }
   transaction.objectStore(SYNC_JOURNAL_STORE).add({
     storeName, recordId: String(recordId), operation,
-    createdAt: new Date().toISOString(), status: "pending", attempts: 0,
+    createdAt: new Date().toISOString(), origin: "local", status: "pending", attempts: 0,
     leaseUntil: null, lastError: null
   });
 }
