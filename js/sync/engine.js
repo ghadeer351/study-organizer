@@ -7,6 +7,7 @@
 
 import {
   applyRemoteSyncBatch,
+  deleteLocalSyncRecord,
   fingerprintSyncData,
   prepareJournalChange,
   readSyncRecord
@@ -299,6 +300,8 @@ export async function resolveSyncConflict(client, ownerId, storeName, recordId, 
     const remote = rows.find((row) => row.store_name === storeName && row.record_id === String(recordId));
     if (remote) {
       await saveRemoteMetadata(remote, remote.deleted_at ? null : await remoteFingerprint(remote));
+    } else {
+      await setSyncJournalMeta(remoteMetaKey(storeName, recordId), null);
     }
     const record = await readSyncRecord(storeName, recordId);
     await enqueueSyncChanges([{
@@ -316,6 +319,8 @@ export async function resolveSyncConflict(client, ownerId, storeName, recordId, 
       }
       await applyRemoteSyncBatch([remote], { files });
       await saveRemoteMetadata(remote, remote.deleted_at ? null : await remoteFingerprint(remote));
+    } else {
+      await deleteLocalSyncRecord(storeName, recordId);
     }
   }
   await setSyncJournalMeta(key, null);
