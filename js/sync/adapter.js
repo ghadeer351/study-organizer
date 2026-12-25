@@ -194,13 +194,9 @@ export async function prepareJournalChange(entry, options = {}) {
     return Object.freeze({
       status: "ready",
       operation: "delete",
-      row: Object.freeze({
-        store_name: entry.storeName,
-        record_id: String(entry.recordId),
-        data: null,
-        updated_at: new Date(entry.createdAt || options.now || Date.now()).toISOString(),
-        deleted_at: new Date(entry.createdAt || options.now || Date.now()).toISOString(),
-        revision: 1
+      row: createRemoteTombstone(entry.storeName, entry.recordId, {
+        deletedAt: entry.createdAt || options.now || Date.now(),
+        revision: options.revision ?? entry.revision
       }),
       file: null,
       fingerprint: null
