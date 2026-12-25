@@ -74,3 +74,63 @@ create policy "Users can delete their StudyFlow files"
 -- Idempotent upgrade for projects where the initial table was already created.
 alter table public.studyflow_records
   add column if not exists file_metadata jsonb;
+
+
+-- Compare-and-swap write: prevents concurrent devices from silently overwriting
+-- a newer cloud revision. A null expected revision means the row must not exist.
+create or replace function public.studyflow_apply_sync_record(
+  p_store_name text,
+  p_record_id text,
+  p_data jsonb,
+  p_file_metadata jsonb,
+  p_updated_at timestamptz,
+  p_deleted_at timestamptz,
+  p_expected_revision bigint
+)
+returns table(applied boolean, revision bigint, current_revision bigint)
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_revision bigint;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+
+  insert into public.studyflow_records as current_record (
+    owner_id, store_name, record_id, data, file_metadata,
+    updated_at, deleted_at, revision
+  )
+  values (
+    auth.uid(), p_store_name, p_record_id, p_data, p_file_metadata,
+    coalesce(p_updated_at, now()), p_deleted_at, 1
+  )
+  on conflict (owner_id, store_name, record_id) do update
+    set data = excluded.data,
+        file_metadata = excluded.file_metadata,
+        updated_at = excluded.updated_at,
+        deleted_at = excluded.deleted_at,
+        revision = current_record.revision + 1
+    where current_record.revision = p_expected_revision
+  returning current_record.revision into v_revision;
+
+  if v_revision is not null then
+    return query select true, v_revision, v_revision;
+    return;
+  end if;
+
+  select r.revision into v_revision
+    from public.studyflow_records r
+   where r.owner_id = auth.uid()
+     and r.store_name = p_store_name
+     and r.record_id = p_record_id;
+
+  return query select false, null::bigint, v_revision;
+end;
+$$;
+
+grant execute on function public.studyflow_apply_sync_record(
+  text, text, jsonb, jsonb, timestamptz, timestamptz, bigint
+) to authenticated;
