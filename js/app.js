@@ -69,6 +69,7 @@ const state = {
   importRootHandle: null,
   importSupported: false,
   importReport: null,
+  theme: "light",
 };
 const pageContent = document.querySelector("#page-content");
 const loadingState = document.querySelector("#loading-state");
@@ -563,6 +564,13 @@ async function refreshStorageReport() {
 function renderSettings() {
   return `<section class="page-view settings-view" id="settings" aria-labelledby="page-title">
     <header class="page-heading"><div><p class="eyebrow">إدارة StudyFlow</p><h1 id="page-title">الإعدادات</h1><p class="page-subtitle">إدارة مجلدات المحاضرات والنسخ الاحتياطية لبياناتك.</p></div><span class="heading-mark" aria-hidden="true">⚙</span></header>
+    <section class="settings-panel theme-settings-panel" aria-labelledby="theme-settings-heading">
+      <div class="settings-panel-heading"><div><p class="eyebrow">المظهر</p><h2 id="theme-settings-heading">الوضع اللوني</h2><p class="section-description">اختر المظهر المناسب لبيئة القراءة.</p></div></div>
+      <div class="theme-settings-actions">
+        <button class="button ${state.theme === "light" ? "button-primary" : "button-secondary"}" type="button" data-action="set-theme" data-theme="light" ${state.theme === "light" ? 'aria-pressed="true"' : 'aria-pressed="false"'}>الوضع الفاتح</button>
+        <button class="button ${state.theme === "dark" ? "button-primary" : "button-secondary"}" type="button" data-action="set-theme" data-theme="dark" ${state.theme === "dark" ? 'aria-pressed="true"' : 'aria-pressed="false"'}>الوضع الداكن</button>
+      </div>
+    </section>
     ${renderFolderImportTools()}
     ${renderDatabaseBackupTools()}
     ${renderStorageTools()}
@@ -801,9 +809,9 @@ function renderApp() {
 async function loadData() {
   await openDatabase();
   await Promise.all([deleteSetting("telegramSyncToken"), deleteSetting("timoWelcomeDismissed")]);
-  let [subjects, lectures, grades, appointments, legacyRecords, attachments, subjectCourseAttachments, importRoot] = await Promise.all([
+  let [subjects, lectures, grades, appointments, legacyRecords, attachments, subjectCourseAttachments, importRoot, savedTheme] = await Promise.all([
     getSubjects(), getLectures(), getGrades(), getAppointments(), getLegacyRecords(),
-    getLectureAttachments(), getSubjectCourseAttachments(), getSetting(IMPORT_ROOT_SETTING_KEY)
+    getLectureAttachments(), getSubjectCourseAttachments(), getSetting(IMPORT_ROOT_SETTING_KEY), getSetting("studyFlowTheme")
   ]);
 
   const sectionDefaultsApplied = await getSetting("studyFlowSectionDefaultsV1Applied");
@@ -837,6 +845,15 @@ async function loadData() {
   state.secondaryAttachmentCounts = await getSecondaryLectureAttachmentCounts();
   state.secondaryAttachments = [];
   state.subjectCourseAttachments = subjectCourseAttachments;
+  state.theme = savedTheme === "dark" ? "dark" : "light";
+  applyTheme(state.theme);
+}
+
+function applyTheme(theme) {
+  const resolved = theme === "dark" ? "dark" : "light";
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.style.colorScheme = resolved;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#0f172a" : "#1e3a8a");
 }
 
 function showNotice(message, isError = false) {
@@ -1820,6 +1837,14 @@ document.addEventListener("click", async (event) => {
   }
   else if (action === "link-import-directory") {
     void linkFolderImport();
+  } else if (action === "set-theme") {
+    const theme = button.dataset.theme === "dark" ? "dark" : "light";
+    state.theme = theme;
+    applyTheme(theme);
+    void setSetting("studyFlowTheme", theme).then(() => {
+      showNotice(theme === "dark" ? "تم تفعيل الوضع الداكن." : "تم تفعيل الوضع الفاتح.");
+      renderApp();
+    }).catch((error) => showNotice(error.message || "تعذّر حفظ المظهر.", true));
   } else if (action === "sync-import-directory") {
     void syncFolderImportStructure();
   } else if (action === "import-directory-files") {
