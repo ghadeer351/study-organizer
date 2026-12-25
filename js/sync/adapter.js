@@ -429,3 +429,45 @@ export async function applyRemoteSyncBatch(rows, options = {}) {
   await done;
   return { applied, deleted };
 }
+
+
+/**
+ * Explicit conflict-resolution path for choosing the cloud copy when the cloud
+ * record is absent. Removes the local row and its queued local mutations in a
+ * single transaction, without generating a new outbound delete.
+ */
+export async function deleteLocalSyncRecord(storeName, recordId) {
+  assertSyncableStore(storeName);
+  if ((typeof recordId !== "string" && typeof recordId !== "number") || String(recordId).length === 0) {
+    throw new TypeError("A valid local sync record identifier is required.");
+  }
+
+  const normalizedId = String(recordId);
+  const db = await openDatabase();
+  const transaction = db.transaction(
+    [storeName, "syncJournal", "syncMetadata"],
+    "readwrite"
+  );
+  const done = new Promise((resolve, reject) => {
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(transaction.error || new Error("Local conflict resolution aborted."));
+    transaction.onerror = () => reject(transaction.error || new Error("Local conflict resolution failed."));
+  });
+
+  transaction.objectStore(storeName).delete(recordId);
+  const journalIndex = transaction.objectStore("syncJournal").index("recordKey");
+  const request = journalIndex.openCursor([storeName, normalizedId]);
+  request.onerror = () => transaction.abort();
+  request.onsuccess = () => {
+    const cursor = request.result;
+    if (!cursor) return;
+    cursor.delete();
+    cursor.continue();
+  };
+
+  const metadata = transaction.objectStore("syncMetadata");
+  metadata.delete(`remote:${storeName}:${normalizedId}`);
+  metadata.delete(`conflict:${storeName}:${normalizedId}`);
+  await done;
+  return true;
+}
