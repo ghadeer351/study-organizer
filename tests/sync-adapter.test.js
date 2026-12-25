@@ -133,3 +133,9 @@ test("fingerprints are deterministic regardless of object key order", async () =
   const second = await fingerprintSyncData({ a: { x: true, y: 1 }, b: 2 });
   assert.equal(first, second);
 });
+
+
+test("tombstones reject empty record identifiers", () => {
+  assert.throws(() => createRemoteTombstone("grades", ""), /record identifier/);
+  assert.throws(() => createRemoteTombstone("settings", "local-setting"), /not eligible/);
+});
