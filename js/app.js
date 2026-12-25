@@ -55,6 +55,7 @@ import {
   signInWithGoogle, signOutStudyFlow
 } from "./sync/auth.js";
 import { getSyncConflicts, resolveSyncConflict, runSyncCycle } from "./sync/engine.js";
+import { getSyncJournalMeta } from "./sync/journal.js";
 
 try {
   localStorage.removeItem("studyFlowTimoChat");
@@ -101,6 +102,7 @@ let remoteRefreshInProgress = false;
 let syncStatusMessage = "المزامنة غير مفعّلة حالياً";
 let syncLastError = "";
 let syncConflicts = [];
+let syncBackupRequired = false;
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -581,12 +583,15 @@ function renderSyncTools() {
   const configured = isStudyFlowSyncConfigured();
   const status = !configured ? "المزامنة السحابية غير مفعّلة"
     : syncLastError ? "تعذّرت المزامنة"
+    : syncBackupRequired ? "يلزم حفظ نسخة احتياطية قبل أول مزامنة"
     : syncSession ? syncStatusMessage : "لم يتم تسجيل الدخول";
   const account = syncSession?.user?.email || "لم يتم ربط حساب Google";
   const controls = !configured
     ? '<button class="button button-secondary" type="button" disabled>تسجيل الدخول عبر Google</button>'
     : syncSession
-      ? '<button class="button button-primary" type="button" data-action="sync-now">مزامنة الآن</button><button class="button button-secondary" type="button" data-action="sync-logout">تسجيل الخروج</button>'
+      ? `${syncBackupRequired
+          ? '<button class="button button-primary" type="button" data-action="sync-first-backup">تنزيل نسخة احتياطية وبدء المزامنة</button>'
+          : '<button class="button button-primary" type="button" data-action="sync-now">مزامنة الآن</button>'}<button class="button button-secondary" type="button" data-action="sync-logout">تسجيل الخروج</button>`
       : '<button class="button button-primary" type="button" data-action="sync-google-login">المتابعة باستخدام Google</button>';
 
   return `<section class="settings-panel sync-settings-panel" aria-labelledby="sync-settings-title">
@@ -598,9 +603,11 @@ function renderSyncTools() {
       <div><strong id="sync-status">${escapeHTML(status)}</strong><small id="sync-account">${escapeHTML(account)}</small></div>
       <div class="sync-actions">${controls}</div>
     </div>
-    <p class="sync-help" id="sync-help">${configured
-      ? "تعمل المزامنة تلقائياً عند الاتصال بالإنترنت وبعد تسجيل الدخول."
-      : "تم تجهيز أساس المزامنة، وسيبقى التخزين المحلي آمناً ومستقلاً حتى إكمال إعداد Supabase وGoogle OAuth في مرحلة التفعيل الأخيرة."}</p>
+    <p class="sync-help" id="sync-help">${syncBackupRequired
+      ? "لحماية بيانات هذا الجهاز، يجب تنزيل نسخة احتياطية كاملة قبل أول رفع أو تنزيل من السحابة. لن تبدأ المزامنة قبل إتمام هذه الخطوة."
+      : configured
+        ? "تعمل المزامنة تلقائياً عند الاتصال بالإنترنت وبعد تسجيل الدخول."
+        : "تم تجهيز أساس المزامنة، وسيبقى التخزين المحلي آمناً ومستقلاً حتى إكمال إعداد Supabase وGoogle OAuth في مرحلة التفعيل الأخيرة."}</p>
     <div class="sync-conflicts" id="sync-conflicts" aria-live="polite"></div>
   </section>`;
 }
@@ -637,7 +644,7 @@ async function refreshSyncConflicts() {
 }
 
 async function runAutomaticSync() {
-  if (!isStudyFlowSyncConfigured() || !syncClient || !syncSession) return;
+  if (!isStudyFlowSyncConfigured() || !syncClient || !syncSession || syncBackupRequired) return;
   if (syncBusy) { syncQueued = true; return; }
   syncBusy = true;
   syncLastError = "";
@@ -666,24 +673,40 @@ async function initializeCloudSync() {
   try {
     syncClient = await getStudyFlowSupabaseClient(STUDYFLOW_SYNC_CONFIG);
     syncSession = await getStudyFlowSession(syncClient);
+    const initialBootstrap = syncSession ? await getSyncJournalMeta("syncBootstrapV1") : null;
+    syncBackupRequired = Boolean(syncSession && (
+      !initialBootstrap?.completedAt || initialBootstrap.accountId !== syncSession.user.id
+    ));
+    if (syncBackupRequired) syncStatusMessage = "بانتظار تنزيل النسخة الاحتياطية الأولى";
     renderApp();
     if (syncUnsubscribe) syncUnsubscribe();
     syncUnsubscribe = onStudyFlowAuthStateChange(syncClient, (_event, session) => {
       syncSession = session;
-      renderApp();
-      updateSyncPanel();
+      if (syncPollTimer) window.clearInterval(syncPollTimer);
+      syncPollTimer = null;
       if (session) {
-        if (syncPollTimer) window.clearInterval(syncPollTimer);
-        syncPollTimer = window.setInterval(() => void runAutomaticSync(), 60_000);
-        void runAutomaticSync();
+        void (async () => {
+          const bootstrap = await getSyncJournalMeta("syncBootstrapV1");
+          syncBackupRequired = !bootstrap?.completedAt || bootstrap.accountId !== session.user.id;
+          if (syncBackupRequired) {
+            syncStatusMessage = "بانتظار تنزيل النسخة الاحتياطية الأولى";
+          } else {
+            syncPollTimer = window.setInterval(() => void runAutomaticSync(), 60_000);
+            await refreshSyncConflicts();
+            await runAutomaticSync();
+          }
+          renderApp();
+        })().catch((error) => {
+          syncLastError = error.message || "تعذّر تهيئة جلسة المزامنة.";
+          renderApp();
+        });
       } else {
-        if (syncPollTimer) window.clearInterval(syncPollTimer);
-        syncPollTimer = null;
+        syncBackupRequired = false;
         syncStatusMessage = "تم تسجيل الخروج؛ بياناتك المحلية لم تتغير";
-        updateSyncPanel();
+        renderApp();
       }
     });
-    if (syncSession) {
+    if (syncSession && !syncBackupRequired) {
       if (syncPollTimer) window.clearInterval(syncPollTimer);
       syncPollTimer = window.setInterval(() => void runAutomaticSync(), 60_000);
       await refreshSyncConflicts();
@@ -696,7 +719,7 @@ async function initializeCloudSync() {
 }
 
 function scheduleAutomaticSync() {
-  if (!syncSession || !isStudyFlowSyncConfigured()) return;
+  if (!syncSession || syncBackupRequired || !isStudyFlowSyncConfigured()) return;
   window.clearTimeout(syncDebounceTimer);
   syncDebounceTimer = window.setTimeout(() => void runAutomaticSync(), 900);
 }
@@ -1629,8 +1652,10 @@ async function downloadDatabaseBackup() {
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     showNotice(`تم تجهيز النسخة الاحتياطية وتنزيلها بنجاح (${(file.size / (1024 * 1024)).toFixed(1)} MB). احتفظ بها في مكان آمن خارج مجلد المشروع.`);
+    return true;
   } catch (error) {
     showNotice(error.message || "تعذّر إنشاء النسخة الاحتياطية.", true);
+    return false;
   } finally {
     backupOperationInProgress = false;
   }
@@ -1961,7 +1986,18 @@ document.addEventListener("click", async (event) => {
   if (action === "edit-lecture" || action === "delete-lecture" || action === "open-lecture-file" || action === "download-lecture-file") {
     button.closest(".lecture-menu")?.removeAttribute("open");
   }
-  if (action === "sync-google-login") {
+  if (action === "sync-first-backup") {
+    const downloaded = await downloadDatabaseBackup();
+    if (!downloaded) {
+      syncBackupRequired = true;
+      renderApp();
+      return;
+    }
+    syncBackupRequired = false;
+    syncStatusMessage = "تم تنزيل النسخة الاحتياطية؛ جارٍ بدء المزامنة الأولى…";
+    renderApp();
+    await runAutomaticSync();
+  } else if (action === "sync-google-login") {
     try {
       if (!syncClient) syncClient = await getStudyFlowSupabaseClient(STUDYFLOW_SYNC_CONFIG);
       await signInWithGoogle(syncClient, globalThis.location.href);
