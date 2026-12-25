@@ -11,7 +11,7 @@ The existing `StudyFlowDB` version 10 stores remain unchanged. Version 11 is an 
 - `syncJournal`: durable queue of record keys and upsert/delete operations.
 - `syncMetadata`: small sync bootstrap/checkpoint metadata.
 
-No existing object store, key path, record, or attachment is deleted or rewritten by this upgrade.
+No existing object store, key path, record, or attachment is deleted or rewritten by this upgrade. Backup and restore support includes version 11 and both new metadata stores; restoring a version 8–10 backup clears the newer journal metadata so the next reconciliation can inventory the restored records.
 
 ## Atomic mutation journal
 
@@ -24,6 +24,10 @@ Covered operations include subjects and their generated appointments; lectures a
 ## Local-only data
 
 The `settings` store is intentionally excluded from sync. It may contain browser-specific values such as file-system directory handles and local preferences. The sync manifest retains the store inventory for auditing, but `settings` is marked non-syncable and rejected by the journal API.
+
+## Legacy-record reconciliation
+
+Before the first cloud bootstrap, call `reconcileExistingRecords()` once. It scans primary keys across all syncable stores using key cursors (so it does not deserialize PDF/Blob payloads), checks the compound journal index, and appends an upsert pointer only when that record has no journal entry. The scan, generated entries, and completion marker are committed in one IndexedDB readwrite transaction. If the transaction aborts, neither the generated entries nor the completion marker are committed; a later run safely retries. The marker makes subsequent calls no-ops, preventing acknowledged records from being re-enqueued on every startup.
 
 ## Journal lifecycle
 
