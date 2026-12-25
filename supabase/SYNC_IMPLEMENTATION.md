@@ -2,7 +2,7 @@
 
 ## Current state
 
-The application remains local-first and continues to use IndexedDB as its only active data store. The sync foundation and journal are not connected to Supabase, make no network requests, and do not enable sync.
+The application remains local-first and continues to use IndexedDB as its active data store. The sync modules, coordinator, OAuth wrapper, and settings controls are implemented, but cloud sync remains disabled by default. No authentication or network requests occur until the final activation configuration is supplied and the feature flag is enabled.
 
 ## IndexedDB inventory
 
@@ -29,7 +29,7 @@ The `settings` store is intentionally excluded from sync. It may contain browser
 
 `js/sync/adapter.js` reads one local record by its actual IndexedDB key path and converts it into the `studyflow_records` column shape (`store_name`, `record_id`, `data`, `updated_at`, `deleted_at`, `revision`). It converts dates to ISO strings, rejects unsupported/cyclic values and nested binary data, and computes a deterministic SHA-256 fingerprint. The three file stores keep their Blob separate from the JSON row; cloud rows carry a separate `file_metadata` column, and the adapter returns a file descriptor with size, MIME type, name, and SHA-256 for private Storage upload. Restoring a file record requires the downloaded Blob and validates both size and optional SHA-256 before returning a record suitable for IndexedDB. Tombstones use `data: null` and `deleted_at`; missing records for stale upsert entries are reported as stale rather than being misinterpreted as deletes. `prepareRemoteSyncBatch()` validates an entire incoming batch and all required file bytes before any write begins. `applyRemoteSyncBatch()` then applies the prepared batch in one IndexedDB transaction, records remote revision metadata separately, and refuses to overwrite a record with a pending or leased local journal entry. Remote writes do not create local journal entries, preventing sync echo loops.
 
-`js/sync/transport.js` contains authenticated-client transport primitives for deterministic per-user private object paths, upload/download hash checks, paginated account-scoped reads, and RPC-based cloud writes. The SQL migration adds `studyflow_apply_sync_record`, a compare-and-swap function that increments cloud revisions only when the caller's expected revision still matches. These modules are not connected to application startup and no network request occurs unless a caller explicitly invokes them.
+`js/sync/transport.js` contains authenticated-client transport primitives for deterministic per-user private object paths, upload/download hash checks, paginated account-scoped reads, and RPC-based cloud writes. The SQL migration adds `studyflow_apply_sync_record`, a compare-and-swap function that increments cloud revisions only when the caller's expected revision still matches. `js/sync/engine.js` coordinates reconciliation, remote pulls, journal draining, tombstones, conflict detection, and explicit keep-local/use-cloud resolution. Conflicts are retained in sync metadata and are never silently overwritten. A local account-binding marker prevents the same browser database from being uploaded to a different signed-in account. `js/sync/auth.js` provides lazy Google OAuth setup, and the settings UI includes sign-in, sync status, conflict decisions, and local sign-out. Local changes, network restoration, tab visibility, and a 60-second foreground poll trigger automatic sync.
 
 ## Legacy-record reconciliation
 
@@ -57,7 +57,6 @@ Before the first cloud bootstrap, call `reconcileExistingRecords()` once. It sca
 1. Implement Supabase Auth and a per-user transport adapter.
 2. Implement private file upload/download with SHA-256 verification and deterministic per-user object paths.
 3. Implement bootstrap, bidirectional sync, tombstone application, revision increments, and conflict review.
-4. Connect Google OAuth to an authenticated Supabase client without embedding secrets in the repository.
-5. Implement the sync coordinator: laptop-first bootstrap, journal draining, remote paging, conflict classification, tombstone propagation, and metadata checkpoints.
-6. Add account/session UI and sync status/error visibility.
-7. Add browser-level IndexedDB transaction tests and complete a backed-up laptop-first bootstrap before enabling sync.
+4. Complete the final Supabase activation: add the publishable key outside source control, run the SQL migration, and configure Google OAuth redirect URLs and provider credentials in the Supabase dashboard.
+5. Run browser-level IndexedDB transaction tests, take a fresh backup on the laptop, and perform the first laptop-to-cloud bootstrap.
+6. Verify a second device can sign in to the same account, download records and files, and sync changes in both directions before turning the feature flag on for normal use.
