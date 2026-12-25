@@ -109,7 +109,7 @@ begin
       coalesce(p_updated_at, now()), p_deleted_at, 1
     )
     on conflict (owner_id, store_name, record_id) do nothing
-    returning public.studyflow_records.revision into v_revision;
+    returning revision into v_revision;
   else
     update public.studyflow_records as current_record
        set data = p_data,
@@ -138,6 +138,10 @@ begin
   return query select false, null::bigint, v_revision;
 end;
 $$;
+
+revoke all on function public.studyflow_apply_sync_record(
+  text, text, jsonb, jsonb, timestamptz, timestamptz, bigint
+) from public, anon;
 
 grant execute on function public.studyflow_apply_sync_record(
   text, text, jsonb, jsonb, timestamptz, timestamptz, bigint
