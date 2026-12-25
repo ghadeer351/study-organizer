@@ -12,7 +12,7 @@ export const SYNC_STORE_DEFINITIONS = Object.freeze({
   attachments: Object.freeze({ keyPath: "lectureId", files: true }),
   subjectCourseAttachments: Object.freeze({ keyPath: "subjectId", files: false }),
   subjectCourseFiles: Object.freeze({ keyPath: "id", files: true }),
-  settings: Object.freeze({ keyPath: "id", files: false }),
+  settings: Object.freeze({ keyPath: "id", files: false, syncable: false }),
   legacyRecords: Object.freeze({ keyPath: "id", files: false }),
   appointments: Object.freeze({ keyPath: "id", files: false }),
   lectureContents: Object.freeze({ keyPath: "lectureId", files: false }),
@@ -20,6 +20,9 @@ export const SYNC_STORE_DEFINITIONS = Object.freeze({
 });
 
 export const SYNC_STORE_NAMES = Object.freeze(Object.keys(SYNC_STORE_DEFINITIONS));
+export const SYNCABLE_STORE_NAMES = Object.freeze(
+  SYNC_STORE_NAMES.filter((name) => SYNC_STORE_DEFINITIONS[name].syncable !== false)
+);
 export const SYNC_FILE_STORE_NAMES = Object.freeze(
   SYNC_STORE_NAMES.filter((name) => SYNC_STORE_DEFINITIONS[name].files)
 );
