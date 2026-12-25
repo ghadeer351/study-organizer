@@ -149,6 +149,13 @@ export async function prepareSyncRecord(storeName, record, options = {}) {
       store_name: storeName,
       record_id: separated.recordId,
       data,
+      file_metadata: file ? {
+        file_name: file.fileName,
+        mime_type: file.mimeType,
+        size: file.size,
+        sha256: file.sha256,
+        storage_path: null
+      } : null,
       updated_at: updatedAtDate.toISOString(),
       deleted_at: null,
       revision
@@ -261,13 +268,14 @@ export async function restoreSyncRecord(row, options = {}) {
     if (Number.isFinite(Number(data.size)) && Number(data.size) !== blob.size) {
       throw new Error(`Downloaded file size mismatch for ${storeName}/${recordId}.`);
     }
-    if (options.expectedSha256) {
+    const expectedSha256 = options.expectedSha256 || row.file_metadata?.sha256;
+    if (expectedSha256) {
       const actual = (await describeSyncFile(storeName, {
         ...data,
         [SYNC_STORE_DEFINITIONS[storeName].keyPath]: recordId,
         blob
       })).sha256;
-      if (actual !== options.expectedSha256) {
+      if (actual !== expectedSha256) {
         throw new Error(`Downloaded file hash mismatch for ${storeName}/${recordId}.`);
       }
     }
@@ -344,7 +352,7 @@ export async function prepareRemoteSyncBatch(rows, options = {}) {
     }
 
     const blob = options.files?.[identity] || null;
-    const record = await restoreSyncRecord(row, { blob, expectedSha256: options.fileHashes?.[identity] });
+    const record = await restoreSyncRecord(row, { blob, expectedSha256: options.fileHashes?.[identity] || row.file_metadata?.sha256 });
     const file = blob ? await describeSyncFile(storeName, {
       ...record,
       [SYNC_STORE_DEFINITIONS[storeName].keyPath]: recordId,
