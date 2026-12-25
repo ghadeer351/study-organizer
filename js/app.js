@@ -1031,6 +1031,12 @@ async function refreshPdfExportSummaries(subjectId) {
   }
 }
 
+window.addEventListener("online", scheduleAutomaticSync);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") scheduleAutomaticSync();
+});
+window.addEventListener("studyflow:local-change", scheduleAutomaticSync);
+
 async function startApplication() {
   loadingState.hidden = false;
   errorState.hidden = true;
@@ -1040,6 +1046,7 @@ async function startApplication() {
     loadingState.hidden = true;
     appContent.hidden = false;
     renderApp();
+    void initializeCloudSync();
   } catch (error) {
     loadingState.hidden = true;
     document.querySelector("#startup-error-message").textContent = error.message || "تعذّر تحميل البيانات من قاعدة البيانات المحلية.";
@@ -1925,7 +1932,36 @@ document.addEventListener("click", async (event) => {
   if (action === "edit-lecture" || action === "delete-lecture" || action === "open-lecture-file" || action === "download-lecture-file") {
     button.closest(".lecture-menu")?.removeAttribute("open");
   }
-  if (action === "set-exam-outcome") {
+  if (action === "sync-google-login") {
+    try {
+      if (!syncClient) syncClient = await getStudyFlowSupabaseClient(STUDYFLOW_SYNC_CONFIG);
+      await signInWithGoogle(syncClient, globalThis.location.href);
+    } catch (error) {
+      showNotice(error.message || "تعذّر بدء تسجيل الدخول عبر Google.", true);
+    }
+  } else if (action === "sync-now") {
+    await runAutomaticSync();
+    showNotice(syncLastError || "تم تحديث حالة المزامنة.");
+  } else if (action === "sync-logout") {
+    try {
+      await signOutStudyFlow(syncClient);
+      syncSession = null;
+      syncStatusMessage = "تم تسجيل الخروج؛ بياناتك المحلية لم تتغير";
+      updateSyncPanel();
+      renderApp();
+    } catch (error) {
+      showNotice(error.message || "تعذّر تسجيل الخروج.", true);
+    }
+  } else if (action === "resolve-sync-conflict") {
+    try {
+      await resolveSyncConflict(syncClient, syncSession.user.id, button.dataset.store, id, button.dataset.choice);
+      await refreshSyncConflicts();
+      await runAutomaticSync();
+      showNotice("تم تطبيق قرار التعارض.");
+    } catch (error) {
+      showNotice(error.message || "تعذّر حل التعارض.", true);
+    }
+  } else if (action === "set-exam-outcome") {
     if (mutationInProgress) return;
     const appointment = getRecord("appointment", id);
     const selectedOutcome = button.dataset.status;
