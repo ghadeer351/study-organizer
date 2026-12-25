@@ -25,6 +25,12 @@ Covered operations include subjects and their generated appointments; lectures a
 
 The `settings` store is intentionally excluded from sync. It may contain browser-specific values such as file-system directory handles and local preferences. The sync manifest retains the store inventory for auditing, but `settings` is marked non-syncable and rejected by the journal API.
 
+## Data adapter
+
+`js/sync/adapter.js` reads one local record by its actual IndexedDB key path and converts it into the `studyflow_records` column shape (`store_name`, `record_id`, `data`, `updated_at`, `deleted_at`, `revision`). It converts dates to ISO strings, rejects unsupported/cyclic values and nested binary data, and computes a deterministic SHA-256 fingerprint. The three file stores keep their Blob separate from the JSON row; the adapter returns a file descriptor with size, MIME type, name, and SHA-256 for a future private Storage upload. Restoring a file record requires the downloaded Blob and validates both size and optional SHA-256 before returning a record suitable for IndexedDB. Tombstones use `data: null` and `deleted_at`; missing records for stale upsert entries are reported as stale rather than being misinterpreted as deletes.
+
+The adapter is local-only: it performs no network requests and does not apply remote records to IndexedDB.
+
 ## Legacy-record reconciliation
 
 Before the first cloud bootstrap, call `reconcileExistingRecords()` once. It scans primary keys across all syncable stores using key cursors (so it does not deserialize PDF/Blob payloads), checks the compound journal index, and appends an upsert pointer only when that record has no journal entry. The scan, generated entries, and completion marker are committed in one IndexedDB readwrite transaction. If the transaction aborts, neither the generated entries nor the completion marker are committed; a later run safely retries. The marker makes subsequent calls no-ops, preventing acknowledged records from being re-enqueued on every startup.
@@ -49,7 +55,7 @@ Before the first cloud bootstrap, call `reconcileExistingRecords()` once. It sca
 ## Remaining implementation
 
 1. Add reconciliation and migration handling for existing records that predate the journal.
-2. Implement Supabase Auth and a per-user data adapter.
+2. Implement Supabase Auth and a per-user transport adapter.
 3. Implement private file upload/download with SHA-256 verification.
 4. Implement bootstrap, bidirectional sync, tombstones, and conflict review.
 5. Add sync status UI and run browser-level tests before enabling it.
