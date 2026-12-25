@@ -811,7 +811,7 @@ async function loadData() {
   await Promise.all([deleteSetting("telegramSyncToken"), deleteSetting("timoWelcomeDismissed")]);
   let [subjects, lectures, grades, appointments, legacyRecords, attachments, subjectCourseAttachments, importRoot, savedTheme] = await Promise.all([
     getSubjects(), getLectures(), getGrades(), getAppointments(), getLegacyRecords(),
-    getLectureAttachments(), getSubjectCourseAttachments(), getSetting(IMPORT_ROOT_SETTING_KEY), getSetting("studyFlowTheme")
+    getLectureAttachments(), getSubjectCourseAttachments(), getSetting(IMPORT_ROOT_SETTING_KEY), getSetting("studyFlowTheme").catch(() => undefined)
   ]);
 
   const sectionDefaultsApplied = await getSetting("studyFlowSectionDefaultsV1Applied");
