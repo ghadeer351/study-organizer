@@ -663,9 +663,11 @@ async function initializeCloudSync() {
   try {
     syncClient = await getStudyFlowSupabaseClient(STUDYFLOW_SYNC_CONFIG);
     syncSession = await getStudyFlowSession(syncClient);
+    renderApp();
     if (syncUnsubscribe) syncUnsubscribe();
     syncUnsubscribe = onStudyFlowAuthStateChange(syncClient, (_event, session) => {
       syncSession = session;
+      renderApp();
       updateSyncPanel();
       if (session) void runAutomaticSync();
       else {
