@@ -268,7 +268,13 @@ function transact(storeNames, mode, action, operation) {
         ? [...new Set([...storeNames, SYNC_JOURNAL_STORE])]
         : storeNames;
       transaction = db.transaction(transactionStores, mode);
-      transaction.oncomplete = () => resolve(result);
+      transaction.oncomplete = () => {
+        resolve(result);
+        if (mode === "readwrite" && typeof globalThis.dispatchEvent === "function"
+          && typeof globalThis.CustomEvent === "function") {
+          globalThis.dispatchEvent(new CustomEvent("studyflow:local-change"));
+        }
+      };
       transaction.onabort = () => reject(storageError(action, transaction.error));
       transaction.onerror = () => reject(storageError(action, transaction.error));
       operation(transaction, (value) => { result = value; });
