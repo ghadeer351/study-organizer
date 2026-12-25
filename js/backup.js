@@ -1,6 +1,6 @@
 const BACKUP_FORMAT = "studyflow-database-backup";
 const BACKUP_FORMAT_VERSION = 1;
-const STORE_NAMES_BY_VERSION = {
+export const BACKUP_STORE_NAMES_BY_VERSION = {
   8: [
     "subjects",
     "lectures",
@@ -181,7 +181,7 @@ export async function restoreDatabaseBackup(backup) {
     throw new Error("هذه النسخة الاحتياطية لا تخص قاعدة بيانات StudyFlow الحالية.");
   }
   if (!Number.isInteger(backup.databaseVersion) || backup.databaseVersion > db.version
-    || !STORE_NAMES_BY_VERSION[backup.databaseVersion]) {
+    || !BACKUP_STORE_NAMES_BY_VERSION[backup.databaseVersion]) {
     throw new Error("إصدار قاعدة البيانات داخل النسخة الاحتياطية غير متوافق مع هذا التطبيق.");
   }
   if (!backup.stores || typeof backup.stores !== "object" || Array.isArray(backup.stores)) {
