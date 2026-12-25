@@ -1,35 +1,42 @@
 # StudyFlow cloud sync activation
 
-This repository is intentionally safe to run without cloud sync. Do not enable
-`STUDYFLOW_SYNC_CONFIG.enabled` until every item below is complete.
+Cloud sync remains disabled until Google OAuth is configured and the release
+checks below have passed. Local IndexedDB remains the source of truth until
+the user explicitly starts the first sync after downloading a backup.
 
-## Supabase project
+## Supabase project — completed
 
-- Project URL is configured in `js/sync/config.js`.
-- Run `supabase/schema.sql` once in the Supabase SQL Editor.
-- Confirm the `studyflow_records` table exists and RLS is enabled.
-- Confirm the private `studyflow-files` bucket exists with a 50 MB limit.
-- Confirm the `studyflow_apply_sync_record` RPC is available to authenticated users.
+- Project: `studyflow` (`soktzjmatwsuzdlbmlba`), region `eu-west-1`.
+- Applied migration: `complete_studyflow_sync_schema`.
+- Applied migration: `remove_unused_sync_delete_policy`.
+- `public.studyflow_records` exists, has RLS enabled, and includes
+  `file_metadata`.
+- `studyflow-files` bucket exists, is private, and has a 50 MB limit.
+- `studyflow_apply_sync_record` RPC exists and is granted to authenticated users.
+- RLS checks owner identity for rows and per-user folder paths for files.
+- Anonymous table access and direct table deletes are not granted.
+- Supabase warning-level advisor checks are clear after removing the unused
+  delete policy.
 
-## Google OAuth
+## Google OAuth — still required
 
 - Enable Google as an Auth provider in Supabase.
 - Create or select a Google OAuth client in Google Cloud Console.
-- Add the Supabase callback URL shown by the Auth provider settings to the
-  Google OAuth client's authorized redirect URIs.
-- Configure the app's GitHub Pages URL as a Supabase Site URL / allowed redirect.
-- Add any local development URL only if local browser testing is required.
+- Add this callback URI to the Google OAuth client's authorized redirect URIs:
+  `https://soktzjmatwsuzdlbmlba.supabase.co/auth/v1/callback`.
+- Configure this app URL as the Supabase Site URL and allowed redirect:
+  `https://ghadeer351.github.io/study-organizer/`.
 - Keep the Google OAuth client secret in Supabase Auth provider settings only;
   never place it in this repository or browser code.
 
 ## Browser client
 
-- Copy the Supabase publishable key (never a service-role or secret key) into
-  `STUDYFLOW_SYNC_CONFIG.publishableKey`.
-- Set `STUDYFLOW_SYNC_CONFIG.enabled` to `true` only after schema and OAuth
-  configuration have been verified.
-- Keep the SDK lazy-loaded from the explicit auth flow; no cloud requests should
-  occur before a user has signed in.
+- Supabase project URL and its public publishable key are configured in
+  `js/sync/config.js`.
+- `STUDYFLOW_SYNC_CONFIG.enabled` deliberately remains `false` until Google
+  OAuth is confirmed working.
+- The Supabase SDK remains lazy-loaded from the explicit sign-in flow; no
+  cloud requests should occur before a user signs in.
 
 ## First-device safety test
 
@@ -49,6 +56,6 @@ This repository is intentionally safe to run without cloud sync. Do not enable
 
 ## Release boundary
 
-Cloud activation, Google provider secrets, and real two-device validation are
-external setup steps. Do not merge this branch into `main` or publish it until
-the tests above pass.
+Do not merge this branch into `main` or publish it until Google OAuth is
+configured and the first-device, second-device, attachment, deletion, and
+conflict tests above pass.
