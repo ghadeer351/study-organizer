@@ -16,6 +16,105 @@ export const SYNC_JOURNAL_STORE = "syncJournal";
 export const SYNC_JOURNAL_META_STORE = "syncMetadata";
 export const DEFAULT_LEASE_MS = 60_000;
 
+export const RECONCILIATION_META_KEY = "initialReconciliationV1";
+
+/**
+ * Creates a lightweight upsert pointer for a pre-journal record.
+ * The record payload and any Blob remain in their original object store.
+ */
+export function createReconciliationEntry(storeName, recordId, now = new Date().toISOString()) {
+  const normalized = normalizeJournalChange({
+    storeName,
+    recordId,
+    operation: "upsert",
+    origin: "local"
+  }, now);
+  return {
+    ...normalized,
+    status: "pending",
+    attempts: 0,
+    leaseUntil: null,
+    lastError: null
+  };
+}
+
+/**
+ * One-time, atomic inventory of records created before the journal existed.
+ * All syncable stores, the journal, and the marker participate in one
+ * readwrite transaction. A concurrent local mutation is serialized against
+ * this transaction and writes its own journal entry atomically.
+ *
+ * Key cursors are used so file Blob payloads are not read into JavaScript.
+ */
+export async function reconcileExistingRecords(options = {}) {
+  const now = options.now || new Date().toISOString();
+  const db = await openDatabase();
+  const transaction = db.transaction(
+    [...SYNCABLE_STORE_NAMES, SYNC_JOURNAL_STORE, SYNC_JOURNAL_META_STORE],
+    "readwrite"
+  );
+  const done = transactionDone(transaction);
+  const metadata = transaction.objectStore(SYNC_JOURNAL_META_STORE);
+  const markerRequest = metadata.get(RECONCILIATION_META_KEY);
+  let result = { status: "skipped", scannedStores: 0, enqueuedRecords: 0 };
+
+  markerRequest.onerror = () => transaction.abort();
+  markerRequest.onsuccess = () => {
+    if (markerRequest.result?.value?.completedAt) return;
+
+    const journalStore = transaction.objectStore(SYNC_JOURNAL_STORE);
+    const journalIndex = journalStore.index("recordKey");
+    let remainingStores = SYNCABLE_STORE_NAMES.length;
+    let enqueuedRecords = 0;
+
+    const finishStore = () => {
+      remainingStores -= 1;
+      if (remainingStores !== 0) return;
+
+      metadata.put({
+        key: RECONCILIATION_META_KEY,
+        value: {
+          completedAt: now,
+          scannedStores: SYNCABLE_STORE_NAMES.length,
+          enqueuedRecords
+        },
+        updatedAt: now
+      });
+      result = {
+        status: "completed",
+        scannedStores: SYNCABLE_STORE_NAMES.length,
+        enqueuedRecords
+      };
+    };
+
+    for (const storeName of SYNCABLE_STORE_NAMES) {
+      const cursorRequest = transaction.objectStore(storeName).openKeyCursor();
+      cursorRequest.onerror = () => transaction.abort();
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor) {
+          finishStore();
+          return;
+        }
+
+        const recordId = String(cursor.primaryKey);
+        const existingEntryRequest = journalIndex.get([storeName, recordId]);
+        existingEntryRequest.onerror = () => transaction.abort();
+        existingEntryRequest.onsuccess = () => {
+          if (!existingEntryRequest.result) {
+            journalStore.add(createReconciliationEntry(storeName, recordId, now));
+            enqueuedRecords += 1;
+          }
+          cursor.continue();
+        };
+      };
+    }
+  };
+
+  await done;
+  return result;
+}
+
 export function normalizeJournalChange(change, now = new Date().toISOString()) {
   const storeName = change?.storeName;
   if (!SYNCABLE_STORE_NAMES.includes(storeName)) {
