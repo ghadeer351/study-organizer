@@ -1,5 +1,7 @@
 const DATABASE_NAME = "StudyFlowDB";
-const DATABASE_VERSION = 10;
+const DATABASE_VERSION = 11;
+const SYNC_JOURNAL_STORE = "syncJournal";
+const SYNC_JOURNAL_META_STORE = "syncMetadata";
 
 const STORES = {
   subjects: "subjects",
@@ -217,7 +219,14 @@ export function openDatabase() {
       if (event.oldVersion < 6) migrateInProgressLectures(lectures, transaction);
       if (event.oldVersion < 7) migrateAppointments(transaction.objectStore(STORES.subjects), appointments, transaction);
       if (event.oldVersion < 8) migrateCourseFiles(transaction.objectStore(STORES.subjectCourseAttachments), subjectCourseFiles, transaction);
-      // Version 10 adds an independent store; existing primary attachments are untouched.
+      if (event.oldVersion < 11) {
+        const journal = createStore(db, transaction, SYNC_JOURNAL_STORE, { keyPath: "sequence", autoIncrement: true });
+        createIndex(journal, "status", "status");
+        createIndex(journal, "createdAt", "createdAt");
+        createIndex(journal, "recordKey", ["storeName", "recordId"]);
+        createStore(db, transaction, SYNC_JOURNAL_META_STORE, { keyPath: "key" });
+      }
+      // Version 11 adds only independent sync metadata stores; existing records are untouched.
     };
 
     request.onblocked = () => {
@@ -255,7 +264,10 @@ function transact(storeNames, mode, action, operation) {
     let transaction;
     let result;
     try {
-      transaction = db.transaction(storeNames, mode);
+      const transactionStores = mode === "readwrite" && !storeNames.includes(SYNC_JOURNAL_STORE)
+        ? [...new Set([...storeNames, SYNC_JOURNAL_STORE, SYNC_JOURNAL_META_STORE])]
+        : storeNames;
+      transaction = db.transaction(transactionStores, mode);
       transaction.oncomplete = () => resolve(result);
       transaction.onabort = () => reject(storageError(action, transaction.error));
       transaction.onerror = () => reject(storageError(action, transaction.error));
@@ -267,6 +279,20 @@ function transact(storeNames, mode, action, operation) {
       reject(storageError(action, error));
     }
   }));
+}
+
+function recordSyncChange(transaction, storeName, recordId, operation) {
+  // Device-local settings (including browser handles and local preferences) never leave this device.
+  if (storeName === STORES.settings) return;
+  if (!Object.hasOwn(STORES, storeName)) throw new TypeError(`Unsupported sync store: ${storeName}`);
+  if ((typeof recordId !== "string" && typeof recordId !== "number") || String(recordId).length === 0) {
+    throw new TypeError("A sync journal entry requires a valid record key.");
+  }
+  transaction.objectStore(SYNC_JOURNAL_STORE).add({
+    storeName, recordId: String(recordId), operation,
+    createdAt: new Date().toISOString(), status: "pending", attempts: 0,
+    leaseUntil: null, lastError: null
+  });
 }
 
 function getAll(storeName, indexName, key) {
@@ -290,7 +316,10 @@ function add(storeName, record, action) {
   }
   return transact([storeName], "readwrite", action, (transaction, setResult) => {
     const request = transaction.objectStore(storeName).add(record);
-    request.onsuccess = () => setResult(request.result);
+    request.onsuccess = () => {
+      recordSyncChange(transaction, storeName, record.id, "upsert");
+      setResult(request.result);
+    };
   });
 }
 
@@ -307,7 +336,10 @@ function update(storeName, record, action) {
         return;
       }
       const request = store.put(record);
-      request.onsuccess = () => setResult(request.result);
+      request.onsuccess = () => {
+        recordSyncChange(transaction, storeName, record.id, "upsert");
+        setResult(request.result);
+      };
     };
   });
 }
@@ -318,6 +350,7 @@ function remove(storeName, id, action) {
   }
   return transact([storeName], "readwrite", action, (transaction) => {
     transaction.objectStore(storeName).delete(id);
+    recordSyncChange(transaction, storeName, id, "delete");
   });
 }
 
@@ -339,8 +372,10 @@ export function addSubject(record) {
   }
   return transact([STORES.subjects, STORES.appointments], "readwrite", "تعذّرت إضافة المادة ومواعيدها.", (transaction, setResult) => {
     transaction.objectStore(STORES.subjects).add(record);
+    recordSyncChange(transaction, STORES.subjects, record.id, "upsert");
     for (const appointment of defaultAppointments(record.id)) {
       transaction.objectStore(STORES.appointments).add(appointment);
+      recordSyncChange(transaction, STORES.appointments, appointment.id, "upsert");
     }
     setResult(record.id);
   });
@@ -361,21 +396,35 @@ export function deleteSubject(id) {
         cursorRequest.onsuccess = () => {
           if (cursorRequest.result) {
             if (storeName === STORES.lectures) {
-              transaction.objectStore(STORES.attachments).delete(cursorRequest.result.value.id);
-              transaction.objectStore(STORES.lectureContents).delete(cursorRequest.result.value.id);
+              const lectureId = cursorRequest.result.value.id;
+              transaction.objectStore(STORES.attachments).delete(lectureId);
+              recordSyncChange(transaction, STORES.attachments, lectureId, "delete");
+              transaction.objectStore(STORES.lectureContents).delete(lectureId);
+              recordSyncChange(transaction, STORES.lectureContents, lectureId, "delete");
               const secondaryCursor = transaction.objectStore(STORES.secondaryAttachments).index("lectureId").openCursor(cursorRequest.result.value.id);
-              secondaryCursor.onsuccess = () => { if (secondaryCursor.result) { secondaryCursor.result.delete(); secondaryCursor.result.continue(); } };
+              secondaryCursor.onerror = () => transaction.abort();
+              secondaryCursor.onsuccess = () => {
+                if (secondaryCursor.result) {
+                  recordSyncChange(transaction, STORES.secondaryAttachments, secondaryCursor.result.value.id, "delete");
+                  secondaryCursor.result.delete();
+                  secondaryCursor.result.continue();
+                }
+              };
             }
+            recordSyncChange(transaction, storeName, cursorRequest.result.value.id, "delete");
             cursorRequest.result.delete();
             cursorRequest.result.continue();
           }
         };
       }
       transaction.objectStore(STORES.subjects).delete(id);
+      recordSyncChange(transaction, STORES.subjects, id, "delete");
       transaction.objectStore(STORES.subjectCourseAttachments).delete(id);
+      recordSyncChange(transaction, STORES.subjectCourseAttachments, id, "delete");
       const courseFileCursor = transaction.objectStore(STORES.subjectCourseFiles).index("subjectId").openCursor(id);
       courseFileCursor.onsuccess = () => {
         if (courseFileCursor.result) {
+          recordSyncChange(transaction, STORES.subjectCourseFiles, courseFileCursor.result.value.id, "delete");
           courseFileCursor.result.delete();
           courseFileCursor.result.continue();
         }
@@ -383,6 +432,7 @@ export function deleteSubject(id) {
       const appointmentCursor = transaction.objectStore(STORES.appointments).index("subjectId").openCursor(id);
       appointmentCursor.onsuccess = () => {
         if (appointmentCursor.result) {
+          recordSyncChange(transaction, STORES.appointments, appointmentCursor.result.value.id, "delete");
           appointmentCursor.result.delete();
           appointmentCursor.result.continue();
         }
@@ -487,7 +537,11 @@ export function setSubjectCourseAttachments(subjectId, files) {
           return;
         }
         const store = transaction.objectStore(STORES.subjectCourseFiles);
-        for (const file of files) store.add({ ...makeAttachmentRecord(file), subjectId });
+        for (const file of files) {
+          const attachment = { ...makeAttachmentRecord(file), subjectId };
+          store.add(attachment);
+          recordSyncChange(transaction, STORES.subjectCourseFiles, attachment.id, "upsert");
+        }
         setResult(subjectId);
       };
     }
@@ -509,7 +563,11 @@ export function addLecture(record, file) {
     (transaction, setResult) => {
       const request = transaction.objectStore(STORES.lectures).add(record);
       request.onsuccess = () => {
-        if (file) transaction.objectStore(STORES.attachments).add(makeAttachment(record.id, file));
+        recordSyncChange(transaction, STORES.lectures, record.id, "upsert");
+        if (file) {
+          transaction.objectStore(STORES.attachments).add(makeAttachment(record.id, file));
+          recordSyncChange(transaction, STORES.attachments, record.id, "upsert");
+        }
         setResult(request.result);
       };
     }
@@ -534,10 +592,22 @@ export function updateLecture(record, options = {}) {
           return;
         }
         const attachments = transaction.objectStore(STORES.attachments);
-        if (options.file) { attachments.put(makeAttachment(record.id, options.file)); transaction.objectStore(STORES.lectureContents).delete(record.id); }
-        else if (options.removeAttachment) { attachments.delete(record.id); transaction.objectStore(STORES.lectureContents).delete(record.id); }
+        if (options.file) {
+          attachments.put(makeAttachment(record.id, options.file));
+          recordSyncChange(transaction, STORES.attachments, record.id, "upsert");
+          transaction.objectStore(STORES.lectureContents).delete(record.id);
+          recordSyncChange(transaction, STORES.lectureContents, record.id, "delete");
+        } else if (options.removeAttachment) {
+          attachments.delete(record.id);
+          recordSyncChange(transaction, STORES.attachments, record.id, "delete");
+          transaction.objectStore(STORES.lectureContents).delete(record.id);
+          recordSyncChange(transaction, STORES.lectureContents, record.id, "delete");
+        }
         const updateRequest = lectures.put(record);
-        updateRequest.onsuccess = () => setResult(updateRequest.result);
+        updateRequest.onsuccess = () => {
+          recordSyncChange(transaction, STORES.lectures, record.id, "upsert");
+          setResult(updateRequest.result);
+        };
       };
     }
   );
@@ -553,10 +623,20 @@ export function deleteLecture(id) {
     "تعذّر حذف المحاضرة ومرفقاتها.",
     (transaction) => {
       transaction.objectStore(STORES.lectures).delete(id);
+      recordSyncChange(transaction, STORES.lectures, id, "delete");
       transaction.objectStore(STORES.attachments).delete(id);
+      recordSyncChange(transaction, STORES.attachments, id, "delete");
       transaction.objectStore(STORES.lectureContents).delete(id);
+      recordSyncChange(transaction, STORES.lectureContents, id, "delete");
       const secondary = transaction.objectStore(STORES.secondaryAttachments).index("lectureId").openCursor(id);
-      secondary.onsuccess = () => { if (secondary.result) { secondary.result.delete(); secondary.result.continue(); } };
+      secondary.onerror = () => transaction.abort();
+      secondary.onsuccess = () => {
+        if (secondary.result) {
+          recordSyncChange(transaction, STORES.secondaryAttachments, secondary.result.value.id, "delete");
+          secondary.result.delete();
+          secondary.result.continue();
+        }
+      };
     }
   );
 }
@@ -589,13 +669,17 @@ export function deleteLecturesForSection({ subjectId, type, source }) {
         if (lecture.type === type && (lecture.source === "library" ? "library" : "doctor") === source) {
           deletedCount += 1;
           const lectureId = lecture.id;
+          recordSyncChange(transaction, STORES.lectures, lectureId, "delete");
           cursor.delete();
           attachments.delete(lectureId);
+          recordSyncChange(transaction, STORES.attachments, lectureId, "delete");
           contents.delete(lectureId);
+          recordSyncChange(transaction, STORES.lectureContents, lectureId, "delete");
           const secondaryCursor = secondary.index("lectureId").openCursor(lectureId);
           secondaryCursor.onerror = () => transaction.abort();
           secondaryCursor.onsuccess = () => {
             if (secondaryCursor.result) {
+              recordSyncChange(transaction, STORES.secondaryAttachments, secondaryCursor.result.value.id, "delete");
               secondaryCursor.result.delete();
               secondaryCursor.result.continue();
             }
@@ -635,8 +719,9 @@ export function addSecondaryLectureAttachments(lectureId, files) {
       if (!lookup.result) { transaction.abort(); return; }
       const store = transaction.objectStore(STORES.secondaryAttachments);
       for (const file of files) {
-        const record = makeAttachmentRecord(file);
-        store.add({ ...record, lectureId, displayName: "ملف ثانوي" });
+        const record = { ...makeAttachmentRecord(file), lectureId, displayName: "ملف ثانوي" };
+        store.add(record);
+        recordSyncChange(transaction, STORES.secondaryAttachments, record.id, "upsert");
       }
       setResult(lectureId);
     };
@@ -652,6 +737,7 @@ export function renameSecondaryLectureAttachment(id, displayName) {
     lookup.onsuccess = () => {
       if (!lookup.result) { transaction.abort(); return; }
       store.put({ ...lookup.result, displayName: name });
+      recordSyncChange(transaction, STORES.secondaryAttachments, id, "upsert");
       setResult(id);
     };
   });
@@ -684,6 +770,7 @@ export function saveLectureContent(record) {
         contentHash: String(record.contentHash || "").slice(0, 128),
         extractedAt: new Date().toISOString(), sourceModifiedAt: record.sourceModifiedAt || ""
       });
+      recordSyncChange(transaction, STORES.lectureContents, record.lectureId, "upsert");
       setResult(record.lectureId);
     };
   });
@@ -691,7 +778,16 @@ export function saveLectureContent(record) {
 
 export function clearLectureContents() {
   return transact([STORES.lectureContents], "readwrite", "تعذّر حذف النصوص المستخرجة.", (transaction) => {
-    transaction.objectStore(STORES.lectureContents).clear();
+    const store = transaction.objectStore(STORES.lectureContents);
+    const request = store.openCursor();
+    request.onerror = () => transaction.abort();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      recordSyncChange(transaction, STORES.lectureContents, cursor.value.lectureId, "delete");
+      cursor.delete();
+      cursor.continue();
+    };
   });
 }
 
