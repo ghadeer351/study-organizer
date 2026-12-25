@@ -96,6 +96,7 @@ let syncUnsubscribe = null;
 let syncBusy = false;
 let syncQueued = false;
 let syncDebounceTimer = null;
+let syncPollTimer = null;
 let syncStatusMessage = "المزامنة غير مفعّلة حالياً";
 let syncLastError = "";
 let syncConflicts = [];
@@ -669,13 +670,19 @@ async function initializeCloudSync() {
       syncSession = session;
       renderApp();
       updateSyncPanel();
-      if (session) void runAutomaticSync();
-      else {
+      if (session) {
+        if (syncPollTimer) window.clearInterval(syncPollTimer);
+        syncPollTimer = window.setInterval(() => void runAutomaticSync(), 60_000);
+        void runAutomaticSync();
+      } else {
+        if (syncPollTimer) window.clearInterval(syncPollTimer);
+        syncPollTimer = null;
         syncStatusMessage = "تم تسجيل الخروج؛ بياناتك المحلية لم تتغير";
         updateSyncPanel();
       }
     });
     if (syncSession) {
+      syncPollTimer = window.setInterval(() => void runAutomaticSync(), 60_000);
       await refreshSyncConflicts();
       await runAutomaticSync();
     }
