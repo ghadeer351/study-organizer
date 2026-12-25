@@ -6532,3 +6532,103 @@ button:disabled, input:disabled, select:disabled { cursor: not-allowed; opacity:
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Mobile-first repair: keep the StudyFlow identity visible and prevent
+   desktop sidebar compression on phones and narrow browser viewports. */
+@media (max-width: 1000px) {
+  .app-shell {
+    display: block !important;
+    min-height: 100vh;
+    padding-bottom: calc(5.3rem + env(safe-area-inset-bottom));
+  }
+  .sidebar {
+    position: relative !important;
+    inset: auto !important;
+    z-index: 1;
+    display: block;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: .8rem 1rem .35rem !important;
+    border: 0 !important;
+    border-bottom: 1px solid #dce5e0 !important;
+    background: #172b3a !important;
+    color: #edf4f2;
+  }
+  .sidebar .brand {
+    display: inline-flex !important;
+    align-items: center;
+    gap: .7rem;
+    margin: 0 !important;
+    color: #fff !important;
+    font-size: 1.05rem !important;
+    line-height: 1.2;
+  }
+  .sidebar .brand-mark {
+    display: grid;
+    width: 2.25rem !important;
+    height: 2.25rem !important;
+    flex: 0 0 2.25rem;
+    border: 1px solid rgb(255 255 255 / 24%) !important;
+    border-radius: .65rem;
+    background: #d8e9e3 !important;
+    color: #173d3a !important;
+  }
+  .sidebar .brand-mark svg { width: 1.3rem !important; height: 1.3rem !important; }
+  .sidebar .navigation-label,
+  .sidebar .sidebar-spacer,
+  .sidebar .term-card,
+  .sidebar .profile-card { display: none !important; }
+  .sidebar .navigation {
+    position: fixed !important;
+    inset: auto 0 0 !important;
+    z-index: 60;
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .12rem !important;
+    width: 100%;
+    margin: 0;
+    padding: .4rem .45rem calc(.4rem + env(safe-area-inset-bottom));
+    border-top: 1px solid rgb(255 255 255 / 12%);
+    background: #172b3a;
+  }
+  .sidebar .nav-link {
+    display: flex !important;
+    min-width: 0;
+    min-height: 3.65rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .22rem;
+    padding: .3rem .1rem;
+    border: 1px solid transparent;
+    border-radius: .5rem;
+    color: #d6e2df;
+    font-size: .64rem;
+    line-height: 1.25;
+    text-align: center;
+  }
+  .sidebar .nav-link svg { width: 1.15rem; height: 1.15rem; }
+  .sidebar .nav-link.is-active {
+    border-color: transparent;
+    background: #29444f;
+    color: #fff;
+  }
+  .main-content { width: 100%; max-width: none; padding: 1.25rem 1rem 2rem !important; }
+  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .subjects-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lecture-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grades-subjects { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .main-content { padding: 1rem .8rem 1.5rem !important; }
+  .summary-grid, .subjects-grid, .lecture-grid { grid-template-columns: 1fr; }
+  .summary-card { min-height: 6.5rem; }
+  .page-heading h1, .detail-heading h1 { font-size: 1.35rem; }
+  .sidebar .nav-link { font-size: .58rem; }
+}
+@media (min-width: 1001px) {
+  .sidebar .brand { display: inline-flex; }
+  .sidebar .navigation { position: static; width: auto; }
+}
