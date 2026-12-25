@@ -97,6 +97,7 @@ let syncBusy = false;
 let syncQueued = false;
 let syncDebounceTimer = null;
 let syncPollTimer = null;
+let remoteRefreshInProgress = false;
 let syncStatusMessage = "المزامنة غير مفعّلة حالياً";
 let syncLastError = "";
 let syncConflicts = [];
@@ -1047,7 +1048,23 @@ window.addEventListener("online", scheduleAutomaticSync);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") scheduleAutomaticSync();
 });
-window.addEventListener("studyflow:local-change", scheduleAutomaticSync);
+window.addEventListener("studyflow:local-change", (event) => {
+  const stores = event.detail?.storeNames || [];
+  if (stores.length && stores.every((name) => name === "settings")) return;
+  scheduleAutomaticSync();
+});
+window.addEventListener("studyflow:remote-change", async () => {
+  if (remoteRefreshInProgress) return;
+  remoteRefreshInProgress = true;
+  try {
+    await loadData();
+    renderApp();
+  } catch (error) {
+    showNotice(error.message || "وصلت تغييرات من جهاز آخر وتعذّر تحديث العرض.", true);
+  } finally {
+    remoteRefreshInProgress = false;
+  }
+});
 
 async function startApplication() {
   loadingState.hidden = false;
