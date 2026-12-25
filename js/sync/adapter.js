@@ -403,7 +403,7 @@ export async function applyRemoteSyncBatch(rows, options = {}) {
   const applyNext = () => {
     if (index >= prepared.length) return;
     const item = prepared[index++];
-    const lookup = journalIndex.openCursor([item.storeName, item.recordId]);
+    const lookup = journalIndex.openCursor(IDBKeyRange.only([item.storeName, item.recordId]));
     let hasPendingLocalChange = false;
     lookup.onerror = () => transaction.abort();
     lookup.onsuccess = () => {
