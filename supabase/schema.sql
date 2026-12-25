@@ -6,7 +6,7 @@ create table if not exists public.studyflow_records (
   owner_id uuid not null references auth.users(id) on delete cascade,
   store_name text not null check (store_name in (
     'subjects','lectures','grades','attachments',
-    'subjectCourseAttachments','subjectCourseFiles','settings',
+    'subjectCourseAttachments','subjectCourseFiles',
     'legacyRecords','appointments','lectureContents','secondaryAttachments'
   )),
   record_id text not null,
