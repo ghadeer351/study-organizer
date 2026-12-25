@@ -33,6 +33,7 @@ import {
 } from "./transport.js";
 
 const BOOTSTRAP_META_KEY = "syncBootstrapV1";
+const ACCOUNT_BINDING_META_KEY = "syncAccountBindingV1";
 
 function identity(storeName, recordId) {
   return `${storeName}:${String(recordId)}`;
@@ -216,6 +217,17 @@ async function processJournalEntry(client, ownerId, entry, remoteByKey) {
 export async function runSyncCycle(client, ownerId, options = {}) {
   if (!client || typeof ownerId !== "string" || !ownerId) {
     throw new TypeError("An authenticated Supabase client and user ID are required.");
+  }
+
+  const accountBinding = await getSyncJournalMeta(ACCOUNT_BINDING_META_KEY);
+  if (accountBinding?.accountId && accountBinding.accountId !== ownerId) {
+    throw new Error("هذا الجهاز مرتبط بحساب StudyFlow آخر. لن تُرسل البيانات المحلية إلى حساب مختلف حفاظاً على خصوصيتها.");
+  }
+  if (!accountBinding?.accountId) {
+    await setSyncJournalMeta(ACCOUNT_BINDING_META_KEY, {
+      accountId: ownerId,
+      boundAt: new Date().toISOString()
+    });
   }
 
   const reconciliation = await reconcileExistingRecords();
