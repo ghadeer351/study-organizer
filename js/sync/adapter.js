@@ -427,7 +427,7 @@ export async function applyRemoteSyncBatch(rows, options = {}) {
 
   applyNext();
   await done;
-  if (typeof globalThis.dispatchEvent === "function" && typeof globalThis.CustomEvent === "function") {
+  if (!options.suppressEvent && typeof globalThis.dispatchEvent === "function" && typeof globalThis.CustomEvent === "function") {
     globalThis.dispatchEvent(new CustomEvent("studyflow:remote-change", {
       detail: { applied, deleted }
     }));
