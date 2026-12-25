@@ -298,3 +298,126 @@ export function createRemoteTombstone(storeName, recordId, options = {}) {
     revision
   });
 }
+
+
+/**
+ * Validates and prepares a complete remote batch before opening a write
+ * transaction. A malformed row or missing/corrupt file rejects the whole batch.
+ */
+export async function prepareRemoteSyncBatch(rows, options = {}) {
+  if (!Array.isArray(rows)) throw new TypeError("Remote sync batch must be an array.");
+  const seen = new Set();
+  const prepared = [];
+
+  for (const row of rows) {
+    const storeName = row?.store_name;
+    assertSyncableStore(storeName);
+    const recordId = String(row?.record_id ?? "");
+    if (!recordId) throw new TypeError("Remote record is missing record_id.");
+    const identity = `${storeName}: ${recordId}`;
+    if (seen.has(identity)) throw new TypeError(`Duplicate remote record in batch: ${identity}`);
+    seen.add(identity);
+
+    const revision = Number(row.revision);
+    if (!Number.isSafeInteger(revision) || revision < 1) {
+      throw new TypeError(`Invalid remote revision for ${identity}.`);
+    }
+    const updatedAt = new Date(row.updated_at || "");
+    if (Number.isNaN(updatedAt.getTime())) {
+      throw new TypeError(`Invalid remote updated_at for ${identity}.`);
+    }
+
+    if (row.deleted_at) {
+      const deletedAt = new Date(row.deleted_at);
+      if (Number.isNaN(deletedAt.getTime())) {
+        throw new TypeError(`Invalid remote deleted_at for ${identity}.`);
+      }
+      prepared.push({
+        storeName, recordId, operation: "delete", record: null,
+        metadata: {
+          key: `remote:${storeName}:${recordId}`,
+          value: { revision, updatedAt: updatedAt.toISOString(), deletedAt: deletedAt.toISOString() },
+          updatedAt: new Date().toISOString()
+        }
+      });
+      continue;
+    }
+
+    const blob = options.files?.[identity] || null;
+    const record = await restoreSyncRecord(row, { blob, expectedSha256: options.fileHashes?.[identity] });
+    const file = blob ? await describeSyncFile(storeName, {
+      ...record,
+      [SYNC_STORE_DEFINITIONS[storeName].keyPath]: recordId,
+      blob
+    }) : null;
+    const fingerprint = await fingerprintSyncData(row.data, file);
+    prepared.push({
+      storeName, recordId, operation: "upsert", record,
+      metadata: {
+        key: `remote:${storeName}:${recordId}`,
+        value: { revision, updatedAt: updatedAt.toISOString(), deletedAt: null, fingerprint },
+        updatedAt: new Date().toISOString()
+      }
+    });
+  }
+
+  return prepared;
+}
+
+/**
+ * Applies a prevalidated remote batch atomically to IndexedDB.
+ *
+ * A pending local journal entry is treated as a conflict and prevents the
+ * remote row from overwriting local work. Remote writes do not create local
+ * journal entries, so they cannot echo back to the cloud.
+ */
+export async function applyRemoteSyncBatch(rows, options = {}) {
+  const prepared = await prepareRemoteSyncBatch(rows, options);
+  if (!prepared.length) return { applied: 0, deleted: 0 };
+
+  const db = await openDatabase();
+  const transaction = db.transaction(
+    [...new Set([...prepared.map((item) => item.storeName), "syncJournal", "syncMetadata"])],
+    "readwrite"
+  );
+  const done = new Promise((resolve, reject) => {
+    transaction.oncomplete = resolve;
+    transaction.onabort = () => reject(transaction.error || new Error("Remote sync transaction aborted."));
+    transaction.onerror = () => reject(transaction.error || new Error("Remote sync transaction failed."));
+  });
+
+  const journalIndex = transaction.objectStore("syncJournal").index("recordKey");
+  const metadataStore = transaction.objectStore("syncMetadata");
+  let applied = 0;
+  let deleted = 0;
+  let index = 0;
+
+  const applyNext = () => {
+    if (index >= prepared.length) return;
+    const item = prepared[index++];
+    const lookup = journalIndex.get([item.storeName, item.recordId]);
+    lookup.onerror = () => transaction.abort();
+    lookup.onsuccess = () => {
+      const localEntry = lookup.result;
+      if (localEntry && (localEntry.status === "pending" || localEntry.status === "processing")) {
+        transaction.abort();
+        return;
+      }
+
+      const store = transaction.objectStore(item.storeName);
+      if (item.operation === "delete") {
+        store.delete(item.recordId);
+        deleted += 1;
+      } else {
+        store.put(item.record);
+        applied += 1;
+      }
+      metadataStore.put(item.metadata);
+      applyNext();
+    };
+  };
+
+  applyNext();
+  await done;
+  return { applied, deleted };
+}
