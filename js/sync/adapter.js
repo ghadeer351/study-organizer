@@ -285,6 +285,9 @@ export async function restoreSyncRecord(row, options = {}) {
 
 export function createRemoteTombstone(storeName, recordId, options = {}) {
   assertSyncableStore(storeName);
+  if ((typeof recordId !== "string" && typeof recordId !== "number") || String(recordId).length === 0) {
+    throw new TypeError("A valid tombstone record identifier is required.");
+  }
   const timestamp = new Date(options.deletedAt || options.now || Date.now());
   if (Number.isNaN(timestamp.getTime())) throw new TypeError("Invalid tombstone timestamp.");
   const revision = Number.isSafeInteger(options.revision) && options.revision > 0
