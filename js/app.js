@@ -591,9 +591,9 @@ function renderSyncTools() {
   const controls = !configured
     ? '<button class="button button-secondary" type="button" disabled>تسجيل الدخول عبر Google</button>'
     : syncSession
-      ? `${syncAccountMismatch
-          ? '<button class="button button-secondary" type="button" data-action="sync-logout">تسجيل الخروج</button>'
-          : syncBackupRequired
+      ? syncAccountMismatch
+        ? '<button class="button button-secondary" type="button" data-action="sync-logout">تسجيل الخروج</button>'
+        : `${syncBackupRequired
             ? '<button class="button button-primary" type="button" data-action="sync-first-backup">تنزيل نسخة احتياطية وبدء المزامنة</button>'
             : '<button class="button button-primary" type="button" data-action="sync-now">مزامنة الآن</button>'}<button class="button button-secondary" type="button" data-action="sync-logout">تسجيل الخروج</button>`
       : '<button class="button button-primary" type="button" data-action="sync-google-login">المتابعة باستخدام Google</button>';
@@ -683,6 +683,7 @@ async function runAutomaticSync() {
 async function initializeCloudSync() {
   if (!isStudyFlowSyncConfigured()) return;
   try {
+    syncLastError = "";
     syncClient = await getStudyFlowSupabaseClient(STUDYFLOW_SYNC_CONFIG);
     syncSession = await getStudyFlowSession(syncClient);
     const initialBinding = syncSession ? await getSyncJournalMeta("syncAccountBindingV1") : null;
@@ -698,6 +699,7 @@ async function initializeCloudSync() {
     if (syncUnsubscribe) syncUnsubscribe();
     syncUnsubscribe = onStudyFlowAuthStateChange(syncClient, (_event, session) => {
       syncSession = session;
+      syncLastError = "";
       if (syncPollTimer) window.clearInterval(syncPollTimer);
       syncPollTimer = null;
       if (session) {
