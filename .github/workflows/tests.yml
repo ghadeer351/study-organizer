@@ -15,4 +15,4 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-      - run: node --check js/app.js && node --check js/storage-manager.js
+      - run: node --check js/app.js && node --check js/storage.js && node --check js/storage-manager.js && for file in js/sync/*.js; do node --check "$file"; done
