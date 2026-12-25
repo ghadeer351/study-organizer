@@ -99,22 +99,30 @@ begin
     raise exception 'Authentication required' using errcode = '42501';
   end if;
 
-  insert into public.studyflow_records as current_record (
-    owner_id, store_name, record_id, data, file_metadata,
-    updated_at, deleted_at, revision
-  )
-  values (
-    auth.uid(), p_store_name, p_record_id, p_data, p_file_metadata,
-    coalesce(p_updated_at, now()), p_deleted_at, 1
-  )
-  on conflict (owner_id, store_name, record_id) do update
-    set data = excluded.data,
-        file_metadata = excluded.file_metadata,
-        updated_at = excluded.updated_at,
-        deleted_at = excluded.deleted_at,
-        revision = current_record.revision + 1
-    where current_record.revision = p_expected_revision
-  returning current_record.revision into v_revision;
+  if p_expected_revision is null then
+    insert into public.studyflow_records (
+      owner_id, store_name, record_id, data, file_metadata,
+      updated_at, deleted_at, revision
+    )
+    values (
+      auth.uid(), p_store_name, p_record_id, p_data, p_file_metadata,
+      coalesce(p_updated_at, now()), p_deleted_at, 1
+    )
+    on conflict (owner_id, store_name, record_id) do nothing
+    returning public.studyflow_records.revision into v_revision;
+  else
+    update public.studyflow_records as current_record
+       set data = p_data,
+           file_metadata = p_file_metadata,
+           updated_at = coalesce(p_updated_at, now()),
+           deleted_at = p_deleted_at,
+           revision = current_record.revision + 1
+     where current_record.owner_id = auth.uid()
+       and current_record.store_name = p_store_name
+       and current_record.record_id = p_record_id
+       and current_record.revision = p_expected_revision
+    returning current_record.revision into v_revision;
+  end if;
 
   if v_revision is not null then
     return query select true, v_revision, v_revision;
