@@ -322,7 +322,7 @@ export async function prepareRemoteSyncBatch(rows, options = {}) {
     assertSyncableStore(storeName);
     const recordId = String(row?.record_id ?? "");
     if (!recordId) throw new TypeError("Remote record is missing record_id.");
-    const identity = `${storeName}: ${recordId}`;
+    const identity = `${storeName}:${recordId}`;
     if (seen.has(identity)) throw new TypeError(`Duplicate remote record in batch: ${identity}`);
     seen.add(identity);
 
@@ -403,11 +403,20 @@ export async function applyRemoteSyncBatch(rows, options = {}) {
   const applyNext = () => {
     if (index >= prepared.length) return;
     const item = prepared[index++];
-    const lookup = journalIndex.get([item.storeName, item.recordId]);
+    const lookup = journalIndex.openCursor([item.storeName, item.recordId]);
+    let hasPendingLocalChange = false;
     lookup.onerror = () => transaction.abort();
     lookup.onsuccess = () => {
-      const localEntry = lookup.result;
-      if (localEntry && (localEntry.status === "pending" || localEntry.status === "processing")) {
+      const cursor = lookup.result;
+      if (cursor) {
+        if (cursor.value.status === "pending" || cursor.value.status === "processing") {
+          hasPendingLocalChange = true;
+        }
+        cursor.continue();
+        return;
+      }
+
+      if (hasPendingLocalChange) {
         transaction.abort();
         return;
       }
