@@ -190,10 +190,15 @@ export async function restoreDatabaseBackup(backup) {
 
   const currentStoreNames = [...db.objectStoreNames];
   const backupStoreNames = Object.keys(backup.stores);
-  const expectedStoreNames = STORE_NAMES_BY_VERSION[backup.databaseVersion];
-  if (backupStoreNames.length !== expectedStoreNames.length
-    || expectedStoreNames.some((name) => !backupStoreNames.includes(name) || !currentStoreNames.includes(name))) {
-    throw new Error("النسخة الاحتياطية ناقصة أو تحتوي على أقسام غير متوافقة مع قاعدة البيانات الحالية.");
+  const supportedStoreNames = new Set(currentStoreNames);
+  const requiredStoreNames = ["subjects", "lectures", "attachments"];
+
+  // Older backups may not contain stores introduced by newer app versions.
+  // Restore only stores present in the backup; leave newer local stores untouched.
+  if (!backupStoreNames.length
+    || backupStoreNames.some((name) => !supportedStoreNames.has(name))
+    || requiredStoreNames.some((name) => !backupStoreNames.includes(name))) {
+    throw new Error("النسخة الاحتياطية لا تحتوي على الأقسام الأساسية المطلوبة أو تحتوي على أقسام غير مدعومة.");
   }
 
   const decodedStores = {};
@@ -209,9 +214,10 @@ export async function restoreDatabaseBackup(backup) {
     restoredRecords += decodedStores[name].length;
   }
 
-  const transaction = db.transaction(currentStoreNames, "readwrite");
+  const transaction = db.transaction(backupStoreNames, "readwrite");
   const finished = transactionFinished(transaction);
-  for (const name of currentStoreNames) transaction.objectStore(name).clear();
+  // Clear only stores supplied by the backup. This preserves newer stores
+  // that did not exist when the backup was created.
   for (const name of backupStoreNames) {
     const store = transaction.objectStore(name);
     for (const record of decodedStores[name]) store.add(record);
