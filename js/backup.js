@@ -218,6 +218,7 @@ export async function restoreDatabaseBackup(backup) {
   const finished = transactionFinished(transaction);
   // Clear only stores supplied by the backup. This preserves newer stores
   // that did not exist when the backup was created.
+  for (const name of backupStoreNames) transaction.objectStore(name).clear();
   for (const name of backupStoreNames) {
     const store = transaction.objectStore(name);
     for (const record of decodedStores[name]) store.add(record);
