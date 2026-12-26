@@ -437,7 +437,45 @@ export function getLectureAttachments() {
   });
 }
 
-export const getLectureAttachment = (lectureId) => getById(STORES.attachments, lectureId);
+export function getLectureAttachment(lectureId) {
+  if (typeof lectureId !== "string" || !lectureId) {
+    return Promise.resolve(undefined);
+  }
+
+  // Older StudyFlow databases may have created this store with "id" as
+  // its keyPath, while newer records are addressed by "lectureId".
+  // Read by key first, then fall back to the stored lectureId so existing
+  // Blob attachments remain accessible without rewriting or deleting them.
+  return transact(
+    [STORES.attachments],
+    "readonly",
+    "تعذّر تحميل ملف المحاضرة.",
+    (transaction, setResult) => {
+      const store = transaction.objectStore(STORES.attachments);
+      const directLookup = store.get(lectureId);
+      directLookup.onsuccess = () => {
+        if (directLookup.result?.blob) {
+          setResult(directLookup.result);
+          return;
+        }
+
+        const cursorRequest = store.openCursor();
+        cursorRequest.onsuccess = () => {
+          const cursor = cursorRequest.result;
+          if (!cursor) {
+            setResult(undefined);
+            return;
+          }
+          if (cursor.value?.lectureId === lectureId || cursor.primaryKey === lectureId) {
+            setResult(cursor.value);
+            return;
+          }
+          cursor.continue();
+        };
+      };
+    }
+  );
+}
 
 export function getSubjectCourseAttachments() {
   return transact([STORES.subjectCourseFiles], "readonly", "تعذّر تحميل ملفات الدورات.", (transaction, setResult) => {
