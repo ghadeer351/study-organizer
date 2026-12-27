@@ -624,10 +624,9 @@ async function refreshStorageReport() {
 function renderPlanningSettings() {
   const preferences = { ...DEFAULT_PLANNING_PREFERENCES, ...state.planningPreferences };
   return `<section class="settings-panel planning-settings-panel" aria-labelledby="planning-settings-heading">
-    <div class="settings-panel-heading"><div><p class="eyebrow">التحليل والتخطيط</p><h2 id="planning-settings-heading">إعدادات التخطيط الدراسي</h2><p class="section-description">تُستخدم هذه القيم لحساب ضغط الامتحانات والفترات المتاحة وتوليد الخطط لاحقاً.</p></div></div>
+    <div class="settings-panel-heading"><div><p class="eyebrow">التحليل والتخطيط</p><h2 id="planning-settings-heading">إعدادات التخطيط الدراسي</h2><p class="section-description">تُستخدم هذه القيمة لحساب ضغط الامتحانات والفترات المتاحة وتوليد الخطط لاحقاً. متوسط وقت المحاضرة يُضبط من إعدادات كل مادة.</p></div></div>
     <form class="planning-settings-form" data-planning-settings>
       <label><span>ساعات الدراسة المتاحة يومياً</span><input name="dailyStudyHours" type="number" min="1" max="16" step="0.5" value="${preferences.dailyStudyHours}" required><small>عدد الساعات التي تستطيع تخصيصها للدراسة في اليوم.</small></label>
-      <label><span>متوسط مدة المحاضرة (بالساعات)</span><input name="lectureDurationHours" type="number" min="0.25" max="8" step="0.25" value="${preferences.lectureDurationHours}" required><small>يُطبّق المتوسط على المحاضرات غير المتقنة، مع وقت أقل للمراجعة.</small></label>
       <button class="button button-primary" type="submit">حفظ إعدادات التخطيط</button>
     </form>
   </section>`;
@@ -921,8 +920,7 @@ async function loadData() {
   state.subjectCourseAttachments = subjectCourseAttachments;
   state.theme = savedTheme === "dark" ? "dark" : "light";
   state.planningPreferences = {
-    dailyStudyHours: Number(savedPlanningPreferences?.dailyStudyHours) || DEFAULT_PLANNING_PREFERENCES.dailyStudyHours,
-    lectureDurationHours: Number(savedPlanningPreferences?.lectureDurationHours) || DEFAULT_PLANNING_PREFERENCES.lectureDurationHours
+    dailyStudyHours: Number(savedPlanningPreferences?.dailyStudyHours) || DEFAULT_PLANNING_PREFERENCES.dailyStudyHours
   };
   applyTheme(state.theme);
 }
@@ -1160,7 +1158,8 @@ function openRecordDialog(type, record = {}, subjectId = "", defaultLectureType 
     fields = field("name", "اسم المادة", record.name, { required: true, maxLength: 100 }) +
       field("description", "وصف المادة (اختياري)", record.description, { maxLength: 300, multiline: true }) +
       field("code", "رمز المادة (اختياري)", record.code, { maxLength: 30 }) +
-      field("difficulty", "صعوبة المادة", record.difficulty || "medium", { select: [["easy", "سهلة"], ["medium", "متوسطة"], ["hard", "صعبة"]] });
+      field("difficulty", "صعوبة المادة", record.difficulty || "medium", { select: [["easy", "سهلة"], ["medium", "متوسطة"], ["hard", "صعبة"]] }) +
+      field("lectureDurationHours", "متوسط وقت المحاضرة (بالساعات)", record.lectureDurationHours ?? 1, { type: "number", min: 0.25, max: 8, step: 0.25 });
   } else if (type === "lecture") {
     fields = field("name", isEdit ? "عنوان المحاضرة" : "عنوان المحاضرة (اختياري)", record.title, {
       required: isEdit,
@@ -2194,13 +2193,11 @@ pageContent.addEventListener("submit", async (event) => {
   if (mutationInProgress) return;
   const data = new FormData(settingsForm);
   const dailyStudyHours = Number(data.get("dailyStudyHours"));
-  const lectureDurationHours = Number(data.get("lectureDurationHours"));
-  if (!Number.isFinite(dailyStudyHours) || dailyStudyHours < 1 || dailyStudyHours > 16
-    || !Number.isFinite(lectureDurationHours) || lectureDurationHours < 0.25 || lectureDurationHours > 8) {
+  if (!Number.isFinite(dailyStudyHours) || dailyStudyHours < 1 || dailyStudyHours > 16) {
     showNotice("تحقق من ساعات الدراسة ومتوسط مدة المحاضرة.", true);
     return;
   }
-  const preferences = { dailyStudyHours, lectureDurationHours };
+  const preferences = { ...state.planningPreferences, dailyStudyHours };
   try {
     await setSetting("studyFlowPlanningPreferences", preferences);
     state.planningPreferences = preferences;
