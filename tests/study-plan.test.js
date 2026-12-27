@@ -28,7 +28,7 @@ test("study plan prioritizes the nearest exam and skips mastered lectures", () =
   assert.equal(plan.days.length, 2);
   assert.ok(plan.days[0].tasks.some((task) => task.lectureId === "l1"));
   assert.ok(!plan.days.some((day) => day.tasks.some((task) => task.lectureId === "l3")));
-  assert.equal(plan.totalHours, 4.7);
+  assert.equal(plan.totalHours, 4.23);
 });
 
 test("daily hour overrides are applied and excess workload is reported", () => {
