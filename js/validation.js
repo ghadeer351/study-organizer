@@ -38,10 +38,13 @@ export function readFormRecord(data, type, existingRecord) {
     const description = value(data, "description");
     const code = value(data, "code");
     const difficulty = value(data, "difficulty") || "medium";
+    const lectureDurationValue = value(data, "lectureDurationHours") || "1";
+    const lectureDurationHours = Number(lectureDurationValue);
     validateText(description, "الوصف", 300, false);
     validateText(code, "رمز المادة", 30, false);
     if (!["easy", "medium", "hard"].includes(difficulty)) invalid("اختر مستوى صعوبة صالحاً للمادة.", "difficulty");
-    return { id, name, description, code, difficulty };
+    if (!Number.isFinite(lectureDurationHours) || lectureDurationHours < 0.25 || lectureDurationHours > 8) invalid("أدخل متوسطاً صحيحاً لوقت المحاضرة بين ربع ساعة و٨ ساعات.", "lectureDurationHours");
+    return { id, name, description, code, difficulty, lectureDurationHours };
   }
 
   if (type === "lecture") {
