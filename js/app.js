@@ -1999,7 +1999,7 @@ document.addEventListener("click", async (event) => {
   else if (action === "edit-lecture") {
     const lecture = getRecord("lecture", id);
     if (lecture) openRecordDialog("lecture", lecture);
- else if (action === "cycle-status") {
+  } else if (action === "cycle-status") {
     const lecture = getRecord("lecture", id);
     if (!lecture || mutationInProgress) return;
     const nextStatus = getNextLectureStatus(lecture.status);
