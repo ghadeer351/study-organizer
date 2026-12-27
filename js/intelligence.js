@@ -108,7 +108,7 @@ export function analyzeExamRisk({
 
   const daysRemaining = dateDifference(today, appointment.date);
   if (!Number.isFinite(daysRemaining) || daysRemaining < 0) {
-    return { level: "unknown", label: RISK_LABELS.unknown, recommendation: recommendationFor("unknown") };
+    return { level: "unknown", label: RISK_LABELS.unknown };
   }
 
   const workload = calculateLectureWorkload({
@@ -136,12 +136,12 @@ export function analyzeExamInterval({
   lectures = []
 }) {
   if (!fromAppointment?.date || !toAppointment?.date || !toSubject?.id) {
-    return { level: "unknown", label: RISK_LABELS.unknown, recommendation: recommendationFor("unknown") };
+    return { level: "unknown", label: RISK_LABELS.unknown };
   }
 
   const daysBetweenExams = dateDifference(fromAppointment.date, toAppointment.date);
   if (!Number.isFinite(daysBetweenExams) || daysBetweenExams < 0) {
-    return { level: "unknown", label: RISK_LABELS.unknown, recommendation: recommendationFor("unknown") };
+    return { level: "unknown", label: RISK_LABELS.unknown };
   }
 
   const gapDays = Math.max(0, daysBetweenExams - 1);
@@ -160,7 +160,6 @@ export function analyzeExamInterval({
     ...workload,
     gapDays,
     availableHours: Number(availableHours.toFixed(2)),
-    recommendation: recommendationFor(risk.level)
   };
 }
 
