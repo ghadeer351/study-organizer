@@ -205,11 +205,18 @@ export function generateStudyPlan({
   subjects = [],
   lectures = [],
   preferences = DEFAULT_PLANNING_PREFERENCES,
-  today = new Date().toISOString().slice(0, 10)
+  today = new Date().toISOString().slice(0, 10),
+  fromDate = today,
+  throughDate = null,
+  examIds = null
 }) {
+  const planStartDate = fromDate > today ? fromDate : today;
+  const taskDays = preferences.taskDays && typeof preferences.taskDays === "object" ? preferences.taskDays : {};
   const subjectById = new Map(subjects.map((subject) => [subject.id, subject]));
   const exams = appointments
-    .filter((appointment) => appointment?.date >= today
+    .filter((appointment) => appointment?.date >= planStartDate
+      && (!throughDate || appointment.date <= throughDate)
+      && (!Array.isArray(examIds) || examIds.includes(appointment.id))
       && !appointment.examOutcome
       && (appointment.kind === "theoryExam" || appointment.kind === "practicalExam"))
     .sort((left, right) => left.date.localeCompare(right.date)
@@ -256,7 +263,7 @@ export function generateStudyPlan({
   const days = [];
   let scheduledHours = 0;
 
-  for (let date = today; date < lastExamDate; date = addDays(date, 1)) {
+  for (let date = planStartDate; date < lastExamDate; date = addDays(date, 1)) {
     const configuredHours = Number(dailyHoursByDate[date]);
     const capacityHours = Number.isFinite(configuredHours) && configuredHours >= 0.5 && configuredHours <= 16
       ? configuredHours : dailyStudyHours;
@@ -266,6 +273,7 @@ export function generateStudyPlan({
     for (const task of remaining) {
       if (available <= 0) break;
       if (task.remaining <= 0 || task.examDate <= date) continue;
+      if (taskDays[task.id] && taskDays[task.id] !== date) continue;
       const hours = Math.min(task.remaining, available);
       if (hours <= 0) continue;
       dayTasks.push({
