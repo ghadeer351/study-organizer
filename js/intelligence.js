@@ -176,3 +176,116 @@ export function analyzeExamInterval({
     recommendation: recommendationFor(risk.level)
   };
 }
+
+
+function addDays(date, amount) {
+  const [year, month, day] = date.split("-").map(Number);
+  const value = new Date(Date.UTC(year, month - 1, day + amount));
+  return value.toISOString().slice(0, 10);
+}
+
+function formatDateKey(date) {
+  return new Intl.DateTimeFormat("ar", { weekday: "short", day: "numeric", month: "short" })
+    .format(new Date(`${date}T12:00:00`));
+}
+
+export function generateStudyPlan({
+  appointments = [],
+  subjects = [],
+  lectures = [],
+  preferences = DEFAULT_PLANNING_PREFERENCES,
+  today = new Date().toISOString().slice(0, 10)
+}) {
+  const subjectById = new Map(subjects.map((subject) => [subject.id, subject]));
+  const exams = appointments
+    .filter((appointment) => appointment?.date >= today
+      && !appointment.examOutcome
+      && (appointment.kind === "theoryExam" || appointment.kind === "practicalExam"))
+    .sort((left, right) => left.date.localeCompare(right.date)
+      || String(left.time || "").localeCompare(String(right.time || "")));
+
+  if (!exams.length) return { days: [], unscheduledTasks: [], totalHours: 0, scheduledHours: 0 };
+
+  const tasks = [];
+  for (const exam of exams) {
+    const subject = subjectById.get(exam.subjectId);
+    if (!subject) continue;
+    const lectureType = getLectureType(exam);
+    const duration = Number(subject.lectureDurationHours) || DEFAULT_PLANNING_PREFERENCES.lectureDurationHours;
+    const multiplier = DIFFICULTY_MULTIPLIERS[subject.difficulty] || DIFFICULTY_MULTIPLIERS.medium;
+    for (const lecture of lectures) {
+      if (lecture.subjectId !== subject.id || lecture.source === "library" || lecture.type !== lectureType) continue;
+      const status = Object.hasOwn(STATUS_WEIGHTS, lecture.status) ? lecture.status : "notStarted";
+      const weight = STATUS_WEIGHTS[status];
+      if (weight <= 0) continue;
+      tasks.push({
+        id: `${exam.id}:${lecture.id}`,
+        lectureId: lecture.id,
+        lectureTitle: lecture.title || "محاضرة بدون عنوان",
+        subjectId: subject.id,
+        subjectName: subject.name,
+        examId: exam.id,
+        examDate: exam.date,
+        examKind: exam.kind,
+        taskType: status === "needsReview" ? "review" : "study",
+        remainingHours: Number((duration * multiplier * weight).toFixed(2))
+      });
+    }
+  }
+
+  tasks.sort((left, right) => left.examDate.localeCompare(right.examDate)
+    || (left.taskType === "study" ? -1 : 1)
+    || left.subjectName.localeCompare(right.subjectName, "ar"));
+
+  const remaining = tasks.map((task) => ({ ...task, remaining: task.remainingHours }));
+  const lastExamDate = exams[exams.length - 1].date;
+  const dailyStudyHours = Number(preferences.dailyStudyHours) || DEFAULT_PLANNING_PREFERENCES.dailyStudyHours;
+  const dailyHoursByDate = preferences.dailyHoursByDate && typeof preferences.dailyHoursByDate === "object"
+    ? preferences.dailyHoursByDate : {};
+  const days = [];
+  let scheduledHours = 0;
+
+  for (let date = today; date < lastExamDate; date = addDays(date, 1)) {
+    const configuredHours = Number(dailyHoursByDate[date]);
+    const capacityHours = Number.isFinite(configuredHours) && configuredHours >= 0.5 && configuredHours <= 16
+      ? configuredHours : dailyStudyHours;
+    let available = capacityHours;
+    const dayTasks = [];
+
+    for (const task of remaining) {
+      if (available <= 0) break;
+      if (task.remaining <= 0 || task.examDate <= date) continue;
+      const hours = Math.min(task.remaining, available);
+      if (hours <= 0) continue;
+      dayTasks.push({
+        ...task,
+        hours: Number(hours.toFixed(2)),
+        remaining: undefined
+      });
+      task.remaining = Number((task.remaining - hours).toFixed(2));
+      available = Number((available - hours).toFixed(2));
+      scheduledHours = Number((scheduledHours + hours).toFixed(2));
+    }
+
+    if (dayTasks.length) {
+      days.push({
+        date,
+        dateLabel: formatDateKey(date),
+        capacityHours,
+        usedHours: Number((capacityHours - available).toFixed(2)),
+        tasks: dayTasks
+      });
+    }
+  }
+
+  const unscheduledTasks = remaining
+    .filter((task) => task.remaining > 0)
+    .map((task) => ({ ...task, remainingHours: task.remaining, remaining: undefined }));
+
+  return {
+    days,
+    unscheduledTasks,
+    totalHours: Number(tasks.reduce((sum, task) => sum + task.remainingHours, 0).toFixed(2)),
+    scheduledHours
+  };
+}
