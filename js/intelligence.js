@@ -96,16 +96,6 @@ export function classifyAcademicRisk(requiredHours, availableHours, hasTrackedLe
   };
 }
 
-function recommendationFor(level) {
-  return ({
-    critical: "الوقت المتاح أقل من حجم العمل المتوقع. ابدأ التحضير مبكراً وأعد توزيع وقتك.",
-    high: "الضغط مرتفع. وزّع التحضير على الأيام السابقة ولا تؤجل المادة إلى ما بعد الامتحان السابق.",
-    moderate: "الفترة قابلة للإدارة، لكن تحتاج إلى التزام بخطة موزعة.",
-    stable: "الوقت المتاح مناسب لحجم العمل الحالي.",
-    unknown: "لا توجد محاضرات مسجلة كافية لتقدير حجم التحضير."
-  })[level];
-}
-
 export function analyzeExamRisk({
   appointment,
   subject,
@@ -113,7 +103,7 @@ export function analyzeExamRisk({
   today = new Date().toISOString().slice(0, 10)
 }) {
   if (!appointment?.date || !subject?.id) {
-    return { level: "unknown", label: RISK_LABELS.unknown, recommendation: recommendationFor("unknown") };
+    return { level: "unknown", label: RISK_LABELS.unknown };
   }
 
   const daysRemaining = dateDifference(today, appointment.date);
@@ -136,7 +126,6 @@ export function analyzeExamRisk({
     ...workload,
     daysRemaining,
     availableHours: Number(availableHours.toFixed(2)),
-    recommendation: recommendationFor(risk.level)
   };
 }
 
