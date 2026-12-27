@@ -390,7 +390,6 @@ function sortSubjectsByNextAppointment(subjects) {
 }
 
 function renderExamTimelineGap(fromAppointment, toAppointment) {
-  const fromSubject = getSubject(fromAppointment.subjectId);
   const toSubject = getSubject(toAppointment.subjectId);
   const analysis = analyzeExamInterval({
     fromAppointment: { ...fromAppointment, kind: appointmentType(fromAppointment) },
@@ -398,16 +397,12 @@ function renderExamTimelineGap(fromAppointment, toAppointment) {
     toSubject,
     lectures: state.lectures
   });
-  const gapLabel = analysis.gapDays === 0 ? "متتاليان"
-    : analysis.gapDays === 1 ? "يوم واحد"
-      : analysis.gapDays === 2 ? "يومان"
-        : `${numberText(analysis.gapDays)} أيام`;
+  const gap = analysis.gapDays;
+  const gapUnit = gap === 0 ? "أيام فاصلة" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
   const riskLabel = analysis.level === "unknown" ? "غير محدد" : analysis.label;
   const riskClass = analysis.level === "unknown" ? "unknown" : analysis.level;
-  return `<li class="exam-timeline-gap academic-risk-${riskClass}" aria-label="${escapeHTML(fromSubject?.name || "الامتحان السابق")} إلى ${escapeHTML(toSubject?.name || "الامتحان التالي")}: ${gapLabel}، ${riskLabel}">
-    <span class="exam-timeline-track" aria-hidden="true"></span>
-    <span class="exam-timeline-dot" aria-hidden="true"></span>
-    <span class="exam-timeline-label"><strong>${gapLabel}</strong><small>${escapeHTML(riskLabel)}</small></span>
+  return `<li class="exam-gap academic-risk-${riskClass}" aria-label="${numberText(gap)} ${gapUnit}، ${escapeHTML(riskLabel)}">
+    <span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gapUnit}</span><small>${escapeHTML(riskLabel)}</small></span>
   </li>`;
 }
 
