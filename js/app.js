@@ -207,7 +207,6 @@ function renderSummary() {
 function renderSubjectCard(subject, index = 0) {
   const progress = getSubjectProgress(subject.id, state.lectures);
   const isComplete = progress.total > 0 && progress.mastered === progress.total;
-  const difficulty = ({ easy: "سهلة", medium: "متوسطة", hard: "صعبة" })[subject.difficulty || "medium"];
   const progressBars = [
     { type: "theory", label: "نظري", total: progress.theory, mastered: progress.theoryMastered, percent: progress.theoryPercent },
     { type: "practical", label: "عملي", total: progress.practical, mastered: progress.practicalMastered, percent: progress.practicalPercent }
