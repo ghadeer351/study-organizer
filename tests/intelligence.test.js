@@ -73,3 +73,18 @@ test("interval analysis excludes the exam days and evaluates the following exam"
   assert.equal(result.availableHours, 4);
   assert.equal(result.level, "stable");
 });
+
+
+test("exam risk reflects manually adjusted daily study hours", () => {
+  const result = analyzeExamRisk({
+    appointment: { kind: "theoryExam", date: "2027-01-05" },
+    subject: { id: "math", difficulty: "medium", lectureDurationHours: 1 },
+    lectures,
+    preferences: {
+      dailyStudyHours: 4,
+      dailyHoursByDate: { "2027-01-01": 1, "2027-01-02": 2 }
+    },
+    today: "2027-01-01"
+  });
+  assert.equal(result.availableHours, 11);
+});
