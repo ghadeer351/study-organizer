@@ -37,9 +37,11 @@ export function readFormRecord(data, type, existingRecord) {
   if (type === "subject") {
     const description = value(data, "description");
     const code = value(data, "code");
+    const difficulty = value(data, "difficulty") || "medium";
     validateText(description, "الوصف", 300, false);
     validateText(code, "رمز المادة", 30, false);
-    return { id, name, description, code };
+    if (!["easy", "medium", "hard"].includes(difficulty)) invalid("اختر مستوى صعوبة صالحاً للمادة.", "difficulty");
+    return { id, name, description, code, difficulty };
   }
 
   if (type === "lecture") {
