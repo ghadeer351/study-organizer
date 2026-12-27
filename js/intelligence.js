@@ -234,7 +234,7 @@ export function generateStudyPlan({
   }
 
   tasks.sort((left, right) => left.examDate.localeCompare(right.examDate)
-    || (left.taskType === "study" ? -1 : 1)
+    || (left.taskType === right.taskType ? 0 : left.taskType === "study" ? -1 : 1)
     || left.subjectName.localeCompare(right.subjectName, "ar"));
 
   const remaining = tasks.map((task) => ({ ...task, remaining: task.remainingHours }));
