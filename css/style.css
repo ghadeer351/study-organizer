@@ -6855,3 +6855,12 @@ html {
 .study-plan-task-kind.is-review { background: var(--amber-soft); color: var(--amber); }
 .study-plan-warning { display: grid; gap: 0.2rem; margin-bottom: 0.65rem; padding: 0.65rem 0.75rem; border: 1px solid #fcd34d; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface) 88%, #f59e0b); color: #92400e; font-size: 0.76rem; }
 .study-plan-warning span { font-size: 0.7rem; }
+
+
+/* Interval-specific plans and manual task scheduling. */
+.exam-interval-plan { margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--border-subtle); }
+.exam-interval-plan > summary { cursor: pointer; color: var(--blue); font-size: 0.76rem; font-weight: 750; }
+.exam-interval-plan[open] > summary { margin-bottom: 0.6rem; }
+.study-plan-task-day-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.25rem; color: var(--text-muted); font-size: 0.65rem; }
+.study-plan-task-day-picker select { max-width: 100%; min-height: 1.85rem; padding: 0.2rem 0.35rem; border: 1px solid var(--border); border-radius: 0.35rem; background: var(--surface-raised); color: var(--text-primary); font: inherit; }
+.exam-interval-plan .study-plan { margin: 0.6rem 0 0; }
