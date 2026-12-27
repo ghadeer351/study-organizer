@@ -220,7 +220,7 @@ function getSubjectNextExamRisk(subject) {
     && !appointment.examOutcome
   ))[0];
   return nextExam ? analyzeExamRisk({
-    appointment: nextExam,
+    appointment: { ...nextExam, kind: appointmentType(nextExam) },
     subject,
     lectures: state.lectures,
     preferences: state.planningPreferences,
@@ -322,7 +322,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
       ? "قدّمتها"
       : appointment.examOutcome === "failed" ? "رسبت"
       : appointment.examOutcome === "uncertain" ? "غير مؤكدة" : "";
-    const academicRisk = !past ? analyzeExamRisk({ appointment, subject, lectures: state.lectures, preferences: state.planningPreferences }) : null;
+    const academicRisk = !past ? analyzeExamRisk({ appointment: { ...appointment, kind: type }, subject, lectures: state.lectures, preferences: state.planningPreferences }) : null;
     const academicRiskClass = academicRisk && academicRisk.level !== "unknown" ? ` academic-risk-${academicRisk.level}` : "";
     return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}${academicRiskClass}">
       <div class="appointment-row-main exam-row-columns">
@@ -404,8 +404,8 @@ function renderExamIntervals(exams) {
     const fromSubject = getSubject(fromAppointment.subjectId);
     const toSubject = getSubject(toAppointment.subjectId);
     const analysis = analyzeExamInterval({
-      fromAppointment,
-      toAppointment,
+      fromAppointment: { ...fromAppointment, kind: appointmentType(fromAppointment) },
+      toAppointment: { ...toAppointment, kind: appointmentType(toAppointment) },
       toSubject,
       lectures: state.lectures,
       preferences: state.planningPreferences
@@ -429,7 +429,7 @@ function renderExamIntervals(exams) {
 
 function renderStudyPlan(exams) {
   const plan = generateStudyPlan({
-    appointments: exams,
+    appointments: exams.map((appointment) => ({ ...appointment, kind: appointmentType(appointment) })),
     subjects: state.subjects,
     lectures: state.lectures,
     preferences: state.planningPreferences
