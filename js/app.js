@@ -49,6 +49,7 @@ import {
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
 import { getStorageReport, formatBytes } from "./storage-manager.js";
+import { analyzeExamInterval, analyzeExamRisk, DEFAULT_PLANNING_PREFERENCES, RISK_LABELS } from "./intelligence.js";
 
 try {
   localStorage.removeItem("studyFlowTimoChat");
@@ -70,6 +71,7 @@ const state = {
   importSupported: false,
   importReport: null,
   theme: "light",
+  planningPreferences: { ...DEFAULT_PLANNING_PREFERENCES },
 };
 const pageContent = document.querySelector("#page-content");
 const loadingState = document.querySelector("#loading-state");
@@ -209,9 +211,34 @@ function renderSummary() {
   </section>`;
 }
 
+function getSubjectNextExamRisk(subject) {
+  const today = new Date().toISOString().slice(0, 10);
+  const nextExam = sortAppointments(state.appointments.filter((appointment) =>
+    appointment.subjectId === subject.id
+    && appointmentType(appointment) !== "personal"
+    && appointment.date >= today
+    && !appointment.examOutcome
+  ))[0];
+  return nextExam ? analyzeExamRisk({
+    appointment: nextExam,
+    subject,
+    lectures: state.lectures,
+    preferences: state.planningPreferences,
+    today
+  }) : null;
+}
+
+function renderAcademicRiskBadge(risk) {
+  if (!risk) return "";
+  return `<span class="academic-risk-badge academic-risk-badge-${risk.level}">${risk.label}</span>`;
+}
+
 function renderSubjectCard(subject, index = 0) {
   const progress = getSubjectProgress(subject.id, state.lectures);
   const isComplete = progress.total > 0 && progress.mastered === progress.total;
+  const risk = getSubjectNextExamRisk(subject);
+  const riskClass = risk && risk.level !== "unknown" ? ` academic-risk-${risk.level}` : "";
+  const difficulty = ({ easy: "سهلة", medium: "متوسطة", hard: "صعبة" })[subject.difficulty || "medium"];
   const progressBars = [
     { type: "theory", label: "نظري", total: progress.theory, mastered: progress.theoryMastered, percent: progress.theoryPercent },
     { type: "practical", label: "عملي", total: progress.practical, mastered: progress.practicalMastered, percent: progress.practicalPercent }
@@ -219,11 +246,13 @@ function renderSubjectCard(subject, index = 0) {
       <div class="subject-progress-line"><span>${item.label}</span><strong>${percentText(item.percent)}</strong></div>
       <progress class="progress progress-${item.type}" value="${item.percent}" max="100" aria-label="${item.label}: أتقنت ${numberText(item.mastered)} من ${numberText(item.total)} محاضرة">${item.percent}%</progress>
     </div>`).join("");
-  return `<article class="subject-card ${isComplete ? "is-complete" : ""}">
+  return `<article class="subject-card ${isComplete ? "is-complete" : ""}${riskClass}">
     <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
     <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
     <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
-    </a>${progressBars ? `<div class="subject-progress-list" aria-label="تقدم دراسة المادة">${progressBars}</div>` : ""}
+    </a>
+    <div class="subject-academic-meta"><span class="subject-difficulty-tag">الصعوبة: ${difficulty}</span>${risk ? renderAcademicRiskBadge(risk) : ""}</div>
+    ${progressBars ? `<div class="subject-progress-list" aria-label="تقدم دراسة المادة">${progressBars}</div>` : ""}
   </article>`;
 }
 
@@ -293,7 +322,9 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
       ? "قدّمتها"
       : appointment.examOutcome === "failed" ? "رسبت"
       : appointment.examOutcome === "uncertain" ? "غير مؤكدة" : "";
-    return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}">
+    const academicRisk = !past ? analyzeExamRisk({ appointment, subject, lectures: state.lectures, preferences: state.planningPreferences }) : null;
+    const academicRiskClass = academicRisk && academicRisk.level !== "unknown" ? ` academic-risk-${academicRisk.level}` : "";
+    return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}${academicRiskClass}">
       <div class="appointment-row-main exam-row-columns">
         <strong class="exam-subject-name"><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
         <div class="exam-date-column">
@@ -302,6 +333,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
           <span class="appointment-time"><span class="exam-time-icon" aria-hidden="true">◷</span>${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
         </div>
         ${renderExamCardStatus(appointment)}
+        ${academicRisk ? renderAcademicRiskBadge(academicRisk) : ""}
         ${(appointment.details || appointment.location) ? `<div class="exam-details-cell"><button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div></div>` : ""}
       </div>
       <div class="appointment-actions" aria-label="إجراءات الامتحان">
@@ -365,6 +397,36 @@ function sortSubjectsByNextAppointment(subjects) {
   });
 }
 
+function renderExamIntervals(exams) {
+  if (exams.length < 2) return "";
+  const intervals = exams.slice(0, -1).map((fromAppointment, index) => {
+    const toAppointment = exams[index + 1];
+    const fromSubject = getSubject(fromAppointment.subjectId);
+    const toSubject = getSubject(toAppointment.subjectId);
+    const analysis = analyzeExamInterval({
+      fromAppointment,
+      toAppointment,
+      toSubject,
+      lectures: state.lectures,
+      preferences: state.planningPreferences
+    });
+    const gapLabel = analysis.gapDays === 0 ? "لا توجد أيام دراسة فاصلة"
+      : analysis.gapDays === 1 ? "يوم دراسة واحد"
+        : `${numberText(analysis.gapDays)} أيام دراسة فاصلة`;
+    const riskClass = analysis.level === "unknown" ? "" : ` academic-risk-${analysis.level}`;
+    return `<article class="exam-interval-card${riskClass}">
+      <div class="exam-interval-route"><strong>${escapeHTML(fromSubject?.name || "المادة السابقة")}</strong><span aria-hidden="true">←</span><strong>${escapeHTML(toSubject?.name || "المادة التالية")}</strong></div>
+      <div class="exam-interval-meta"><span>${gapLabel}</span>${renderAcademicRiskBadge(analysis)}</div>
+      <p>${analysis.recommendation}</p>
+      <small>العمل المتوقع للمادة التالية: ${numberText(analysis.requiredHours)} ساعة · الوقت المتاح في هذه الفترة: ${numberText(analysis.availableHours)} ساعة</small>
+    </article>`;
+  }).join("");
+  return `<section class="exam-intervals" aria-labelledby="exam-intervals-title">
+    <div class="exam-intervals-heading"><div><h2 id="exam-intervals-title">تحليل الفترات بين الامتحانات</h2><p>تُحسب الأيام المتاحة بعد الامتحان الأول وقبل الامتحان التالي، مع مراعاة حجم محاضرات المادة التالية وصعوبتها.</p></div></div>
+    <div class="exam-intervals-grid">${intervals}</div>
+  </section>`;
+}
+
 function renderSchedules(subjectId = null) {
   const selectedSubject = subjectId ? getSubject(subjectId) : null;
   const visible = selectedSubject ? state.appointments.filter((item) => item.subjectId === selectedSubject.id) : state.appointments;
@@ -373,11 +435,9 @@ function renderSchedules(subjectId = null) {
   const examList = (type) => {
     const list = sortAppointments(exams.filter((item) => appointmentType(item) === type && !item.examOutcome));
     if (!list.length) return `<div class="exam-empty"><span class="exam-empty-icon" aria-hidden="true">${type === "theoryExam" ? iconBook() : iconLecture("practical")}</span><strong>لا توجد امتحانات مجدولة</strong></div>`;
-    return `<ul class="appointment-list">${list.map((item, index) => {
+    return `<ul class="appointment-list">${list.map((item) => {
       const subject = getSubject(item.subjectId);
-      const next = list[index + 1];
-      const gap = next ? Math.max(0, dateDifference(item.date, next.date) - 1) : null;
-      return `${renderAppointmentRow(item, subject, true, "exam-list-item")}${gap === null ? "" : `<div class="exam-gap" aria-label="${gap === 0 ? "لا يوجد يوم فاصل" : `${numberText(gap)} ${gap === 1 ? "يوم فاصل" : "أيام فاصلة"}`} "><span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : "أيام فاصلة"}</span></span></div>`}`;
+      return renderAppointmentRow(item, subject, true, "exam-list-item");
     }).join("")}</ul>`;
   };
   const recordedExams = sortAppointments(exams.filter((item) => item.examOutcome));
@@ -391,7 +451,7 @@ function renderSchedules(subjectId = null) {
   const nearest = orderedExams[0];
   const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");
   const nextPractical = orderedExams.find((item) => appointmentType(item) === "practicalExam");
-  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div>${recordedSection}</section>`;
+  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section>${renderExamIntervals(orderedExams)}<div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div>${recordedSection}</section>`;
 }
 function getAppointmentCountdownDays(date, today = new Date().toISOString().slice(0, 10)) {
   return dateDifference(today, date);
@@ -561,6 +621,18 @@ async function refreshStorageReport() {
   }
 }
 
+function renderPlanningSettings() {
+  const preferences = { ...DEFAULT_PLANNING_PREFERENCES, ...state.planningPreferences };
+  return `<section class="settings-panel planning-settings-panel" aria-labelledby="planning-settings-heading">
+    <div class="settings-panel-heading"><div><p class="eyebrow">التحليل والتخطيط</p><h2 id="planning-settings-heading">إعدادات التخطيط الدراسي</h2><p class="section-description">تُستخدم هذه القيم لحساب ضغط الامتحانات والفترات المتاحة وتوليد الخطط لاحقاً.</p></div></div>
+    <form class="planning-settings-form" data-planning-settings>
+      <label><span>ساعات الدراسة المتاحة يومياً</span><input name="dailyStudyHours" type="number" min="1" max="16" step="0.5" value="${preferences.dailyStudyHours}" required><small>عدد الساعات التي تستطيع تخصيصها للدراسة في اليوم.</small></label>
+      <label><span>متوسط مدة المحاضرة (بالساعات)</span><input name="lectureDurationHours" type="number" min="0.25" max="8" step="0.25" value="${preferences.lectureDurationHours}" required><small>يُطبّق المتوسط على المحاضرات غير المتقنة، مع وقت أقل للمراجعة.</small></label>
+      <button class="button button-primary" type="submit">حفظ إعدادات التخطيط</button>
+    </form>
+  </section>`;
+}
+
 function renderSettings() {
   return `<section class="page-view settings-view" id="settings" aria-labelledby="page-title">
     <header class="page-heading"><div><p class="eyebrow">إدارة StudyFlow</p><h1 id="page-title">الإعدادات</h1><p class="page-subtitle">إدارة مجلدات المحاضرات والنسخ الاحتياطية لبياناتك.</p></div><span class="heading-mark" aria-hidden="true">⚙</span></header>
@@ -571,6 +643,7 @@ function renderSettings() {
         <button class="button ${state.theme === "dark" ? "button-primary" : "button-secondary"}" type="button" data-action="set-theme" data-theme="dark" ${state.theme === "dark" ? 'aria-pressed="true"' : 'aria-pressed="false"'}>الوضع الداكن</button>
       </div>
     </section>
+    ${renderPlanningSettings()}
     ${renderFolderImportTools()}
     ${renderDatabaseBackupTools()}
     ${renderStorageTools()}
@@ -809,9 +882,10 @@ function renderApp() {
 async function loadData() {
   await openDatabase();
   await Promise.all([deleteSetting("telegramSyncToken"), deleteSetting("timoWelcomeDismissed")]);
-  let [subjects, lectures, grades, appointments, legacyRecords, attachments, subjectCourseAttachments, importRoot, savedTheme] = await Promise.all([
+  let [subjects, lectures, grades, appointments, legacyRecords, attachments, subjectCourseAttachments, importRoot, savedTheme, savedPlanningPreferences] = await Promise.all([
     getSubjects(), getLectures(), getGrades(), getAppointments(), getLegacyRecords(),
-    getLectureAttachments(), getSubjectCourseAttachments(), getSetting(IMPORT_ROOT_SETTING_KEY), getSetting("studyFlowTheme").catch(() => undefined)
+    getLectureAttachments(), getSubjectCourseAttachments(), getSetting(IMPORT_ROOT_SETTING_KEY), getSetting("studyFlowTheme").catch(() => undefined),
+    getSetting("studyFlowPlanningPreferences").catch(() => undefined)
   ]);
 
   const sectionDefaultsApplied = await getSetting("studyFlowSectionDefaultsV1Applied");
@@ -846,6 +920,10 @@ async function loadData() {
   state.secondaryAttachments = [];
   state.subjectCourseAttachments = subjectCourseAttachments;
   state.theme = savedTheme === "dark" ? "dark" : "light";
+  state.planningPreferences = {
+    dailyStudyHours: Number(savedPlanningPreferences?.dailyStudyHours) || DEFAULT_PLANNING_PREFERENCES.dailyStudyHours,
+    lectureDurationHours: Number(savedPlanningPreferences?.lectureDurationHours) || DEFAULT_PLANNING_PREFERENCES.lectureDurationHours
+  };
   applyTheme(state.theme);
 }
 
@@ -1081,7 +1159,8 @@ function openRecordDialog(type, record = {}, subjectId = "", defaultLectureType 
   if (type === "subject") {
     fields = field("name", "اسم المادة", record.name, { required: true, maxLength: 100 }) +
       field("description", "وصف المادة (اختياري)", record.description, { maxLength: 300, multiline: true }) +
-      field("code", "رمز المادة (اختياري)", record.code, { maxLength: 30 });
+      field("code", "رمز المادة (اختياري)", record.code, { maxLength: 30 }) +
+      field("difficulty", "صعوبة المادة", record.difficulty || "medium", { select: [["easy", "سهلة"], ["medium", "متوسطة"], ["hard", "صعبة"]] });
   } else if (type === "lecture") {
     fields = field("name", isEdit ? "عنوان المحاضرة" : "عنوان المحاضرة (اختياري)", record.title, {
       required: isEdit,
@@ -2105,6 +2184,30 @@ form.addEventListener("click", (event) => {
     confirmAppointmentDatePicker();
   } else if (action === "cancel-date-picker") {
     resetAppointmentDatePicker();
+  }
+});
+
+pageContent.addEventListener("submit", async (event) => {
+  const settingsForm = event.target.closest("[data-planning-settings]");
+  if (!settingsForm) return;
+  event.preventDefault();
+  if (mutationInProgress) return;
+  const data = new FormData(settingsForm);
+  const dailyStudyHours = Number(data.get("dailyStudyHours"));
+  const lectureDurationHours = Number(data.get("lectureDurationHours"));
+  if (!Number.isFinite(dailyStudyHours) || dailyStudyHours < 1 || dailyStudyHours > 16
+    || !Number.isFinite(lectureDurationHours) || lectureDurationHours < 0.25 || lectureDurationHours > 8) {
+    showNotice("تحقق من ساعات الدراسة ومتوسط مدة المحاضرة.", true);
+    return;
+  }
+  const preferences = { dailyStudyHours, lectureDurationHours };
+  try {
+    await setSetting("studyFlowPlanningPreferences", preferences);
+    state.planningPreferences = preferences;
+    renderApp();
+    showNotice("تم حفظ إعدادات التخطيط وتحديث التحليلات.");
+  } catch (error) {
+    showNotice(error.message || "تعذّر حفظ إعدادات التخطيط.", true);
   }
 });
 
