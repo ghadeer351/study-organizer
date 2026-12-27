@@ -13,8 +13,8 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - Export and restore a complete local database backup, including stored file contents.
 - View overall and per-subject progress summaries.
 - Analyze exam risk and the study pressure between consecutive exams using subject difficulty and lecture status.
-- Generate an automatic daily study plan, with editable daily study-hour capacity, manual lecture-to-day assignment, and dedicated plans between consecutive exams.
-- Configure subject difficulty and average lecture duration, plus the daily study-hour target.
+- Show a compact visual timeline between consecutive exams, color-coded by available preparation time and estimated lecture workload.
+- Configure subject difficulty and average lecture duration for exam-pressure estimates.
 - Export supported records to PDF.
 - Store data locally in the browser using IndexedDB.
 - Review local storage estimates and attachment sizes.
@@ -51,7 +51,7 @@ Run `npm test` with Node.js 22 or newer.
 - `js/backup.js` — complete database backup and restore
 - `js/importer.js` — local lecture-folder importing
 - `js/progress.js` — progress calculations and lecture status helpers
-- `js/intelligence.js` — workload estimates, exam-risk analysis, interval analysis, and daily study-plan generation
+- `js/intelligence.js` — workload estimates, exam-risk analysis, and interval analysis
 - `js/navigation.js` — in-app navigation
 - `js/validation.js` — form validation
 - `js/vendor/pdf-lib.min.js` — PDF generation library
