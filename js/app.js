@@ -2251,7 +2251,7 @@ pageContent.addEventListener("change", (event) => {
   if (planHoursInput instanceof HTMLInputElement) {
     const date = planHoursInput.dataset.planDayHours;
     const hours = Number(planHoursInput.value);
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date || "") || !Number.isFinite(hours) || hours < 0.5 || hours > 16) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "") || !Number.isFinite(hours) || hours < 0.5 || hours > 16) {
       showNotice("أدخل عدداً صحيحاً لساعات الدراسة بين نصف ساعة و١٦ ساعة.", true);
       renderApp();
       return;
