@@ -6765,102 +6765,58 @@ html {
 }
 
 
-/* Academic intelligence: risk cues for subject cards, exams, and exam intervals. */
-.subject-academic-meta,
-.exam-interval-meta {
+/* Exam timeline: compact colored connectors between the original exam cards. */
+.schedules-view .exam-timeline-list { display: grid; gap: 0; }
+.schedules-view .exam-timeline-list > .exam-appointment-row { position: relative; z-index: 1; }
+.exam-timeline-gap {
+  --timeline-color: #16a34a;
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
+  min-height: 2.8rem;
   align-items: center;
-  gap: 0.4rem;
-}
-.subject-academic-meta { grid-column: 1 / -1; }
-.subject-difficulty-tag,
-.academic-risk-badge {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  padding: 0.22rem 0.55rem;
-  border: 1px solid var(--border);
-  border-radius: 99px;
+  gap: 0.55rem;
+  margin: 0;
+  padding-inline-start: 2.2rem;
   color: var(--text-secondary);
-  background: var(--surface-raised);
-  font-size: 0.7rem;
-  font-weight: 750;
 }
-.academic-risk-badge-critical { color: #b91c1c; border-color: #fca5a5; background: color-mix(in srgb, var(--surface) 88%, #ef4444); }
-.academic-risk-badge-high { color: #b45309; border-color: #fcd34d; background: color-mix(in srgb, var(--surface) 88%, #f59e0b); }
-.academic-risk-badge-moderate { color: #1d4ed8; border-color: #93c5fd; background: color-mix(in srgb, var(--surface) 90%, #3b82f6); }
-.academic-risk-badge-stable { color: #15803d; border-color: #86efac; background: color-mix(in srgb, var(--surface) 90%, #22c55e); }
-.subject-card.academic-risk-critical,
-.schedules-view .exam-appointment-row.academic-risk-critical,
-.exam-interval-card.academic-risk-critical { border-color: color-mix(in srgb, var(--border) 35%, #dc2626); border-inline-start-color: #dc2626; }
-.subject-card.academic-risk-high,
-.schedules-view .exam-appointment-row.academic-risk-high,
-.exam-interval-card.academic-risk-high { border-color: color-mix(in srgb, var(--border) 35%, #d97706); border-inline-start-color: #d97706; }
-.subject-card.academic-risk-moderate,
-.schedules-view .exam-appointment-row.academic-risk-moderate,
-.exam-interval-card.academic-risk-moderate { border-color: color-mix(in srgb, var(--border) 35%, #2563eb); border-inline-start-color: #2563eb; }
-.subject-card.academic-risk-stable,
-.schedules-view .exam-appointment-row.academic-risk-stable,
-.exam-interval-card.academic-risk-stable { border-color: color-mix(in srgb, var(--border) 35%, #16a34a); border-inline-start-color: #16a34a; }
-.exam-intervals { margin: 1rem 0 1.2rem; }
-.exam-intervals-heading { margin-bottom: 0.65rem; }
-.exam-intervals-heading h2 { color: var(--navy); font-size: 1rem; }
-.exam-intervals-heading p { margin-top: 0.2rem; color: var(--text-secondary); font-size: 0.78rem; }
-.exam-intervals-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 0.65rem; }
-.exam-interval-card {
-  display: grid;
-  gap: 0.45rem;
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+.exam-timeline-gap .exam-timeline-track {
+  position: absolute;
+  inset-inline-start: 1rem;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: 99px;
+  background: var(--timeline-color);
+  opacity: 0.72;
 }
-.exam-interval-route { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; color: var(--navy); font-size: 0.8rem; }
-.exam-interval-route span { color: var(--text-muted); }
-.exam-interval-card p { color: var(--text-secondary); font-size: 0.76rem; line-height: 1.6; }
-.exam-interval-card small { color: var(--text-muted); font-size: 0.68rem; }
-.planning-settings-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
-.planning-settings-form label { display: grid; gap: 0.35rem; color: var(--text-primary); font-size: 0.82rem; font-weight: 700; }
-.planning-settings-form input { width: 100%; min-height: 2.5rem; padding: 0.5rem 0.65rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-primary); }
-.planning-settings-form small { color: var(--text-muted); font-size: 0.7rem; font-weight: 400; }
-.planning-settings-form button { grid-column: 1 / -1; justify-self: start; }
-@media (max-width: 560px) {
-  .planning-settings-form { grid-template-columns: 1fr; }
-  .planning-settings-form button { grid-column: auto; width: 100%; }
+.exam-timeline-gap .exam-timeline-dot {
+  position: absolute;
+  inset-inline-start: 0.68rem;
+  width: 0.68rem;
+  height: 0.68rem;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--timeline-color);
+  box-shadow: 0 0 0 1px var(--timeline-color);
 }
-
-
-/* Automatic study plan. */
-.study-plan { margin: 1.1rem 0 1.3rem; }
-.study-plan-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; margin-bottom: 0.7rem; }
-.study-plan-heading h2 { color: var(--navy); font-size: 1rem; }
-.study-plan-heading p { margin-top: 0.2rem; color: var(--text-secondary); font-size: 0.76rem; }
-.study-plan-total { padding: 0.35rem 0.65rem; border: 1px solid var(--border); border-radius: 99px; background: var(--surface-raised); color: var(--text-secondary); font-size: 0.72rem; font-weight: 750; }
-.study-plan-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0.65rem; }
-.study-plan-day { min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
-.study-plan-day-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.55rem; padding-bottom: 0.55rem; border-bottom: 1px solid var(--border-subtle); }
-.study-plan-day-heading > div { display: grid; gap: 0.1rem; }
-.study-plan-day-heading strong { color: var(--navy); font-size: 0.85rem; }
-.study-plan-day-heading small { color: var(--text-muted); font-size: 0.68rem; }
-.study-plan-day-heading label { display: flex; align-items: center; gap: 0.35rem; color: var(--text-secondary); font-size: 0.68rem; }
-.study-plan-day-heading input { width: 3.6rem; min-height: 2rem; padding: 0.25rem; border: 1px solid var(--border); border-radius: 0.4rem; background: var(--surface-raised); color: var(--text-primary); text-align: center; }
-.study-plan-task-list { display: grid; gap: 0.45rem; margin: 0.55rem 0 0; padding: 0; list-style: none; }
-.study-plan-task-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0.45rem; }
-.study-plan-task-list li > div { display: grid; min-width: 0; gap: 0.08rem; }
-.study-plan-task-list strong { color: var(--text-primary); font-size: 0.74rem; overflow-wrap: anywhere; }
-.study-plan-task-list small { color: var(--text-muted); font-size: 0.66rem; }
-.study-plan-task-kind { padding: 0.15rem 0.4rem; border-radius: 99px; background: var(--blue-soft); color: var(--blue); font-size: 0.63rem; font-weight: 750; white-space: nowrap; }
-.study-plan-task-kind.is-review { background: var(--amber-soft); color: var(--amber); }
-.study-plan-warning { display: grid; gap: 0.2rem; margin-bottom: 0.65rem; padding: 0.65rem 0.75rem; border: 1px solid #fcd34d; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface) 88%, #f59e0b); color: #92400e; font-size: 0.76rem; }
-.study-plan-warning span { font-size: 0.7rem; }
-
-
-/* Interval-specific plans and manual task scheduling. */
-.exam-interval-plan { margin-top: 0.7rem; padding-top: 0.6rem; border-top: 1px solid var(--border-subtle); }
-.exam-interval-plan > summary { cursor: pointer; color: var(--blue); font-size: 0.76rem; font-weight: 750; }
-.exam-interval-plan[open] > summary { margin-bottom: 0.6rem; }
-.study-plan-task-day-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin-top: 0.25rem; color: var(--text-muted); font-size: 0.65rem; }
-.study-plan-task-day-picker select { max-width: 100%; min-height: 1.85rem; padding: 0.2rem 0.35rem; border: 1px solid var(--border); border-radius: 0.35rem; background: var(--surface-raised); color: var(--text-primary); font: inherit; }
-.exam-interval-plan .study-plan { margin: 0.6rem 0 0; }
+.exam-timeline-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.18rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--timeline-color) 28%, var(--border));
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--timeline-color) 9%, var(--surface));
+  line-height: 1.3;
+}
+.exam-timeline-label strong { color: var(--timeline-color); font-size: 0.72rem; font-weight: 850; }
+.exam-timeline-label small { color: var(--text-secondary); font-size: 0.64rem; }
+.exam-timeline-gap.academic-risk-critical { --timeline-color: #dc2626; }
+.exam-timeline-gap.academic-risk-high { --timeline-color: #d97706; }
+.exam-timeline-gap.academic-risk-moderate { --timeline-color: #2563eb; }
+.exam-timeline-gap.academic-risk-stable { --timeline-color: #16a34a; }
+.exam-timeline-gap.academic-risk-unknown { --timeline-color: #64748b; }
+:root[data-theme="dark"] .exam-timeline-label {
+  background: color-mix(in srgb, var(--timeline-color) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--timeline-color) 40%, var(--border));
+}
