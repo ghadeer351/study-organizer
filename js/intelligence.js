@@ -125,7 +125,7 @@ export function analyzeExamRisk({
     lectures,
     lectureType: getLectureType(appointment),
     difficulty: subject.difficulty || "medium",
-    lectureDurationHours: preferences.lectureDurationHours
+    lectureDurationHours: subject.lectureDurationHours ?? preferences.lectureDurationHours ?? DEFAULT_PLANNING_PREFERENCES.lectureDurationHours
   });
   const dailyStudyHours = Number(preferences.dailyStudyHours) || DEFAULT_PLANNING_PREFERENCES.dailyStudyHours;
   const availableHours = daysRemaining * dailyStudyHours;
@@ -162,7 +162,7 @@ export function analyzeExamInterval({
     lectures,
     lectureType: getLectureType(toAppointment),
     difficulty: toSubject.difficulty || "medium",
-    lectureDurationHours: preferences.lectureDurationHours
+    lectureDurationHours: toSubject.lectureDurationHours ?? preferences.lectureDurationHours ?? DEFAULT_PLANNING_PREFERENCES.lectureDurationHours
   });
   const dailyStudyHours = Number(preferences.dailyStudyHours) || DEFAULT_PLANNING_PREFERENCES.dailyStudyHours;
   const availableHours = gapDays * dailyStudyHours;
