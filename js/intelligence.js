@@ -126,7 +126,7 @@ export function analyzeExamRisk({
     lectures,
     lectureType: getLectureType(appointment),
     difficulty: subject.difficulty || "medium",
-    lectureDurationHours: subject.lectureDurationHours ?? preferences.lectureDurationHours ?? DEFAULT_LECTURE_DURATION_HOURS
+    lectureDurationHours: subject.lectureDurationHours ?? DEFAULT_LECTURE_DURATION_HOURS
   });
   const availableHours = getAvailableStudyHours(daysRemaining);
   const risk = classifyAcademicRisk(workload.requiredHours, availableHours, workload.lectureCount > 0);
@@ -144,8 +144,7 @@ export function analyzeExamInterval({
   fromAppointment,
   toAppointment,
   toSubject,
-  lectures = [],
-  preferences = DEFAULT_PLANNING_PREFERENCES
+  lectures = []
 }) {
   if (!fromAppointment?.date || !toAppointment?.date || !toSubject?.id) {
     return { level: "unknown", label: RISK_LABELS.unknown, recommendation: recommendationFor("unknown") };
