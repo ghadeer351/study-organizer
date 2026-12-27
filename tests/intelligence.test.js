@@ -64,7 +64,6 @@ test("interval analysis excludes the exam days and evaluates the following exam"
     toAppointment: { kind: "practicalExam", date: "2027-01-04" },
     toSubject: { id: "math", difficulty: "medium" },
     lectures,
-    preferences: { dailyStudyHours: 2, lectureDurationHours: 1 }
   });
 
   assert.equal(result.gapDays, 2);
