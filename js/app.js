@@ -421,7 +421,7 @@ function renderExamIntervals(exams) {
       <small>العمل المتوقع للمادة التالية: ${numberText(analysis.requiredHours)} ساعة · الوقت المتاح في هذه الفترة: ${numberText(analysis.availableHours)} ساعة</small>
       <details class="exam-interval-plan">
         <summary>عرض خطة هذه الفترة وتعديلها</summary>
-        ${renderStudyPlan([toAppointment], { fromDate: intervalStart, throughDate: toAppointment.date, title: `خطة ${toSubject?.name || "المادة التالية"} بين الامتحانين` })}
+        ${renderStudyPlan([toAppointment], { fromDate: intervalStart, throughDate: toAppointment.date, title: `خطة ${toSubject?.name || "المادة التالية"} بين الامتحانين`, id: `interval-plan-${toAppointment.id}` })}
       </details>
     </article>`;
   }).join("");
@@ -442,7 +442,10 @@ function renderStudyPlan(exams, options = {}) {
     examIds: exams.map((appointment) => appointment.id)
   });
   if (!plan.days.length && !plan.unscheduledTasks.length) return "";
-  const planStartDate = options.fromDate || new Date().toISOString().slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
+  const requestedStartDate = options.fromDate || today;
+  const planStartDate = requestedStartDate > today ? requestedStartDate : today;
+  const titleId = options.id || "study-plan-title";
   const taskDayPicker = (task) => {
     const selected = state.planningPreferences.taskDays?.[task.id] || "";
     const dates = [];
@@ -464,8 +467,8 @@ function renderStudyPlan(exams, options = {}) {
   const unscheduled = plan.unscheduledTasks.length
     ? `<aside class="study-plan-warning"><strong>هناك عمل لم تتسع له الأيام المتاحة</strong><span>${numberText(plan.unscheduledTasks.length)} مهام، بمجموع ${numberText(plan.unscheduledTasks.reduce((sum, task) => sum + task.remainingHours, 0))} ساعة. خفّض حجم العمل أو زد ساعات بعض الأيام أو ابدأ التحضير قبل اليوم.</span></aside>`
     : "";
-  return `<section class="study-plan" aria-labelledby="study-plan-title">
-    <div class="study-plan-heading"><div><h2 id="study-plan-title">${escapeHTML(options.title || "الخطة الدراسية التلقائية")}</h2><p>توزيع يومي للمحاضرات غير المتقنة والمراجعات. يمكنك تعديل ساعات اليوم أو تعيين محاضرة ليوم محدد، وتُحفظ التعديلات تلقائياً.</p></div><span class="study-plan-total">${numberText(plan.scheduledHours)} / ${numberText(plan.totalHours)} ساعة مجدولة</span></div>
+  return `<section class="study-plan" aria-labelledby="${escapeHTML(titleId)}">
+    <div class="study-plan-heading"><div><h2 id="${escapeHTML(titleId)}">${escapeHTML(options.title || "الخطة الدراسية التلقائية")}</h2><p>توزيع يومي للمحاضرات غير المتقنة والمراجعات. يمكنك تعديل ساعات اليوم أو تعيين محاضرة ليوم محدد، وتُحفظ التعديلات تلقائياً.</p></div><span class="study-plan-total">${numberText(plan.scheduledHours)} / ${numberText(plan.totalHours)} ساعة مجدولة</span></div>
     ${unscheduled}
     <div class="study-plan-days">${days || '<p class="inline-empty">لا توجد مهام مجدولة في الأيام المتاحة.</p>'}</div>
   </section>`;
@@ -2012,8 +2015,6 @@ document.addEventListener("click", async (event) => {
     if (subject && confirm(`حذف المادة «${subject.name}» وكل محاضراتها؟ لا يمكن التراجع عن هذا الإجراء.`)) {
       runMutation(() => deleteSubject(id), "تم حذف المادة ومحاضراتها المرتبطة.", "");
     }
-  } else if (action === "delete-grade" && confirm("حذف هذا التقييم؟")) {
-    runMutation(() => deleteGrade(id), "تم حذف التقييم.");
   } else if (action === "export-legacy") downloadLegacyArchive();
 });
 
