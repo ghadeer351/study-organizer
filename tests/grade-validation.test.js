@@ -40,3 +40,28 @@ test("grade validation rejects an unknown category", () => {
     /اختر نوع تقييم صالحاً/
   );
 });
+
+
+test("subject validation stores difficulty and an average lecture duration", () => {
+  const data = new FormData();
+  data.set("name", "تحليل 3");
+  data.set("description", "");
+  data.set("code", "AN3");
+  data.set("difficulty", "hard");
+  data.set("lectureDurationHours", "1.5");
+  const subject = readFormRecord(data, "subject");
+  assert.equal(subject.difficulty, "hard");
+  assert.equal(subject.lectureDurationHours, 1.5);
+});
+
+test("subject validation rejects invalid difficulty and lecture duration", () => {
+  const invalidDifficulty = new FormData();
+  invalidDifficulty.set("name", "مادة");
+  invalidDifficulty.set("difficulty", "extreme");
+  assert.throws(() => readFormRecord(invalidDifficulty, "subject"), /مستوى صعوبة صالح/);
+
+  const invalidDuration = new FormData();
+  invalidDuration.set("name", "مادة");
+  invalidDuration.set("lectureDurationHours", "0");
+  assert.throws(() => readFormRecord(invalidDuration, "subject"), /متوسطاً صحيحاً/);
+});
