@@ -49,7 +49,7 @@ import {
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
 import { getStorageReport, formatBytes } from "./storage-manager.js";
-import { analyzeExamInterval, analyzeExamRisk, DEFAULT_PLANNING_PREFERENCES, RISK_LABELS } from "./intelligence.js";
+import { analyzeExamInterval, analyzeExamRisk, DEFAULT_PLANNING_PREFERENCES, generateStudyPlan } from "./intelligence.js";
 
 try {
   localStorage.removeItem("studyFlowTimoChat");
@@ -427,6 +427,36 @@ function renderExamIntervals(exams) {
   </section>`;
 }
 
+function renderStudyPlan(exams) {
+  const plan = generateStudyPlan({
+    appointments: exams,
+    subjects: state.subjects,
+    lectures: state.lectures,
+    preferences: state.planningPreferences
+  });
+  if (!plan.days.length && !plan.unscheduledTasks.length) return "";
+  const days = plan.days.map((day) => `<article class="study-plan-day">
+    <header class="study-plan-day-heading">
+      <div><strong>${day.dateLabel}</strong><small>${numberText(day.tasks.length)} مهام · ${numberText(day.usedHours)} من ${numberText(day.capacityHours)} ساعة</small></div>
+      <label>ساعات هذا اليوم
+        <input type="number" min="0.5" max="16" step="0.5" value="${day.capacityHours}" data-plan-day-hours="${day.date}" aria-label="ساعات الدراسة في ${day.dateLabel}">
+      </label>
+    </header>
+    <ul class="study-plan-task-list">${day.tasks.map((task) => `<li>
+      <span class="study-plan-task-kind ${task.taskType === "review" ? "is-review" : ""}">${task.taskType === "review" ? "مراجعة" : "دراسة"}</span>
+      <div><strong>${escapeHTML(task.subjectName)} — ${escapeHTML(task.lectureTitle)}</strong><small>${numberText(task.hours)} ساعة · امتحان ${formatAppointmentDate(task.examDate)}</small></div>
+    </li>`).join("")}</ul>
+  </article>`).join("");
+  const unscheduled = plan.unscheduledTasks.length
+    ? `<aside class="study-plan-warning"><strong>هناك عمل لم تتسع له الأيام المتاحة</strong><span>${numberText(plan.unscheduledTasks.length)} مهام، بمجموع ${numberText(plan.unscheduledTasks.reduce((sum, task) => sum + task.remainingHours, 0))} ساعة. خفّض حجم العمل أو زد ساعات بعض الأيام أو ابدأ التحضير قبل اليوم.</span></aside>`
+    : "";
+  return `<section class="study-plan" aria-labelledby="study-plan-title">
+    <div class="study-plan-heading"><div><h2 id="study-plan-title">الخطة الدراسية التلقائية</h2><p>توزيع يومي للمحاضرات غير المتقنة والمراجعات حتى مواعيد الامتحانات. غيّر ساعات أي يوم وسيُعاد توزيع الخطة تلقائياً.</p></div><span class="study-plan-total">${numberText(plan.scheduledHours)} / ${numberText(plan.totalHours)} ساعة مجدولة</span></div>
+    ${unscheduled}
+    <div class="study-plan-days">${days || '<p class="inline-empty">لا توجد مهام مجدولة في الأيام المتاحة.</p>'}</div>
+  </section>`;
+}
+
 function renderSchedules(subjectId = null) {
   const selectedSubject = subjectId ? getSubject(subjectId) : null;
   const visible = selectedSubject ? state.appointments.filter((item) => item.subjectId === selectedSubject.id) : state.appointments;
@@ -451,7 +481,7 @@ function renderSchedules(subjectId = null) {
   const nearest = orderedExams[0];
   const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");
   const nextPractical = orderedExams.find((item) => appointmentType(item) === "practicalExam");
-  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section>${renderExamIntervals(orderedExams)}<div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div>${recordedSection}</section>`;
+  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section>${renderExamIntervals(orderedExams)}${renderStudyPlan(orderedExams)}<div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div>${recordedSection}</section>`;
 }
 function getAppointmentCountdownDays(date, today = new Date().toISOString().slice(0, 10)) {
   return dateDifference(today, date);
@@ -920,7 +950,8 @@ async function loadData() {
   state.subjectCourseAttachments = subjectCourseAttachments;
   state.theme = savedTheme === "dark" ? "dark" : "light";
   state.planningPreferences = {
-    dailyStudyHours: Number(savedPlanningPreferences?.dailyStudyHours) || DEFAULT_PLANNING_PREFERENCES.dailyStudyHours
+    dailyStudyHours: Number(savedPlanningPreferences?.dailyStudyHours) || DEFAULT_PLANNING_PREFERENCES.dailyStudyHours,
+    dailyHoursByDate: savedPlanningPreferences?.dailyHoursByDate && typeof savedPlanningPreferences.dailyHoursByDate === "object" ? savedPlanningPreferences.dailyHoursByDate : {}
   };
   applyTheme(state.theme);
 }
@@ -2214,6 +2245,29 @@ pageContent.addEventListener("change", (event) => {
     const file = backupInput.files?.[0];
     backupInput.value = "";
     if (file) restoreDatabaseBackupFromFile(file);
+    return;
+  }
+  const planHoursInput = event.target.closest("[data-plan-day-hours]");
+  if (planHoursInput instanceof HTMLInputElement) {
+    const date = planHoursInput.dataset.planDayHours;
+    const hours = Number(planHoursInput.value);
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date || "") || !Number.isFinite(hours) || hours < 0.5 || hours > 16) {
+      showNotice("أدخل عدداً صحيحاً لساعات الدراسة بين نصف ساعة و١٦ ساعة.", true);
+      renderApp();
+      return;
+    }
+    const dailyHoursByDate = { ...state.planningPreferences.dailyHoursByDate, [date]: hours };
+    const preferences = { ...state.planningPreferences, dailyHoursByDate };
+    void (async () => {
+      try {
+        await setSetting("studyFlowPlanningPreferences", preferences);
+        state.planningPreferences = preferences;
+        renderApp();
+        showNotice("تم تعديل ساعات اليوم وإعادة توزيع الخطة.");
+      } catch (error) {
+        showNotice(error.message || "تعذّر حفظ تعديل الخطة.", true);
+      }
+    })();
     return;
   }
   const sectionInput = event.target.closest("[data-action=toggle-lecture-section-enabled]");
