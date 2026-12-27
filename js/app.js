@@ -398,7 +398,7 @@ function renderExamTimelineGap(fromAppointment, toAppointment) {
     lectures: state.lectures
   });
   const gap = analysis.gapDays;
-  const gapUnit = gap === 0 ? "أيام فاصلة" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
+  const gapUnit = gap === 0 ? "امتحانان متتاليان" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
   const riskLabel = analysis.level === "unknown" ? "غير محدد" : analysis.label;
   const riskClass = analysis.level === "unknown" ? "unknown" : analysis.level;
   return `<li class="exam-gap academic-risk-${riskClass}" aria-label="${numberText(gap)} ${gapUnit}، ${escapeHTML(riskLabel)}">
@@ -771,7 +771,7 @@ function renderApp() {
 
 async function loadData() {
   await openDatabase();
-  await Promise.all([deleteSetting("telegramSyncToken"), deleteSetting("timoWelcomeDismissed")]);
+  await Promise.all([deleteSetting("telegramSyncToken"), deleteSetting("timoWelcomeDismissed"), deleteSetting("studyFlowPlanningPreferences")]);
   let [subjects, lectures, appointments, legacyRecords, attachments, subjectCourseAttachments, importRoot, savedTheme] = await Promise.all([
     getSubjects(), getLectures(), getAppointments(), getLegacyRecords(),
     getLectureAttachments(), getSubjectCourseAttachments(), getSetting(IMPORT_ROOT_SETTING_KEY), getSetting("studyFlowTheme").catch(() => undefined),
