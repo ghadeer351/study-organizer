@@ -13,7 +13,7 @@ StudyFlow is a browser-based study organizer for managing academic subjects, lec
 - Export and restore a complete local database backup, including stored file contents.
 - View overall and per-subject progress summaries.
 - Analyze exam risk and the study pressure between consecutive exams using subject difficulty and lecture status.
-- Generate an automatic daily study plan, with editable daily study-hour capacity and automatic redistribution.
+- Generate an automatic daily study plan, with editable daily study-hour capacity, manual lecture-to-day assignment, and dedicated plans between consecutive exams.
 - Configure subject difficulty and average lecture duration, plus the daily study-hour target.
 - Export supported records to PDF.
 - Store data locally in the browser using IndexedDB.
