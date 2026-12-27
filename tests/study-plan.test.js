@@ -54,3 +54,37 @@ test("no exam day is used as a study day", () => {
   assert.equal(plan.days.length, 0);
   assert.ok(plan.unscheduledTasks.length > 0);
 });
+
+
+test("interval plan only includes the next exam and dates inside that gap", () => {
+  const plan = generateStudyPlan({
+    appointments,
+    subjects,
+    lectures,
+    preferences: { dailyStudyHours: 4 },
+    today: "2027-01-01",
+    fromDate: "2027-01-04",
+    throughDate: "2027-01-05",
+    examIds: ["e2"]
+  });
+  assert.equal(plan.days.length, 1);
+  assert.equal(plan.days[0].date, "2027-01-04");
+  assert.ok(plan.days[0].tasks.every((task) => task.examId === "e2"));
+  assert.ok(plan.days[0].tasks.every((task) => task.subjectId === "s2"));
+});
+
+test("manual lecture assignment keeps a task on the chosen day", () => {
+  const taskId = "e1:l1";
+  const plan = generateStudyPlan({
+    appointments,
+    subjects,
+    lectures,
+    preferences: { dailyStudyHours: 4, taskDays: { [taskId]: "2027-01-02" } },
+    today: "2027-01-01"
+  });
+  const occurrences = plan.days.flatMap((day) => day.tasks
+    .filter((task) => task.id === taskId)
+    .map(() => day.date));
+  assert.ok(occurrences.length > 0);
+  assert.ok(occurrences.every((date) => date === "2027-01-02"));
+});
