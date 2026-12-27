@@ -45,7 +45,7 @@ import {
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
 import { getStorageReport, formatBytes } from "./storage-manager.js";
-import { analyzeExamInterval, analyzeExamRisk } from "./intelligence.js";
+import { analyzeExamInterval } from "./intelligence.js";
 
 try {
   localStorage.removeItem("studyFlowTimoChat");
@@ -204,32 +204,9 @@ function renderSummary() {
   </section>`;
 }
 
-function getSubjectNextExamRisk(subject) {
-  const today = new Date().toISOString().slice(0, 10);
-  const nextExam = sortAppointments(state.appointments.filter((appointment) =>
-    appointment.subjectId === subject.id
-    && appointmentType(appointment) !== "personal"
-    && appointment.date >= today
-    && !appointment.examOutcome
-  ))[0];
-  return nextExam ? analyzeExamRisk({
-    appointment: { ...nextExam, kind: appointmentType(nextExam) },
-    subject,
-    lectures: state.lectures,
-    today
-  }) : null;
-}
-
-function renderAcademicRiskBadge(risk) {
-  if (!risk) return "";
-  return `<span class="academic-risk-badge academic-risk-badge-${risk.level}">${risk.label}</span>`;
-}
-
 function renderSubjectCard(subject, index = 0) {
   const progress = getSubjectProgress(subject.id, state.lectures);
   const isComplete = progress.total > 0 && progress.mastered === progress.total;
-  const risk = getSubjectNextExamRisk(subject);
-  const riskClass = risk && risk.level !== "unknown" ? ` academic-risk-${risk.level}` : "";
   const difficulty = ({ easy: "سهلة", medium: "متوسطة", hard: "صعبة" })[subject.difficulty || "medium"];
   const progressBars = [
     { type: "theory", label: "نظري", total: progress.theory, mastered: progress.theoryMastered, percent: progress.theoryPercent },
@@ -238,12 +215,11 @@ function renderSubjectCard(subject, index = 0) {
       <div class="subject-progress-line"><span>${item.label}</span><strong>${percentText(item.percent)}</strong></div>
       <progress class="progress progress-${item.type}" value="${item.percent}" max="100" aria-label="${item.label}: أتقنت ${numberText(item.mastered)} من ${numberText(item.total)} محاضرة">${item.percent}%</progress>
     </div>`).join("");
-  return `<article class="subject-card ${isComplete ? "is-complete" : ""}${riskClass}">
+  return `<article class="subject-card ${isComplete ? "is-complete" : ""}">
     <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
     <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
     <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
     </a>
-    <div class="subject-academic-meta"><span class="subject-difficulty-tag">الصعوبة: ${difficulty}</span>${risk ? renderAcademicRiskBadge(risk) : ""}</div>
     ${progressBars ? `<div class="subject-progress-list" aria-label="تقدم دراسة المادة">${progressBars}</div>` : ""}
   </article>`;
 }
