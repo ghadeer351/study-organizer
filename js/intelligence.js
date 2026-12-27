@@ -1,4 +1,4 @@
-export const DEFAULT_DAILY_STUDY_HOURS = 6;
+export const REFERENCE_STUDY_HOURS_PER_DAY = 6;
 export const DEFAULT_LECTURE_DURATION_HOURS = 1;
 
 export const RISK_LABELS = Object.freeze({
@@ -29,7 +29,7 @@ function dateDifference(from, to) {
 }
 
 function getAvailableStudyHours(dayCount) {
-  return Number((Math.max(0, dayCount) * DEFAULT_DAILY_STUDY_HOURS).toFixed(2));
+  return Number((Math.max(0, dayCount) * REFERENCE_STUDY_HOURS_PER_DAY).toFixed(2));
 }
 
 function getLectureType(appointment) {
