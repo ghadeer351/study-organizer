@@ -161,7 +161,7 @@ export function analyzeExamInterval({
     lectures,
     lectureType: getLectureType(toAppointment),
     difficulty: toSubject.difficulty || "medium",
-    lectureDurationHours: toSubject.lectureDurationHours ?? preferences.lectureDurationHours ?? DEFAULT_LECTURE_DURATION_HOURS
+    lectureDurationHours: toSubject.lectureDurationHours ?? DEFAULT_LECTURE_DURATION_HOURS
   });
   const availableHours = getAvailableStudyHours(gapDays);
   const risk = classifyAcademicRisk(workload.requiredHours, availableHours, workload.lectureCount > 0);
