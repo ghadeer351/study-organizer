@@ -6789,3 +6789,38 @@ html {
   color: var(--text);
 }
 :root[data-theme="dark"] .schedules-view .exam-gap-content strong { color: var(--interval-color); }
+
+
+/* Compact risk tint for the original subject and exam cards. */
+.academic-risk-badge {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  padding: 0.22rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 750;
+}
+.academic-risk-badge-critical { color: #b91c1c; border-color: #fca5a5; background: #fff1f2; }
+.academic-risk-badge-high { color: #b45309; border-color: #fcd34d; background: #fffbeb; }
+.academic-risk-badge-moderate { color: #1d4ed8; border-color: #93c5fd; background: #eff6ff; }
+.academic-risk-badge-stable { color: #15803d; border-color: #86efac; background: #f0fdf4; }
+.subject-card.academic-risk-critical { border-color: #dc2626; border-inline-start-color: #dc2626; }
+.subject-card.academic-risk-high { border-color: #d97706; border-inline-start-color: #d97706; }
+.subject-card.academic-risk-moderate { border-color: #2563eb; border-inline-start-color: #2563eb; }
+.subject-card.academic-risk-stable { border-color: #16a34a; border-inline-start-color: #16a34a; }
+.schedules-view .exam-group .exam-appointment-row.academic-risk-critical { border-color: #fca5a5; border-inline-start-color: #dc2626; background: #fff7f7; }
+.schedules-view .exam-group .exam-appointment-row.academic-risk-high { border-color: #fcd34d; border-inline-start-color: #d97706; background: #fffdf5; }
+.schedules-view .exam-group .exam-appointment-row.academic-risk-moderate { border-color: #93c5fd; border-inline-start-color: #2563eb; background: #f7faff; }
+.schedules-view .exam-group .exam-appointment-row.academic-risk-stable { border-color: #86efac; border-inline-start-color: #16a34a; background: #f7fff9; }
+:root[data-theme="dark"] .academic-risk-badge-critical { color: #fecaca; border-color: #7f1d1d; background: #451a1a; }
+:root[data-theme="dark"] .academic-risk-badge-high { color: #fde68a; border-color: #78350f; background: #422006; }
+:root[data-theme="dark"] .academic-risk-badge-moderate { color: #bfdbfe; border-color: #1e40af; background: #172554; }
+:root[data-theme="dark"] .academic-risk-badge-stable { color: #bbf7d0; border-color: #166534; background: #052e16; }
+:root[data-theme="dark"] .schedules-view .exam-group .exam-appointment-row.academic-risk-critical { background: #2b171b; border-color: #7f1d1d; }
+:root[data-theme="dark"] .schedules-view .exam-group .exam-appointment-row.academic-risk-high { background: #2c2111; border-color: #78350f; }
+:root[data-theme="dark"] .schedules-view .exam-group .exam-appointment-row.academic-risk-moderate { background: #17233d; border-color: #1e40af; }
+:root[data-theme="dark"] .schedules-view .exam-group .exam-appointment-row.academic-risk-stable { background: #132a1c; border-color: #166534; }
