@@ -30,6 +30,19 @@ function dateDifference(from, to) {
   return Math.round((Date.UTC(toYear, toMonth - 1, toDay) - Date.UTC(fromYear, fromMonth - 1, fromDay)) / 86400000);
 }
 
+function getAvailableStudyHours(startDate, dayCount, preferences) {
+  const defaultHours = Number(preferences.dailyStudyHours) || DEFAULT_PLANNING_PREFERENCES.dailyStudyHours;
+  const dailyHoursByDate = preferences.dailyHoursByDate && typeof preferences.dailyHoursByDate === "object"
+    ? preferences.dailyHoursByDate : {};
+  let total = 0;
+  for (let offset = 0; offset < dayCount; offset += 1) {
+    const date = addDays(startDate, offset);
+    const override = Number(dailyHoursByDate[date]);
+    total += Number.isFinite(override) && override >= 0.5 && override <= 16 ? override : defaultHours;
+  }
+  return Number(total.toFixed(2));
+}
+
 function getLectureType(appointment) {
   if (appointment?.kind === "theoryExam") return "theory";
   if (appointment?.kind === "practicalExam") return "practical";
@@ -127,8 +140,7 @@ export function analyzeExamRisk({
     difficulty: subject.difficulty || "medium",
     lectureDurationHours: subject.lectureDurationHours ?? preferences.lectureDurationHours ?? DEFAULT_PLANNING_PREFERENCES.lectureDurationHours
   });
-  const dailyStudyHours = Number(preferences.dailyStudyHours) || DEFAULT_PLANNING_PREFERENCES.dailyStudyHours;
-  const availableHours = daysRemaining * dailyStudyHours;
+  const availableHours = getAvailableStudyHours(today, daysRemaining, preferences);
   const risk = classifyAcademicRisk(workload.requiredHours, availableHours, workload.lectureCount > 0);
 
   return {
@@ -164,8 +176,7 @@ export function analyzeExamInterval({
     difficulty: toSubject.difficulty || "medium",
     lectureDurationHours: toSubject.lectureDurationHours ?? preferences.lectureDurationHours ?? DEFAULT_PLANNING_PREFERENCES.lectureDurationHours
   });
-  const dailyStudyHours = Number(preferences.dailyStudyHours) || DEFAULT_PLANNING_PREFERENCES.dailyStudyHours;
-  const availableHours = gapDays * dailyStudyHours;
+  const availableHours = getAvailableStudyHours(addDays(fromAppointment.date, 1), gapDays, preferences);
   const risk = classifyAcademicRisk(workload.requiredHours, availableHours, workload.lectureCount > 0);
 
   return {
