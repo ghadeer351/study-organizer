@@ -36,10 +36,10 @@ test("daily hour overrides are applied and excess workload is reported", () => {
     appointments,
     subjects,
     lectures,
-    preferences: { dailyStudyHours: 4, dailyHoursByDate: { "2027-01-01": 1 } },
+    preferences: { dailyStudyHours: 1, dailyHoursByDate: { "2027-01-01": 0.5 } },
     today: "2027-01-01"
   });
-  assert.equal(plan.days[0].capacityHours, 1);
+  assert.equal(plan.days[0].capacityHours, 0.5);
   assert.ok(plan.unscheduledTasks.length > 0);
 });
 
