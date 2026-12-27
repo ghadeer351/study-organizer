@@ -465,7 +465,7 @@ function renderStudyPlan(exams, options = {}) {
     </li>`).join("")}</ul>
   </article>`).join("");
   const unscheduled = plan.unscheduledTasks.length
-    ? `<aside class="study-plan-warning"><strong>هناك عمل لم تتسع له الأيام المتاحة</strong><span>${numberText(plan.unscheduledTasks.length)} مهام، بمجموع ${numberText(plan.unscheduledTasks.reduce((sum, task) => sum + task.remainingHours, 0))} ساعة. خفّض حجم العمل أو زد ساعات بعض الأيام أو ابدأ التحضير قبل اليوم.</span></aside>`
+    ? `<aside class="study-plan-warning"><strong>هناك عمل لم تتسع له الأيام المتاحة</strong><span>${numberText(plan.unscheduledTasks.length)} مهام، بمجموع ${numberText(plan.unscheduledTasks.reduce((sum, task) => sum + task.remainingHours, 0))} ساعة متبقية. يمكنك تعيين يوم لكل محاضرة أو زيادة ساعات اليوم.</span><ul class="study-plan-unscheduled-list">${plan.unscheduledTasks.map((task) => `<li><div><strong>${escapeHTML(task.subjectName)} — ${escapeHTML(task.lectureTitle)}</strong><small>${numberText(task.remainingHours)} ساعة متبقية · امتحان ${formatAppointmentDate(task.examDate)}</small>${taskDayPicker(task)}</div></li>`).join("")}</ul></aside>`
     : "";
   return `<section class="study-plan" aria-labelledby="${escapeHTML(titleId)}">
     <div class="study-plan-heading"><div><h2 id="${escapeHTML(titleId)}">${escapeHTML(options.title || "الخطة الدراسية التلقائية")}</h2><p>توزيع يومي للمحاضرات غير المتقنة والمراجعات. يمكنك تعديل ساعات اليوم أو تعيين محاضرة ليوم محدد، وتُحفظ التعديلات تلقائياً.</p></div><span class="study-plan-total">${numberText(plan.scheduledHours)} / ${numberText(plan.totalHours)} ساعة مجدولة</span></div>
