@@ -442,11 +442,18 @@ function renderHorizontalExamTimeline(exams) {
       : null;
     const riskLevel = cluster ? "critical" : risk?.level || "unknown";
     const riskLabel = cluster ? "ضمن مجموعة حرجة" : risk?.label || (item.examOutcome ? "منجز" : "غير محدد");
+    const daysRemaining = getAppointmentCountdownDays(item.date);
+    const countdownMarkup = daysRemaining > 0
+      ? `<span class="exam-horizontal-countdown" aria-label="باقي ${numberText(daysRemaining)} أيام"><small>باقي</small><strong>${numberText(daysRemaining)}</strong><small>أيام</small></span>`
+      : daysRemaining === 0
+        ? `<span class="exam-horizontal-countdown is-today" aria-label="الامتحان اليوم"><small>موعده</small><strong>0</strong><small>اليوم</small></span>`
+        : `<span class="exam-horizontal-countdown is-overdue" aria-label="مضى على موعد الامتحان ${numberText(Math.abs(daysRemaining))} أيام"><small>مضى</small><strong>${numberText(Math.abs(daysRemaining))}</strong><small>يوم</small></span>`;
     items.push(`<article class="exam-horizontal-node risk-${riskLevel} ${item.examOutcome ? "is-recorded" : ""}">
       <span class="exam-horizontal-node-dot" aria-hidden="true"></span>
       <time datetime="${escapeHTML(item.date)}">${formatAppointmentDate(item.date)}</time>
       <strong>${escapeHTML(subject?.name || "مادة غير معروفة")}</strong>
       <span class="exam-horizontal-kind">${appointmentKind(item)}</span>
+      ${countdownMarkup}
       <span class="exam-horizontal-risk">${escapeHTML(riskLabel)}</span>
     </article>`);
   });
@@ -488,7 +495,10 @@ function renderSchedules(subjectId = null) {
   const nearest = orderedExams[0];
   const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");
   const nextPractical = orderedExams.find((item) => appointmentType(item) === "practicalExam");
-  const timelineExams = sortAppointments(exams.filter((item) => item.examOutcome !== "submitted"));
+  const today = new Date().toISOString().slice(0, 10);
+  const timelineExams = sortAppointments(exams.filter((item) =>
+    !(item.date < today && Boolean(item.examOutcome))
+  ));
   const summaryCards = [
     renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next"),
     renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory"),
