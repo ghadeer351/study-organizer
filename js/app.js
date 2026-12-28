@@ -389,18 +389,22 @@ function sortSubjectsByNextAppointment(subjects) {
   });
 }
 
-function renderExamDayGap(fromAppointment, toAppointment) {
-  const gap = Math.max(0, dateDifference(fromAppointment.date, toAppointment.date) - 1);
-  const label = gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
-  return `<li class="exam-gap exam-day-gap" aria-label="${numberText(gap)} ${label}">
-    <span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${label}</span></span>
+function renderExamRiskGap(appointment) {
+  const subject = getSubject(appointment.subjectId);
+  if (!subject) return "";
+  const analysis = getExamRiskForAppointment(appointment, subject);
+  if (!analysis.previousAppointment) return "";
+  const gap = analysis.gapDays ?? Math.max(0, dateDifference(analysis.previousAppointment.date, appointment.date) - 1);
+  const gapUnit = gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
+  const level = analysis.level || "unknown";
+  return `<li class="exam-gap academic-risk-${level}" aria-label="${numberText(gap)} ${gapUnit}، ${escapeHTML(analysis.label || "غير محدد")}">
+    <span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gapUnit}</span><small>${escapeHTML(analysis.label || "غير محدد")}</small></span>
   </li>`;
 }
-
 function renderExamTimelineList(exams, showGaps = false) {
   return `<ul class="appointment-list exam-timeline-list">${exams.map((item, index) => {
     const subject = getSubject(item.subjectId);
-    const gap = showGaps && index > 0 ? renderExamDayGap(exams[index - 1], item) : "";
+    const gap = showGaps ? renderExamRiskGap(item) : "";
     return `${gap}${renderAppointmentRow(item, subject, true, "exam-list-item")}`;
   }).join("")}</ul>`;
 }
