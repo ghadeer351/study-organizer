@@ -383,10 +383,19 @@ function renderExamTimelineGap(fromAppointment, toAppointment) {
   </li>`;
 }
 
-function renderExamTimelineList(exams) {
-  return `<ul class="appointment-list exam-timeline-list">${exams.map((item) => {
+function renderExamDayGap(fromAppointment, toAppointment) {
+  const gap = Math.max(0, dateDifference(fromAppointment.date, toAppointment.date));
+  const label = gap === 0 ? "بلا فاصل" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
+  return `<li class="exam-gap exam-day-gap" aria-label="${numberText(gap)} ${label}">
+    <span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${label}</span></span>
+  </li>`;
+}
+
+function renderExamTimelineList(exams, showGaps = false) {
+  return `<ul class="appointment-list exam-timeline-list">${exams.map((item, index) => {
     const subject = getSubject(item.subjectId);
-    return renderAppointmentRow(item, subject, true, "exam-list-item");
+    const gap = showGaps && index > 0 ? renderExamDayGap(exams[index - 1], item) : "";
+    return `${gap}${renderAppointmentRow(item, subject, true, "exam-list-item")}`;
   }).join("")}</ul>`;
 }
 
@@ -452,19 +461,27 @@ function renderHorizontalExamTimeline(exams) {
 function renderSchedules(subjectId = null) {
   const selectedSubject = subjectId ? getSubject(subjectId) : null;
   const visible = selectedSubject ? state.appointments.filter((item) => item.subjectId === selectedSubject.id) : state.appointments;
-  const exams = visible.filter((item) => appointmentType(item) !== "personal" && item.date);
+  // Ignore orphaned appointments whose subject no longer exists. Keep the stored
+  // appointment untouched; it simply must not appear as a real scheduled exam.
+  const exams = visible.filter((item) => appointmentType(item) !== "personal" && item.date && getSubject(item.subjectId));
   const upcomingExams = exams.filter((item) => isUpcomingDate(item.date) && !item.examOutcome);
   const examList = (type) => {
     const list = sortAppointments(exams.filter((item) => appointmentType(item) === type));
     if (!list.length) return `<div class="exam-empty"><span class="exam-empty-icon" aria-hidden="true">${type === "theoryExam" ? iconBook() : iconLecture("practical")}</span><strong>لا توجد امتحانات مجدولة</strong></div>`;
-    return renderExamTimelineList(list, type !== "practicalExam" || list.some((item) => !item.examOutcome));
+    const showGaps = type === "theoryExam" || list.some((item) => !item.examOutcome);
+    return renderExamTimelineList(list, showGaps);
   };
-  const renderExamGroup = (type, label, symbol, expanded = false) => `<section class="exam-group ${expanded ? "is-expanded" : ""}">
-    <button class="exam-group-toggle" type="button" data-action="toggle-exam-group" aria-expanded="${expanded}">
-      <span><span aria-hidden="true">${symbol}</span> ${label}</span><span class="exam-group-chevron" aria-hidden="true">⌄</span>
-    </button>
-    <div class="exam-group-content" ${expanded ? "" : "hidden"}>${examList(type)}</div>
-  </section>`;
+  const renderExamGroup = (type, label, symbol, expanded = false) => {
+    const groupCount = exams.filter((item) => appointmentType(item) === type).length;
+    const contentId = `exam-group-${type}-content`;
+    return `<section class="exam-group ${expanded ? "is-expanded" : ""}">
+      <button class="exam-group-toggle" type="button" data-action="toggle-exam-group" aria-expanded="${expanded}" aria-controls="${contentId}">
+        <span class="exam-group-heading-copy"><span class="exam-group-symbol" aria-hidden="true">${symbol}</span><span class="exam-group-heading-text"><strong>${label}</strong><small>${numberText(groupCount)} امتحانات</small></span></span>
+        <span class="exam-group-toggle-indicator" aria-hidden="true"><span class="exam-group-toggle-label">${expanded ? "إخفاء" : "عرض"}</span><span class="exam-group-chevron">⌄</span></span>
+      </button>
+      <div class="exam-group-content" id="${contentId}" ${expanded ? "" : "hidden"}>${examList(type)}</div>
+    </section>`;
+  };
   state.examClusters = analyzeExamClusters(upcomingExams);
   const orderedExams = sortAppointments(upcomingExams);
   const nearest = orderedExams[0];
