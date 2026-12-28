@@ -7140,11 +7140,11 @@ html {
 .dashboard-view .subject-critical-indicator {
   position: absolute;
   z-index: 2;
-  top: .9rem;
-  inset-inline-start: .9rem;
+  inset-inline-end: .85rem;
+  bottom: .85rem;
   display: grid;
-  width: 2rem;
-  height: 2rem;
+  width: 1.5rem;
+  height: 1.5rem;
   place-items: center;
   border-radius: 50%;
   text-decoration: none;
@@ -7152,25 +7152,24 @@ html {
 }
 .dashboard-view .subject-critical-indicator span {
   display: block;
-  width: .68rem;
-  height: .68rem;
+  width: .52rem;
+  height: .52rem;
   border-radius: 50%;
-  background: #ef233c;
-  box-shadow: 0 0 0 3px rgb(239 35 60 / 13%), 0 0 9px 3px rgb(239 35 60 / 58%);
-  animation: subject-critical-pulse 1.45s ease-in-out infinite;
+  background: #e53945;
+  box-shadow: 0 0 5px 1px rgb(229 57 69 / 32%);
+  animation: subject-critical-pulse 2.2s ease-in-out infinite;
 }
 .dashboard-view .subject-critical-indicator:hover span,
 .dashboard-view .subject-critical-indicator:focus-visible span {
-  animation-duration: .7s;
-  box-shadow: 0 0 0 4px rgb(239 35 60 / 18%), 0 0 15px 5px rgb(239 35 60 / 72%);
+  box-shadow: 0 0 7px 2px rgb(229 57 69 / 42%);
 }
 .dashboard-view .subject-critical-indicator:focus-visible {
   outline: 2px solid #ef233c;
   outline-offset: 2px;
 }
 @keyframes subject-critical-pulse {
-  0%, 100% { opacity: .48; transform: scale(.82); box-shadow: 0 0 0 2px rgb(239 35 60 / 10%), 0 0 5px 1px rgb(239 35 60 / 35%); }
-  50% { opacity: 1; transform: scale(1.18); box-shadow: 0 0 0 4px rgb(239 35 60 / 17%), 0 0 13px 5px rgb(239 35 60 / 72%); }
+  0%, 100% { opacity: .58; }
+  50% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dashboard-view .subject-critical-indicator span { animation: none; opacity: 1; }
