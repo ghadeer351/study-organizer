@@ -6913,3 +6913,105 @@ html {
 :root[data-theme="dark"] .schedules-view .exam-group .exam-appointment-row.academic-risk-unknown { border-color: #64748b; background: #1e293b; }
 :root[data-theme="dark"] .schedules-view .exam-gap.academic-risk-unknown .exam-gap-content { background: #334155; color: #e2e8f0; }
 :root[data-theme="dark"] .schedules-view .exam-gap.academic-risk-stable .exam-gap-content { background: #14532d; }
+
+
+/* Temporary horizontal exam timeline preview. Existing schedule UI stays intact. */
+.schedules-view .exam-horizontal-preview {
+  margin-top: 1.5rem;
+  padding: 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+.schedules-view .exam-horizontal-preview .section-heading { margin-bottom: 1rem; }
+.schedules-view .exam-horizontal-count {
+  padding: .35rem .7rem;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  font-size: .8rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.schedules-view .exam-horizontal-scroll {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  padding: 1.4rem .5rem .8rem;
+  scrollbar-width: thin;
+}
+.schedules-view .exam-horizontal-track {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  align-items: stretch;
+  direction: rtl;
+}
+.schedules-view .exam-horizontal-node {
+  position: relative;
+  display: flex;
+  width: 10.5rem;
+  min-height: 9rem;
+  flex: 0 0 10.5rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .38rem;
+  padding: 1rem .85rem .8rem;
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--risk-color, #64748b);
+  border-radius: .8rem;
+  background: var(--surface-raised);
+  color: var(--text);
+}
+.schedules-view .exam-horizontal-node-dot {
+  position: absolute;
+  top: -1.83rem;
+  inset-inline-start: calc(50% - .42rem);
+  width: .85rem;
+  height: .85rem;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--risk-color, #64748b);
+  box-shadow: 0 0 0 2px var(--risk-color, #64748b);
+}
+.schedules-view .exam-horizontal-node time { color: var(--text-secondary); font-size: .75rem; font-weight: 750; }
+.schedules-view .exam-horizontal-node strong { font-size: .9rem; line-height: 1.4; }
+.schedules-view .exam-horizontal-kind { color: var(--text-secondary); font-size: .75rem; }
+.schedules-view .exam-horizontal-risk { margin-top: auto; padding: .18rem .5rem; border-radius: 99px; background: color-mix(in srgb, var(--risk-color) 13%, var(--surface)); color: var(--risk-color); font-size: .72rem; font-weight: 800; }
+.schedules-view .exam-horizontal-segment {
+  display: flex;
+  width: 5.5rem;
+  flex: 0 0 5.5rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+}
+.schedules-view .exam-horizontal-segment-line { width: 100%; height: 4px; border-radius: 9px; background: var(--risk-color); }
+.schedules-view .exam-horizontal-segment-label { color: var(--text-secondary); font-size: .72rem; font-weight: 750; white-space: nowrap; }
+.schedules-view .exam-horizontal-segment small { color: var(--risk-color); font-size: .65rem; font-weight: 800; white-space: nowrap; }
+.schedules-view .exam-horizontal-node.risk-critical { --risk-color: #dc2626; }
+.schedules-view .exam-horizontal-node.risk-high { --risk-color: #d97706; }
+.schedules-view .exam-horizontal-node.risk-stable { --risk-color: #16a34a; }
+.schedules-view .exam-horizontal-node.risk-moderate { --risk-color: #2563eb; }
+.schedules-view .exam-horizontal-node.risk-unknown { --risk-color: #64748b; }
+.schedules-view .exam-horizontal-segment.risk-critical { --risk-color: #dc2626; }
+.schedules-view .exam-horizontal-segment.risk-high { --risk-color: #d97706; }
+.schedules-view .exam-horizontal-segment.risk-moderate { --risk-color: #2563eb; }
+.schedules-view .exam-horizontal-segment.risk-unknown { --risk-color: #64748b; }
+.schedules-view .exam-horizontal-node.is-recorded { --risk-color: #0f766e; }
+.schedules-view .exam-horizontal-segment.risk-stable { --risk-color: #16a34a; }
+.schedules-view .exam-horizontal-legend { display: flex; flex-wrap: wrap; gap: .55rem 1rem; margin-top: .8rem; }
+.schedules-view .exam-horizontal-legend span { display: inline-flex; align-items: center; gap: .35rem; color: var(--text-secondary); font-size: .72rem; }
+.schedules-view .exam-horizontal-legend i { width: .55rem; height: .55rem; border-radius: 50%; background: #64748b; }
+.schedules-view .exam-horizontal-legend .risk-critical { background: #dc2626; }
+.schedules-view .exam-horizontal-legend .risk-high { background: #d97706; }
+.schedules-view .exam-horizontal-legend .risk-moderate { background: #2563eb; }
+.schedules-view .exam-horizontal-legend .risk-stable { background: #16a34a; }
+.schedules-view .exam-horizontal-legend .risk-unknown { background: #64748b; }
+.schedules-view .exam-horizontal-empty { margin: 0; color: var(--text-secondary); }
+:root[data-theme="dark"] .schedules-view .exam-horizontal-node { background: var(--surface-raised); }
+@media (max-width: 600px) {
+  .schedules-view .exam-horizontal-preview { padding: .85rem; }
+  .schedules-view .exam-horizontal-node { width: 9.5rem; flex-basis: 9.5rem; }
+  .schedules-view .exam-horizontal-segment { width: 4rem; flex-basis: 4rem; }
+}

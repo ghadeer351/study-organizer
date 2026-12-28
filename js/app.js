@@ -399,6 +399,55 @@ function renderExamTimelineList(exams) {
   }).join("")}</ul>`;
 }
 
+function renderHorizontalExamTimeline(exams) {
+  if (!exams.length) {
+    return `<section class="exam-horizontal-preview" aria-labelledby="horizontal-timeline-title"><div class="section-heading"><div><p class="eyebrow">عرض تجريبي</p><h2 id="horizontal-timeline-title">الخط الزمني للامتحانات</h2></div></div><p class="exam-horizontal-empty">لا توجد امتحانات لعرضها على الخط الزمني.</p></section>`;
+  }
+  const ordered = sortAppointments(exams);
+  const clusters = state.examClusters || [];
+  const items = [];
+  ordered.forEach((item, index) => {
+    if (index > 0) {
+      const previous = ordered[index - 1];
+      const gap = dateDifference(previous.date, item.date);
+      const interval = analyzeExamInterval({
+        fromAppointment: { ...previous, kind: appointmentType(previous) },
+        toAppointment: { ...item, kind: appointmentType(item) },
+        toSubject: getSubject(item.subjectId),
+        lectures: state.lectures
+      });
+      const cluster = getExamClusterForAppointment(item, clusters);
+      const previousCluster = getExamClusterForAppointment(previous, clusters);
+      const inSameCluster = Boolean(cluster && previousCluster && cluster.id === previousCluster.id);
+      const level = inSameCluster ? "critical" : interval.level || "unknown";
+      const label = gap === 0 ? "بلا فاصل" : gap === 1 ? "يوم" : `${numberText(gap)} أيام`;
+      const riskText = level === "critical" ? "حرجة" : level === "unknown" ? "غير محدد" : level === "stable" ? "مستقرة" : interval.label || "تحتاج انتباهاً";
+      items.push(`<div class="exam-horizontal-segment risk-${level}" aria-label="${label} بين الامتحانين، ${riskText}"><span class="exam-horizontal-segment-line"></span><span class="exam-horizontal-segment-label">${label}</span><small>${escapeHTML(riskText)}</small></div>`);
+    }
+    const subject = getSubject(item.subjectId);
+    const cluster = getExamClusterForAppointment(item, clusters);
+    const risk = !item.examOutcome && isUpcomingDate(item.date) && subject
+      ? analyzeExamRisk({ appointment: { ...item, kind: appointmentType(item) }, subject, lectures: state.lectures })
+      : null;
+    const riskLevel = cluster ? "critical" : risk?.level || "unknown";
+    const riskLabel = cluster ? "ضمن مجموعة حرجة" : risk?.label || (item.examOutcome ? "منجز" : "غير محدد");
+    items.push(`<article class="exam-horizontal-node risk-${riskLevel} ${item.examOutcome ? "is-recorded" : ""}">
+      <span class="exam-horizontal-node-dot" aria-hidden="true"></span>
+      <time datetime="${escapeHTML(item.date)}">${formatAppointmentDate(item.date)}</time>
+      <strong>${escapeHTML(subject?.name || "مادة غير معروفة")}</strong>
+      <span class="exam-horizontal-kind">${appointmentKind(item)}</span>
+      <span class="exam-horizontal-risk">${escapeHTML(riskLabel)}</span>
+    </article>`);
+  });
+  return `<section class="exam-horizontal-preview" aria-labelledby="horizontal-timeline-title">
+    <div class="section-heading"><div><p class="eyebrow">عرض تجريبي — دون حذف العرض الحالي</p><h2 id="horizontal-timeline-title">الخط الزمني للامتحانات</h2><p class="section-description">نظرة واحدة على ترتيب الامتحانات والفترات بينها وحالة كل مادة.</p></div><span class="exam-horizontal-count">${numberText(ordered.length)} امتحانات</span></div>
+    <div class="exam-horizontal-scroll" tabindex="0" aria-label="خط زمني أفقي قابل للتمرير">
+      <div class="exam-horizontal-track">${items.join("")}</div>
+    </div>
+    <div class="exam-horizontal-legend"><span><i class="risk-critical"></i>حرجة</span><span><i class="risk-high"></i>ضغط مرتفع</span><span><i class="risk-moderate"></i>ضغط متوسط</span><span><i class="risk-stable"></i>مستقرة</span><span><i class="risk-unknown"></i>غير محدد</span></div>
+  </section>`;
+}
+
 function renderSchedules(subjectId = null) {
   const selectedSubject = subjectId ? getSubject(subjectId) : null;
   const visible = selectedSubject ? state.appointments.filter((item) => item.subjectId === selectedSubject.id) : state.appointments;
@@ -421,7 +470,7 @@ function renderSchedules(subjectId = null) {
   const nearest = orderedExams[0];
   const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");
   const nextPractical = orderedExams.find((item) => appointmentType(item) === "practicalExam");
-  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div>${recordedSection}</section>`;
+  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div>${recordedSection}${renderHorizontalExamTimeline(exams)}</section>`;
 }
 function getAppointmentCountdownDays(date, today = new Date().toISOString().slice(0, 10)) {
   return dateDifference(today, date);
