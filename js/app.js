@@ -473,12 +473,24 @@ function renderSchedules(subjectId = null) {
     if (!list.length) return `<div class="exam-empty"><span class="exam-empty-icon" aria-hidden="true">${type === "theoryExam" ? iconBook() : iconLecture("practical")}</span><strong>لا توجد امتحانات مجدولة</strong></div>`;
     return renderExamTimelineList(list);
   };
+  const renderExamGroup = (type, label, symbol, expanded = false) => `<section class="exam-group ${expanded ? "is-expanded" : ""}">
+    <button class="exam-group-toggle" type="button" data-action="toggle-exam-group" aria-expanded="${expanded}">
+      <span><span aria-hidden="true">${symbol}</span> ${label}</span><span class="exam-group-chevron" aria-hidden="true">⌄</span>
+    </button>
+    <div class="exam-group-content" ${expanded ? "" : "hidden"}>${examList(type)}</div>
+  </section>`;
   state.examClusters = analyzeExamClusters(upcomingExams);
   const orderedExams = sortAppointments(upcomingExams);
   const nearest = orderedExams[0];
   const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");
   const nextPractical = orderedExams.find((item) => appointmentType(item) === "practicalExam");
-  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div>${renderHorizontalExamTimeline(exams)}</section>`;
+  const timelineExams = sortAppointments(exams.filter((item) => item.examOutcome !== "submitted"));
+  const summaryCards = [
+    renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next"),
+    renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory"),
+    ...(nextPractical ? [renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")] : [])
+  ].join("");
+  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${summaryCards}</section><div class="exam-columns">${renderExamGroup("theoryExam", "الامتحانات النظرية", "▣", true)}${renderExamGroup("practicalExam", "الامتحانات العملية", "⚒", false)}</div>${renderHorizontalExamTimeline(timelineExams)}</section>`;
 }
 function getAppointmentCountdownDays(date, today = new Date().toISOString().slice(0, 10)) {
   return dateDifference(today, date);
