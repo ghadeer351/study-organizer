@@ -201,9 +201,9 @@ export function analyzeExamSequenceRisk({
   const previous = upcoming[index - 1];
   if (previous) {
     const fromAppointment = { ...previous, kind: previous.kind || (previous.id?.endsWith(":practical-exam") ? "practicalExam" : "theoryExam") };
-    return analyzeExamInterval({ fromAppointment, toAppointment: current, toSubject: subject, lectures });
+    return { ...analyzeExamInterval({ fromAppointment, toAppointment: current, toSubject: subject, lectures }), previousAppointment: previous };
   }
-  return analyzeExamRisk({ appointment: current, subject, lectures, today });
+  return { ...analyzeExamRisk({ appointment: current, subject, lectures, today }), previousAppointment: null };
 }
 
 export const EXAM_CLUSTER_MAX_GAP_DAYS = 2;
