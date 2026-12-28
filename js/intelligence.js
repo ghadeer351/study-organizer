@@ -155,7 +155,9 @@ export function analyzeExamInterval({
     lectureDurationHours: toSubject.lectureDurationHours ?? DEFAULT_LECTURE_DURATION_HOURS
   });
   const availableHours = getAvailableStudyHours(gapDays);
-  const risk = classifyAcademicRisk(workload.requiredHours, availableHours, workload.lectureCount > 0);
+  const risk = workload.lectureCount > 0
+    ? { ...classifyAcademicRisk(workload.requiredHours, availableHours, true), basis: "workload-and-time" }
+    : classifyTimeOnlyRisk(gapDays);
 
   return {
     ...risk,
