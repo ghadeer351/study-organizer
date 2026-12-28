@@ -384,8 +384,8 @@ function renderExamTimelineGap(fromAppointment, toAppointment) {
 }
 
 function renderExamDayGap(fromAppointment, toAppointment) {
-  const gap = Math.max(0, dateDifference(fromAppointment.date, toAppointment.date));
-  const label = gap === 0 ? "بلا فاصل" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
+  const gap = Math.max(0, dateDifference(fromAppointment.date, toAppointment.date) - 1);
+  const label = gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
   return `<li class="exam-gap exam-day-gap" aria-label="${numberText(gap)} ${label}">
     <span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${label}</span></span>
   </li>`;
@@ -422,7 +422,8 @@ function renderHorizontalExamTimeline(exams) {
         : dateDifference(cluster.windowStart, cluster.firstDate);
       items.push(renderSegment("critical", `${numberText(preparationDays)} أيام`, "تحضير حرج"));
     } else if (previous) {
-      const gap = dateDifference(previous.date, item.date);
+      const elapsedDays = dateDifference(previous.date, item.date);
+      const gap = Math.max(0, elapsedDays - 1);
       const interval = analyzeExamInterval({
         fromAppointment: { ...previous, kind: appointmentType(previous) },
         toAppointment: { ...item, kind: appointmentType(item) },
@@ -431,7 +432,7 @@ function renderHorizontalExamTimeline(exams) {
       });
       const inSameCluster = Boolean(cluster && previousCluster && cluster.id === previousCluster.id);
       const level = inSameCluster ? "critical" : interval.level || "unknown";
-      const label = gap === 0 ? "بلا فاصل" : gap === 1 ? "يوم" : `${numberText(gap)} أيام`;
+      const label = gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : `${numberText(gap)} أيام فاصلة`;
       const riskText = level === "critical" ? "حرجة" : level === "unknown" ? "غير محدد" : level === "stable" ? "مستقرة" : interval.label || "تحتاج انتباهاً";
       items.push(renderSegment(level, label, riskText));
     }
