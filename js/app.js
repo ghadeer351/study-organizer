@@ -416,6 +416,11 @@ function getAppointmentCountdownDays(date, today = new Date().toISOString().slic
   return dateDifference(today, date);
 }
 
+function renderAcademicRiskBadge(risk) {
+  if (!risk) return "";
+  return `<span class="academic-risk-badge academic-risk-badge-${risk.level}">${escapeHTML(risk.label)}</span>`;
+}
+
 function renderExamCardStatus(appointment) {
   return getAppointmentCountdownDays(appointment.date) <= 0 ? renderExamOutcomePicker(appointment) : renderAppointmentCountdown(appointment.date);
 }
