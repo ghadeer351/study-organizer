@@ -6888,3 +6888,28 @@ html {
 :root[data-theme="dark"] .schedules-view .exam-cluster-window .exam-gap-content { background: #4c1d24; color: #fecaca; }
 :root[data-theme="dark"] .schedules-view .exam-cluster-window .exam-gap-content strong,
 :root[data-theme="dark"] .schedules-view .exam-cluster-window .exam-gap-content > span { color: #fecaca; }
+
+
+.schedules-view .exam-group .exam-appointment-row.academic-risk-stable {
+  border: 2px solid #22c55e;
+  border-inline-start: 6px solid #15803d;
+  background: #ecfdf3;
+}
+.schedules-view .exam-group .exam-appointment-row.academic-risk-unknown {
+  border: 2px dashed #94a3b8;
+  border-inline-start: 6px solid #64748b;
+  background: #f1f5f9;
+}
+.schedules-view .exam-gap.academic-risk-unknown .exam-gap-content {
+  border-style: dashed;
+  background: #e2e8f0;
+  color: #334155;
+}
+.schedules-view .exam-gap.academic-risk-stable .exam-gap-content {
+  border-color: #16a34a;
+  background: #dcfce7;
+}
+:root[data-theme="dark"] .schedules-view .exam-group .exam-appointment-row.academic-risk-stable { border-color: #16a34a; background: #123321; }
+:root[data-theme="dark"] .schedules-view .exam-group .exam-appointment-row.academic-risk-unknown { border-color: #64748b; background: #1e293b; }
+:root[data-theme="dark"] .schedules-view .exam-gap.academic-risk-unknown .exam-gap-content { background: #334155; color: #e2e8f0; }
+:root[data-theme="dark"] .schedules-view .exam-gap.academic-risk-stable .exam-gap-content { background: #14532d; }
