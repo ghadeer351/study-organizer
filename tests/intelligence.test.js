@@ -133,9 +133,9 @@ test("sequence risk uses the same workload-aware interval classification across 
   assert.equal(result.basis, "time");
 });
 
-test("tracked workload prevents cluster proximity from forcing a critical sequence risk", () => {
+test("tracked workload prevents a close exam cluster from forcing a critical sequence risk", () => {
   const first = { id: "first", kind: "theoryExam", date: "2027-01-01" };
-  const target = { id: "analysis-3", kind: "theoryExam", date: "2027-01-08" };
+  const target = { id: "analysis-3", kind: "theoryExam", date: "2027-01-04" };
   const result = analyzeExamSequenceRisk({
     appointment: target,
     appointments: [first, target],
