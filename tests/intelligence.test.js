@@ -4,7 +4,10 @@ import {
   analyzeExamInterval,
   analyzeExamRisk,
   calculateLectureWorkload,
-  classifyAcademicRisk
+  classifyAcademicRisk,
+  classifyTimeOnlyRisk,
+  analyzeExamClusters,
+  getExamClusterForAppointment
 } from "../js/intelligence.js";
 
 const lectures = [
@@ -70,4 +73,46 @@ test("interval analysis excludes the exam days and evaluates the following exam"
   assert.equal(result.lectureCount, 1);
   assert.equal(result.availableHours, 12);
   assert.equal(result.level, "stable");
+});
+
+
+test("missing lecture tracking falls back to a time-only risk estimate", () => {
+  const result = analyzeExamRisk({ appointment: { kind: "theoryExam", date: "2027-01-04" }, subject: { id: "empty" }, lectures: [], today: "2027-01-01" });
+  assert.equal(result.level, "high");
+  assert.equal(result.basis, "time");
+});
+
+test("time-only risk uses clear remaining-day bands", () => {
+  assert.equal(classifyTimeOnlyRisk(2).level, "critical");
+  assert.equal(classifyTimeOnlyRisk(5).level, "high");
+  assert.equal(classifyTimeOnlyRisk(10).level, "moderate");
+  assert.equal(classifyTimeOnlyRisk(11).level, "stable");
+});
+
+test("exam clusters include a five-day preparation window before close exam groups", () => {
+  const exams = [
+    { id: "a", kind: "theoryExam", date: "2027-01-25" },
+    { id: "b", kind: "theoryExam", date: "2027-01-31" },
+    { id: "c", kind: "practicalExam", date: "2027-02-01" },
+    { id: "d", kind: "theoryExam", date: "2027-02-05" }
+  ];
+  const clusters = analyzeExamClusters(exams, { today: "2027-01-01" });
+  assert.equal(clusters.length, 1);
+  assert.equal(clusters[0].windowStart, "2027-01-26");
+  assert.equal(clusters[0].lastDate, "2027-02-01");
+  assert.equal(getExamClusterForAppointment(exams[2], clusters).level, "critical");
+  assert.equal(getExamClusterForAppointment(exams[0], clusters), null);
+});
+
+
+test("interval risk falls back to the available gap when workload data is missing", () => {
+  const result = analyzeExamInterval({
+    fromAppointment: { kind: "theoryExam", date: "2027-01-01" },
+    toAppointment: { kind: "theoryExam", date: "2027-01-03" },
+    toSubject: { id: "empty" },
+    lectures: []
+  });
+  assert.equal(result.gapDays, 1);
+  assert.equal(result.level, "critical");
+  assert.equal(result.basis, "time");
 });

@@ -45,7 +45,7 @@ import {
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
 import { getStorageReport, formatBytes } from "./storage-manager.js";
-import { analyzeExamInterval, analyzeExamRisk } from "./intelligence.js";
+import { analyzeExamClusters, analyzeExamInterval, analyzeExamRisk, getExamClusterForAppointment } from "./intelligence.js";
 
 try {
   localStorage.removeItem("studyFlowTimoChat");
@@ -290,8 +290,10 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
       : appointment.examOutcome === "failed" ? "رسبت"
       : appointment.examOutcome === "uncertain" ? "غير مؤكدة" : "";
     const academicRisk = !past ? analyzeExamRisk({ appointment: { ...appointment, kind: type }, subject, lectures: state.lectures }) : null;
+    const cluster = getExamClusterForAppointment(appointment, state.examClusters || []);
     const academicRiskClass = academicRisk && academicRisk.level !== "unknown" ? ` academic-risk-${academicRisk.level}` : "";
-    return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}${academicRiskClass}">
+    const clusterRiskClass = cluster ? " exam-cluster-critical" : "";
+    return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}${academicRiskClass}${clusterRiskClass}">
       <div class="appointment-row-main exam-row-columns">
         <strong class="exam-subject-name"><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
         <div class="exam-date-column">
@@ -300,7 +302,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
           <span class="appointment-time"><span class="exam-time-icon" aria-hidden="true">◷</span>${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
         </div>
         ${renderExamCardStatus(appointment)}
-        ${academicRisk ? renderAcademicRiskBadge(academicRisk) : ""}
+        ${academicRisk ? renderAcademicRiskBadge(academicRisk) : ""}${cluster ? '<span class="academic-risk-badge academic-risk-badge-critical">ضمن مجموعة حرجة</span>' : ""}
         ${(appointment.details || appointment.location) ? `<div class="exam-details-cell"><button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div></div>` : ""}
       </div>
       <div class="appointment-actions" aria-label="إجراءات الامتحان">
@@ -382,10 +384,18 @@ function renderExamTimelineGap(fromAppointment, toAppointment) {
 }
 
 function renderExamTimelineList(exams) {
+  const clusters = state.examClusters || [];
+  const renderedClusters = new Set();
   return `<ul class="appointment-list exam-timeline-list">${exams.map((item, index) => {
     const subject = getSubject(item.subjectId);
+    const cluster = getExamClusterForAppointment(item, clusters);
     const connector = index > 0 ? renderExamTimelineGap(exams[index - 1], item) : "";
-    return `${connector}${renderAppointmentRow(item, subject, true, "exam-list-item")}`;
+    let clusterWindow = "";
+    if (cluster && !renderedClusters.has(cluster.id)) {
+      renderedClusters.add(cluster.id);
+      clusterWindow = `<li class="exam-gap academic-risk-critical exam-cluster-window" aria-label="فترة تحضير حرجة تسبق مجموعة امتحانات متقاربة"><span class="exam-gap-content"><strong>٥</strong><span>أيام تحضير قبل مجموعة امتحانات متقاربة</span><small>حرجة</small></span></li>`;
+    }
+    return `${connector}${clusterWindow}${renderAppointmentRow(item, subject, true, "exam-list-item")}`;
   }).join("")}</ul>`;
 }
 
@@ -406,6 +416,7 @@ function renderSchedules(subjectId = null) {
       return renderAppointmentRow(item, subject, true, "exam-list-item");
     }).join("")}</ul></section>`
     : "";
+  state.examClusters = analyzeExamClusters(upcomingExams);
   const orderedExams = sortAppointments(upcomingExams);
   const nearest = orderedExams[0];
   const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");

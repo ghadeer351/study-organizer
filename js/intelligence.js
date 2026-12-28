@@ -119,7 +119,9 @@ export function analyzeExamRisk({
     lectureDurationHours: subject.lectureDurationHours ?? DEFAULT_LECTURE_DURATION_HOURS
   });
   const availableHours = getAvailableStudyHours(daysRemaining);
-  const risk = classifyAcademicRisk(workload.requiredHours, availableHours, workload.lectureCount > 0);
+  const risk = workload.lectureCount > 0
+    ? { ...classifyAcademicRisk(workload.requiredHours, availableHours, true), basis: "workload-and-time" }
+    : classifyTimeOnlyRisk(daysRemaining);
 
   return {
     ...risk,
@@ -153,7 +155,9 @@ export function analyzeExamInterval({
     lectureDurationHours: toSubject.lectureDurationHours ?? DEFAULT_LECTURE_DURATION_HOURS
   });
   const availableHours = getAvailableStudyHours(gapDays);
-  const risk = classifyAcademicRisk(workload.requiredHours, availableHours, workload.lectureCount > 0);
+  const risk = workload.lectureCount > 0
+    ? { ...classifyAcademicRisk(workload.requiredHours, availableHours, true), basis: "workload-and-time" }
+    : classifyTimeOnlyRisk(gapDays);
 
   return {
     ...risk,
@@ -168,4 +172,56 @@ function addDays(date, amount) {
   const [year, month, day] = date.split("-").map(Number);
   const value = new Date(Date.UTC(year, month - 1, day + amount));
   return value.toISOString().slice(0, 10);
+}
+
+
+export const EXAM_CLUSTER_MAX_GAP_DAYS = 2;
+export const EXAM_CLUSTER_PREPARATION_WINDOW_DAYS = 5;
+
+function isExamAppointment(appointment) {
+  return appointment && (appointment.kind === "theoryExam" || appointment.kind === "practicalExam"
+    || appointment.id?.endsWith(":theoretical-exam") || appointment.id?.endsWith(":practical-exam"));
+}
+
+export function classifyTimeOnlyRisk(daysRemaining) {
+  if (!Number.isFinite(daysRemaining) || daysRemaining < 0) {
+    return { level: "unknown", label: RISK_LABELS.unknown, ratio: null, basis: "time" };
+  }
+  const level = daysRemaining <= 2 ? "critical"
+    : daysRemaining <= 5 ? "high"
+      : daysRemaining <= 10 ? "moderate" : "stable";
+  return { level, label: RISK_LABELS[level], ratio: null, basis: "time" };
+}
+
+export function analyzeExamClusters(appointments = [], {
+  today = new Date().toISOString().slice(0, 10),
+  proximityDays = EXAM_CLUSTER_MAX_GAP_DAYS,
+  preparationWindowDays = EXAM_CLUSTER_PREPARATION_WINDOW_DAYS
+} = {}) {
+  const upcoming = appointments
+    .filter((item) => isExamAppointment(item) && item.date && !item.examOutcome && item.date >= today)
+    .slice()
+    .sort((left, right) => left.date.localeCompare(right.date));
+  const groups = [];
+  for (const appointment of upcoming) {
+    const current = groups[groups.length - 1];
+    if (!current || dateDifference(current.lastDate, appointment.date) > proximityDays) {
+      groups.push({ firstDate: appointment.date, lastDate: appointment.date, appointments: [appointment] });
+    } else {
+      current.lastDate = appointment.date;
+      current.appointments.push(appointment);
+    }
+  }
+  return groups.filter((group) => group.appointments.length >= 2).map((group) => ({
+    ...group,
+    id: group.appointments.map((item) => item.id).join("|"),
+    windowStart: addDays(group.firstDate, -preparationWindowDays),
+    windowEnd: group.lastDate,
+    level: "critical",
+    label: RISK_LABELS.critical
+  }));
+}
+
+export function getExamClusterForAppointment(appointment, clusters = []) {
+  return clusters.find((cluster) => cluster.appointments.some((item) => item.id === appointment?.id)) || null;
 }
