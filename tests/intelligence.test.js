@@ -131,6 +131,7 @@ test("sequence risk uses the same workload-aware interval classification across 
   assert.equal(result.gapDays, 6);
   assert.equal(result.level, "moderate");
   assert.equal(result.basis, "time");
+  assert.equal(result.previousAppointment.id, "first");
 });
 
 test("tracked workload prevents a close exam cluster from forcing a critical sequence risk", () => {
