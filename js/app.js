@@ -45,7 +45,7 @@ import {
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
 import { getStorageReport, formatBytes } from "./storage-manager.js";
-import { analyzeExamInterval, analyzeExamRisk } from "./intelligence.js";
+import { analyzeExamSequenceRisk } from "./intelligence.js";
 
 try {
   localStorage.removeItem("studyFlowTimoChat");
@@ -205,23 +205,12 @@ function renderSummary() {
 }
 
 function getExamRiskForAppointment(appointment, subject, upcomingExams = null) {
-  if (!appointment || !subject) return { level: "unknown", label: "غير محددة" };
-  const ordered = sortAppointments((upcomingExams || state.appointments).filter((item) =>
-    (appointmentType(item) === "theoryExam" || appointmentType(item) === "practicalExam")
-    && !item.examOutcome
-    && isUpcomingDate(item.date)
-  )).map((item) => ({ ...item, kind: appointmentType(item) }));
-  const index = ordered.findIndex((item) => item.id === appointment.id);
-  const current = { ...appointment, kind: appointmentType(appointment) };
-  if (index > 0) {
-    return analyzeExamInterval({
-      fromAppointment: ordered[index - 1],
-      toAppointment: current,
-      toSubject: subject,
-      lectures: state.lectures
-    });
-  }
-  return analyzeExamRisk({ appointment: current, subject, lectures: state.lectures });
+  return analyzeExamSequenceRisk({
+    appointment: { ...appointment, kind: appointmentType(appointment) },
+    appointments: (upcomingExams || state.appointments).map((item) => ({ ...item, kind: appointmentType(item) })),
+    subject,
+    lectures: state.lectures
+  });
 }
 
 function getCriticalSubjectExam(subject) {
@@ -438,11 +427,13 @@ function renderHorizontalExamTimeline(exams) {
     return `<section id="exam-horizontal-timeline" class="exam-horizontal-preview" aria-labelledby="horizontal-timeline-title"><div class="section-heading"><div><p class="eyebrow">عرض تجريبي</p><h2 id="horizontal-timeline-title">الخط الزمني للامتحانات</h2></div></div><p class="exam-horizontal-empty">لا توجد امتحانات لعرضها على الخط الزمني.</p></section>`;
   }
   const ordered = sortAppointments(exams);
+  const upcomingOrdered = ordered.filter((item) => !item.examOutcome && isUpcomingDate(item.date));
   const items = [];
   const renderSegment = (level, label, riskText) =>
     `<div class="exam-horizontal-segment risk-${level}" aria-label="${label}، ${riskText}"><span class="exam-horizontal-segment-line"></span><span class="exam-horizontal-segment-label">${label}</span><small>${riskText}</small></div>`;
   ordered.forEach((item, index) => {
-    const previous = ordered[index - 1];
+    const upcomingIndex = upcomingOrdered.findIndex((exam) => exam.id === item.id);
+    const previous = upcomingIndex > 0 ? upcomingOrdered[upcomingIndex - 1] : null;
     const subject = getSubject(item.subjectId);
     const risk = !item.examOutcome && isUpcomingDate(item.date) && subject
       ? getExamRiskForAppointment(item, subject, ordered)
