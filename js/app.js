@@ -45,7 +45,7 @@ import {
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
 import { getStorageReport, formatBytes } from "./storage-manager.js";
-import { analyzeExamClusters, analyzeExamInterval, analyzeExamRisk, getExamClusterForAppointment } from "./intelligence.js";
+import { analyzeExamSequenceRisk } from "./intelligence.js";
 
 try {
   localStorage.removeItem("studyFlowTimoChat");
@@ -204,38 +204,25 @@ function renderSummary() {
   </section>`;
 }
 
+function getExamRiskForAppointment(appointment, subject, upcomingExams = null) {
+  return analyzeExamSequenceRisk({
+    appointment: { ...appointment, kind: appointmentType(appointment) },
+    appointments: (upcomingExams || state.appointments).map((item) => ({ ...item, kind: appointmentType(item) })),
+    subject,
+    lectures: state.lectures
+  });
+}
+
 function getCriticalSubjectExam(subject) {
-  const allUpcomingExams = sortAppointments(state.appointments.filter((item) =>
+  const upcoming = sortAppointments(state.appointments.filter((item) =>
     (appointmentType(item) === "theoryExam" || appointmentType(item) === "practicalExam")
     && !item.examOutcome
     && isUpcomingDate(item.date)
   ));
-  const subjectExams = allUpcomingExams.filter((item) => item.subjectId === subject.id);
-
-  return subjectExams.find((appointment) => {
-    const appointmentIndex = allUpcomingExams.findIndex((item) => item.id === appointment.id);
-    const previousExam = appointmentIndex > 0 ? allUpcomingExams[appointmentIndex - 1] : null;
-
-    // When a preceding exam exists, assess this subject against the actual gap.
-    // With no tracked lectures the interval uses its time-only fallback; with
-    // tracked lectures, workload can downgrade the risk when it fits the gap.
-    if (previousExam) {
-      return analyzeExamInterval({
-        fromAppointment: { ...previousExam, kind: appointmentType(previousExam) },
-        toAppointment: { ...appointment, kind: appointmentType(appointment) },
-        toSubject: subject,
-        lectures: state.lectures
-      }).level === "critical";
-    }
-
-    const cluster = getExamClusterForAppointment(appointment, state.examClusters || []);
-    if (cluster) return true;
-    return analyzeExamRisk({
-      appointment: { ...appointment, kind: appointmentType(appointment) },
-      subject,
-      lectures: state.lectures
-    }).level === "critical";
-  }) || null;
+  return upcoming.find((appointment) =>
+    appointment.subjectId === subject.id
+    && getExamRiskForAppointment(appointment, subject, upcoming).level === "critical"
+  ) || null;
 }
 
 function renderSubjectCard(subject, index = 0) {
@@ -402,35 +389,22 @@ function sortSubjectsByNextAppointment(subjects) {
   });
 }
 
-function renderExamTimelineGap(fromAppointment, toAppointment) {
-  const toSubject = getSubject(toAppointment.subjectId);
-  const analysis = analyzeExamInterval({
-    fromAppointment: { ...fromAppointment, kind: appointmentType(fromAppointment) },
-    toAppointment: { ...toAppointment, kind: appointmentType(toAppointment) },
-    toSubject,
-    lectures: state.lectures
-  });
-  const gap = analysis.gapDays;
-  const gapUnit = gap === 0 ? "امتحانان متتاليان" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
-  const riskLabel = analysis.level === "unknown" ? "غير محدد" : analysis.label;
-  const riskClass = analysis.level === "unknown" ? "unknown" : analysis.level;
-  return `<li class="exam-gap academic-risk-${riskClass}" aria-label="${numberText(gap)} ${gapUnit}، ${escapeHTML(riskLabel)}">
-    <span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gapUnit}</span><small>${escapeHTML(riskLabel)}</small></span>
+function renderExamRiskGap(appointment) {
+  const subject = getSubject(appointment.subjectId);
+  if (!subject) return "";
+  const analysis = getExamRiskForAppointment(appointment, subject);
+  if (!analysis.previousAppointment) return "";
+  const gap = analysis.gapDays ?? Math.max(0, dateDifference(analysis.previousAppointment.date, appointment.date) - 1);
+  const gapUnit = gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
+  const level = analysis.level || "unknown";
+  return `<li class="exam-gap academic-risk-${level}" aria-label="${numberText(gap)} ${gapUnit}، ${escapeHTML(analysis.label || "غير محدد")}">
+    <span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gapUnit}</span><small>${escapeHTML(analysis.label || "غير محدد")}</small></span>
   </li>`;
 }
-
-function renderExamDayGap(fromAppointment, toAppointment) {
-  const gap = Math.max(0, dateDifference(fromAppointment.date, toAppointment.date) - 1);
-  const label = gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
-  return `<li class="exam-gap exam-day-gap" aria-label="${numberText(gap)} ${label}">
-    <span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${label}</span></span>
-  </li>`;
-}
-
 function renderExamTimelineList(exams, showGaps = false) {
   return `<ul class="appointment-list exam-timeline-list">${exams.map((item, index) => {
     const subject = getSubject(item.subjectId);
-    const gap = showGaps && index > 0 ? renderExamDayGap(exams[index - 1], item) : "";
+    const gap = showGaps ? renderExamRiskGap(item) : "";
     return `${gap}${renderAppointmentRow(item, subject, true, "exam-list-item")}`;
   }).join("")}</ul>`;
 }
@@ -440,44 +414,21 @@ function renderHorizontalExamTimeline(exams) {
     return `<section id="exam-horizontal-timeline" class="exam-horizontal-preview" aria-labelledby="horizontal-timeline-title"><div class="section-heading"><div><p class="eyebrow">عرض تجريبي</p><h2 id="horizontal-timeline-title">الخط الزمني للامتحانات</h2></div></div><p class="exam-horizontal-empty">لا توجد امتحانات لعرضها على الخط الزمني.</p></section>`;
   }
   const ordered = sortAppointments(exams);
-  const clusters = state.examClusters || [];
   const items = [];
   const renderSegment = (level, label, riskText) =>
     `<div class="exam-horizontal-segment risk-${level}" aria-label="${label}، ${riskText}"><span class="exam-horizontal-segment-line"></span><span class="exam-horizontal-segment-label">${label}</span><small>${riskText}</small></div>`;
   ordered.forEach((item, index) => {
-    const cluster = getExamClusterForAppointment(item, clusters);
-    const previous = ordered[index - 1];
-    const previousCluster = previous ? getExamClusterForAppointment(previous, clusters) : null;
-    if (cluster && !previousCluster) {
-      const daysBeforeWindow = previous ? dateDifference(previous.date, cluster.windowStart) : 0;
-      if (daysBeforeWindow > 0) {
-        items.push(renderSegment("stable", `${numberText(daysBeforeWindow)} أيام`, "مستقرة"));
-      }
-      const preparationDays = previous && previous.date >= cluster.windowStart
-        ? dateDifference(previous.date, item.date)
-        : dateDifference(cluster.windowStart, cluster.firstDate);
-      items.push(renderSegment("critical", `${numberText(preparationDays)} أيام`, "تحضير حرج"));
-    } else if (previous) {
-      const elapsedDays = dateDifference(previous.date, item.date);
-      const gap = Math.max(0, elapsedDays - 1);
-      const interval = analyzeExamInterval({
-        fromAppointment: { ...previous, kind: appointmentType(previous) },
-        toAppointment: { ...item, kind: appointmentType(item) },
-        toSubject: getSubject(item.subjectId),
-        lectures: state.lectures
-      });
-      const inSameCluster = Boolean(cluster && previousCluster && cluster.id === previousCluster.id);
-      const level = inSameCluster ? "critical" : interval.level || "unknown";
-      const label = gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : `${numberText(gap)} أيام فاصلة`;
-      const riskText = level === "critical" ? "حرجة" : level === "unknown" ? "غير محدد" : level === "stable" ? "مستقرة" : interval.label || "تحتاج انتباهاً";
-      items.push(renderSegment(level, label, riskText));
-    }
     const subject = getSubject(item.subjectId);
     const risk = !item.examOutcome && isUpcomingDate(item.date) && subject
-      ? analyzeExamRisk({ appointment: { ...item, kind: appointmentType(item) }, subject, lectures: state.lectures })
+      ? getExamRiskForAppointment(item, subject, ordered)
       : null;
-    const riskLevel = cluster ? "critical" : risk?.level || "unknown";
-    const riskLabel = cluster ? "ضمن مجموعة حرجة" : risk?.label || (item.examOutcome ? "منجز" : "غير محدد");
+    if (risk?.previousAppointment) {
+      const gap = risk.gapDays ?? Math.max(0, dateDifference(risk.previousAppointment.date, item.date) - 1);
+      const label = gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : `${numberText(gap)} أيام فاصلة`;
+      items.push(renderSegment(risk.level || "unknown", label, risk.label || "غير محدد"));
+    }
+    const riskLevel = risk?.level || "unknown";
+    const riskLabel = risk?.label || (item.examOutcome ? "منجز" : "غير محدد");
     const daysRemaining = getAppointmentCountdownDays(item.date);
     const countdownMarkup = daysRemaining > 0
       ? `<span class="exam-horizontal-countdown" aria-label="باقي ${numberText(daysRemaining)} أيام"><small>باقي</small><strong>${numberText(daysRemaining)}</strong><small>أيام</small></span>`
@@ -494,14 +445,13 @@ function renderHorizontalExamTimeline(exams) {
     </article>`);
   });
   return `<section id="exam-horizontal-timeline" class="exam-horizontal-preview" aria-labelledby="horizontal-timeline-title">
-    <div class="section-heading"><div><p class="eyebrow">عرض تجريبي — دون حذف العرض الحالي</p><h2 id="horizontal-timeline-title">الخط الزمني للامتحانات</h2><p class="section-description">نظرة واحدة على ترتيب الامتحانات والفترات بينها وحالة كل مادة.</p></div><span class="exam-horizontal-count">${numberText(ordered.length)} امتحانات</span></div>
+    <div class="section-heading"><div><p class="eyebrow">الخط الزمني للامتحانات</p><h2 id="horizontal-timeline-title">الخط الزمني للامتحانات</h2><p class="section-description">نظرة واحدة على ترتيب الامتحانات والفترات بينها وحالة كل مادة.</p></div><span class="exam-horizontal-count">${numberText(ordered.length)} امتحانات</span></div>
     <div class="exam-horizontal-scroll" dir="ltr" tabindex="0" aria-label="خط زمني أفقي قابل للتمرير">
       <div class="exam-horizontal-track">${items.join("")}</div>
     </div>
     <div class="exam-horizontal-legend"><span><i class="risk-critical"></i>حرجة</span><span><i class="risk-high"></i>ضغط مرتفع</span><span><i class="risk-moderate"></i>ضغط متوسط</span><span><i class="risk-stable"></i>مستقرة</span><span><i class="risk-unknown"></i>غير محدد</span></div>
   </section>`;
 }
-
 function renderSchedules(subjectId = null) {
   const selectedSubject = subjectId ? getSubject(subjectId) : null;
   const visible = selectedSubject ? state.appointments.filter((item) => item.subjectId === selectedSubject.id) : state.appointments;
@@ -526,7 +476,6 @@ function renderSchedules(subjectId = null) {
       <div class="exam-group-content" id="${contentId}" ${expanded ? "" : "hidden"}>${examList(type)}</div>
     </section>`;
   };
-  state.examClusters = analyzeExamClusters(upcomingExams);
   const orderedExams = sortAppointments(upcomingExams);
   const nearest = orderedExams[0];
   const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");
@@ -597,7 +546,6 @@ function renderPageFooter() {
 
 function renderDashboard() {
   const empty = state.subjects.length === 0;
-  state.examClusters = analyzeExamClusters(state.appointments);
   const cards = state.subjects.map((subject, index) => renderSubjectCard(subject, index)).join("");
   return `<section class="page-view dashboard-view" id="dashboard" aria-labelledby="page-title">
     <header class="page-heading dashboard-page-heading"><h1 id="page-title">الرحلة الدراسية</h1><button class="button button-secondary dashboard-import-shortcut" type="button" data-action="${state.importRootHandle ? "import-directory-files" : "link-import-directory"}" ${!state.importSupported || folderImportInProgress ? "disabled" : ""}><span aria-hidden="true">⇧</span><span>${state.importRootHandle ? "استيراد الملفات" : "ربط مجلد الاستيراد"}</span></button></header>

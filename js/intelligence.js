@@ -175,6 +175,37 @@ function addDays(date, amount) {
 }
 
 
+/**
+ * Single source of truth for the risk of an upcoming exam across all views.
+ * The first exam uses remaining time; later exams use the exam-free interval
+ * immediately before them. Cluster proximity never overrides workload analysis.
+ */
+export function analyzeExamSequenceRisk({
+  appointment,
+  appointments = [],
+  subject,
+  lectures = [],
+  today = new Date().toISOString().slice(0, 10)
+}) {
+  if (!appointment?.id || !subject?.id) {
+    return { level: "unknown", label: RISK_LABELS.unknown, basis: "unknown" };
+  }
+  const upcoming = appointments
+    .filter((item) => isExamAppointment(item) && item.date >= today && !item.examOutcome)
+    .slice()
+    .sort((left, right) => left.date.localeCompare(right.date)
+      || String(left.time || "").localeCompare(String(right.time || "")));
+  const index = upcoming.findIndex((item) => item.id === appointment.id);
+  if (index < 0) return { level: "unknown", label: RISK_LABELS.unknown, basis: "unknown" };
+  const current = { ...appointment, kind: appointment.kind || (appointment.id?.endsWith(":practical-exam") ? "practicalExam" : "theoryExam") };
+  const previous = upcoming[index - 1];
+  if (previous) {
+    const fromAppointment = { ...previous, kind: previous.kind || (previous.id?.endsWith(":practical-exam") ? "practicalExam" : "theoryExam") };
+    return { ...analyzeExamInterval({ fromAppointment, toAppointment: current, toSubject: subject, lectures }), previousAppointment: previous };
+  }
+  return { ...analyzeExamRisk({ appointment: current, subject, lectures, today }), previousAppointment: null };
+}
+
 export const EXAM_CLUSTER_MAX_GAP_DAYS = 2;
 export const EXAM_CLUSTER_PREPARATION_WINDOW_DAYS = 5;
 
