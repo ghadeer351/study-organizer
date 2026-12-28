@@ -238,7 +238,7 @@ function renderSubjectCard(subject, index = 0) {
     <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
     <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
     </a>
-    ${criticalExam ? `<a class="subject-critical-indicator" href="#schedule=${encodeURIComponent(subject.id)}" aria-label="المادة في حالة حرجة. فتح مواعيد ${escapeHTML(subject.name)}" title="حالة حرجة — فتح المواعيد"><span aria-hidden="true"></span></a>` : ""}
+    ${criticalExam ? `<a class="subject-critical-indicator" href="#schedule=${encodeURIComponent(subject.id)}" data-open-exam-timeline="${escapeHTML(subject.id)}" aria-label="المادة في حالة حرجة. الانتقال إلى الخط الزمني للامتحانات" title="عرض الخط الزمني للامتحانات"><span aria-hidden="true"></span></a>` : ""}
     ${progressBars ? `<div class="subject-progress-list" aria-label="تقدم دراسة المادة">${progressBars}</div>` : ""}
   </article>`;
 }
@@ -421,7 +421,7 @@ function renderExamTimelineList(exams, showGaps = false) {
 
 function renderHorizontalExamTimeline(exams) {
   if (!exams.length) {
-    return `<section class="exam-horizontal-preview" aria-labelledby="horizontal-timeline-title"><div class="section-heading"><div><p class="eyebrow">عرض تجريبي</p><h2 id="horizontal-timeline-title">الخط الزمني للامتحانات</h2></div></div><p class="exam-horizontal-empty">لا توجد امتحانات لعرضها على الخط الزمني.</p></section>`;
+    return `<section id="exam-horizontal-timeline" class="exam-horizontal-preview" aria-labelledby="horizontal-timeline-title"><div class="section-heading"><div><p class="eyebrow">عرض تجريبي</p><h2 id="horizontal-timeline-title">الخط الزمني للامتحانات</h2></div></div><p class="exam-horizontal-empty">لا توجد امتحانات لعرضها على الخط الزمني.</p></section>`;
   }
   const ordered = sortAppointments(exams);
   const clusters = state.examClusters || [];
@@ -477,7 +477,7 @@ function renderHorizontalExamTimeline(exams) {
       <span class="exam-horizontal-risk">${escapeHTML(riskLabel)}</span>
     </article>`);
   });
-  return `<section class="exam-horizontal-preview" aria-labelledby="horizontal-timeline-title">
+  return `<section id="exam-horizontal-timeline" class="exam-horizontal-preview" aria-labelledby="horizontal-timeline-title">
     <div class="section-heading"><div><p class="eyebrow">عرض تجريبي — دون حذف العرض الحالي</p><h2 id="horizontal-timeline-title">الخط الزمني للامتحانات</h2><p class="section-description">نظرة واحدة على ترتيب الامتحانات والفترات بينها وحالة كل مادة.</p></div><span class="exam-horizontal-count">${numberText(ordered.length)} امتحانات</span></div>
     <div class="exam-horizontal-scroll" dir="ltr" tabindex="0" aria-label="خط زمني أفقي قابل للتمرير">
       <div class="exam-horizontal-track">${items.join("")}</div>
@@ -1848,6 +1848,14 @@ function updateAttachmentControls() {
 }
 
 document.addEventListener("click", async (event) => {
+  const timelineShortcut = event.target.closest("[data-open-exam-timeline]");
+  if (timelineShortcut) {
+    event.preventDefault();
+    navigateTo(`schedule=${encodeURIComponent(timelineShortcut.dataset.openExamTimeline)}`);
+    renderApp();
+    document.querySelector("#exam-horizontal-timeline")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
   const routeSubject = event.target.closest("[data-subject-route]");
   if (routeSubject) {
     event.preventDefault();
