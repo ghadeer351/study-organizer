@@ -45,7 +45,7 @@ import {
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
 import { getStorageReport, formatBytes } from "./storage-manager.js";
-import { analyzeExamInterval } from "./intelligence.js";
+import { analyzeExamInterval, analyzeExamRisk } from "./intelligence.js";
 
 try {
   localStorage.removeItem("studyFlowTimoChat");
