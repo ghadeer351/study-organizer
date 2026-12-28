@@ -243,7 +243,7 @@ function renderSubjectCard(subject, index = 0) {
   return `<article class="subject-card ${isComplete ? "is-complete" : ""} ${criticalExam ? "is-critical" : ""} ${isHighPriority ? "is-high-priority" : ""}">
     <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
     <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
-    <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
+    <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${isHighPriority ? '<span class="subject-priority-badge">★ أولوية عالية</span>' : ""}${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
     </a>
     ${criticalExam ? `<a class="subject-critical-indicator" href="#schedule=${encodeURIComponent(subject.id)}" data-open-exam-timeline="${escapeHTML(subject.id)}" aria-label="المادة في حالة حرجة. الانتقال إلى الخط الزمني للامتحانات" title="عرض الخط الزمني للامتحانات"><span aria-hidden="true"></span></a>` : ""}
     ${progressBars ? `<div class="subject-progress-list" aria-label="تقدم دراسة المادة">${progressBars}</div>` : ""}
