@@ -7161,13 +7161,13 @@ html {
   width: .42rem;
   height: .42rem;
   border-radius: 50%;
-  background: #dc3545;
-  box-shadow: 0 0 4px 1px rgb(220 53 69 / 24%);
+  background: #ff001f;
+  box-shadow: 0 0 0 2px rgb(255 0 31 / 16%), 0 0 8px 2px rgb(255 0 31 / 58%);
   animation: subject-critical-pulse 2.8s ease-in-out infinite;
 }
 .dashboard-view .subject-critical-indicator:hover span,
 .dashboard-view .subject-critical-indicator:focus-visible span {
-  box-shadow: 0 0 5px 1px rgb(220 53 69 / 34%);
+  box-shadow: 0 0 0 2px rgb(255 0 31 / 22%), 0 0 10px 3px rgb(255 0 31 / 72%);
 }
 .dashboard-view .subject-critical-indicator:focus-visible {
   outline: 2px solid #dc3545;
