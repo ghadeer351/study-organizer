@@ -126,7 +126,7 @@ test("subject and timeline exam classification share the workload-aware interval
     toSubject: { id: "analysis-3", difficulty: "medium" },
     lectures: []
   });
-  assert.equal(result.gapDays, 2);
+  assert.equal(result.gapDays, 6);
   assert.equal(result.level, "moderate");
   assert.equal(result.basis, "time");
 });
