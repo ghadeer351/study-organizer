@@ -405,39 +405,46 @@ function renderHorizontalExamTimeline(exams) {
   }
   const ordered = sortAppointments(exams);
   const clusters = state.examClusters || [];
-  const segments = ordered.map((item, index) => {
-    if (index === 0) return "";
-    const previous = ordered[index - 1];
-    const gap = dateDifference(previous.date, item.date);
-    const cluster = getExamClusterForAppointment(item, clusters);
-    const previousCluster = getExamClusterForAppointment(previous, clusters);
-    const isClusterSegment = Boolean(cluster && previousCluster && cluster.id === previousCluster.id);
-    const level = isClusterSegment ? "critical" : gap <= 2 ? "critical" : gap <= 5 ? "high" : "stable";
-    const label = gap === 0 ? "بلا فاصل" : gap === 1 ? "يوم" : `${numberText(gap)} أيام`;
-    return `<div class="exam-horizontal-segment risk-${level}" aria-label="${label} بين الامتحانين، ${level === "critical" ? "حرجة" : level === "high" ? "ضغط متوسط" : "مستقرة"}"><span class="exam-horizontal-segment-line"></span><span class="exam-horizontal-segment-label">${label}</span></div>`;
-  }).join("");
-  const nodes = ordered.map((item) => {
+  const items = [];
+  ordered.forEach((item, index) => {
+    if (index > 0) {
+      const previous = ordered[index - 1];
+      const gap = dateDifference(previous.date, item.date);
+      const interval = analyzeExamInterval({
+        fromAppointment: { ...previous, kind: appointmentType(previous) },
+        toAppointment: { ...item, kind: appointmentType(item) },
+        toSubject: getSubject(item.subjectId),
+        lectures: state.lectures
+      });
+      const cluster = getExamClusterForAppointment(item, clusters);
+      const previousCluster = getExamClusterForAppointment(previous, clusters);
+      const inSameCluster = Boolean(cluster && previousCluster && cluster.id === previousCluster.id);
+      const level = inSameCluster ? "critical" : interval.level || "unknown";
+      const label = gap === 0 ? "بلا فاصل" : gap === 1 ? "يوم" : `${numberText(gap)} أيام`;
+      const riskText = level === "critical" ? "حرجة" : level === "unknown" ? "غير محدد" : level === "stable" ? "مستقرة" : interval.label || "تحتاج انتباهاً";
+      items.push(`<div class="exam-horizontal-segment risk-${level}" aria-label="${label} بين الامتحانين، ${riskText}"><span class="exam-horizontal-segment-line"></span><span class="exam-horizontal-segment-label">${label}</span><small>${escapeHTML(riskText)}</small></div>`);
+    }
     const subject = getSubject(item.subjectId);
     const cluster = getExamClusterForAppointment(item, clusters);
     const risk = !item.examOutcome && isUpcomingDate(item.date) && subject
       ? analyzeExamRisk({ appointment: { ...item, kind: appointmentType(item) }, subject, lectures: state.lectures })
       : null;
     const riskLevel = cluster ? "critical" : risk?.level || "unknown";
-    const riskLabel = cluster ? "مجموعة حرجة" : risk?.label || (item.examOutcome ? "منجز" : "غير محدد");
-    return `<article class="exam-horizontal-node risk-${riskLevel} ${item.examOutcome ? "is-recorded" : ""}">
+    const riskLabel = cluster ? "ضمن مجموعة حرجة" : risk?.label || (item.examOutcome ? "منجز" : "غير محدد");
+    items.push(`<article class="exam-horizontal-node risk-${riskLevel} ${item.examOutcome ? "is-recorded" : ""}">
       <span class="exam-horizontal-node-dot" aria-hidden="true"></span>
       <time datetime="${escapeHTML(item.date)}">${formatAppointmentDate(item.date)}</time>
       <strong>${escapeHTML(subject?.name || "مادة غير معروفة")}</strong>
       <span class="exam-horizontal-kind">${appointmentKind(item)}</span>
       <span class="exam-horizontal-risk">${escapeHTML(riskLabel)}</span>
-    </article>`;
-  }).join("");
+    </article>`);
+  });
   return `<section class="exam-horizontal-preview" aria-labelledby="horizontal-timeline-title">
     <div class="section-heading"><div><p class="eyebrow">عرض تجريبي — دون حذف العرض الحالي</p><h2 id="horizontal-timeline-title">الخط الزمني للامتحانات</h2><p class="section-description">نظرة واحدة على ترتيب الامتحانات والفترات بينها وحالة كل مادة.</p></div><span class="exam-horizontal-count">${numberText(ordered.length)} امتحانات</span></div>
     <div class="exam-horizontal-scroll" tabindex="0" aria-label="خط زمني أفقي قابل للتمرير">
-      <div class="exam-horizontal-track">${nodes.split("</article>").map((node,index)=>index<ordered.length-1 ? node+"</article>"+segments.split("</div>").filter(Boolean)[index]+"</div>" : node+"</article>").join("")}</div>
+      <div class="exam-horizontal-track">${items.join("")}</div>
     </div>
-    <div class="exam-horizontal-legend"><span><i class="risk-critical"></i>حرجة</span><span><i class="risk-high"></i>ضغط متوسط</span><span><i class="risk-stable"></i>مستقرة</span><span><i class="risk-unknown"></i>غير محدد</span></div>
+    <div class="exam-horizontal-legend"><span><i class="risk-critical"></i>حرجة</span><span><i class="risk-high"></i>ضغط مرتفع</span><span><i class="risk-moderate"></i>ضغط متوسط</span><span><i class="risk-stable"></i>مستقرة</span><span><i class="risk-unknown"></i>غير محدد</span></div>
   </section>`;
 }
 
