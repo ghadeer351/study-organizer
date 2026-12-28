@@ -6983,3 +6983,101 @@ html {
 .schedules-view .exam-group-chevron { transition: transform .2s ease; }
 .schedules-view .exam-group.is-expanded .exam-group-chevron { transform: rotate(180deg); }
 .schedules-view .exam-group-content[hidden] { display: none; }
+
+
+/* Clear, unmistakable expand/collapse controls for exam groups. */
+.schedules-view .exam-group-toggle {
+  min-height: 4.1rem;
+  padding: .65rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .8rem;
+  background: var(--surface-raised);
+  color: var(--text);
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.schedules-view .exam-group-toggle:hover {
+  border-color: var(--accent, var(--blue));
+  background: var(--surface-hover);
+}
+.schedules-view .exam-group-toggle:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--blue) 40%, transparent);
+  outline-offset: 3px;
+}
+.schedules-view .exam-group-heading-copy {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: .7rem;
+}
+.schedules-view .exam-group-symbol {
+  display: grid;
+  width: 2.45rem;
+  height: 2.45rem;
+  flex: 0 0 2.45rem;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  background: var(--surface);
+  color: var(--navy);
+  font-size: 1.15rem;
+}
+.schedules-view .exam-group-heading-text {
+  display: grid;
+  gap: .12rem;
+  text-align: start;
+}
+.schedules-view .exam-group-heading-text strong {
+  color: var(--text);
+  font-size: .98rem;
+  font-weight: 850;
+}
+.schedules-view .exam-group-heading-text small {
+  color: var(--text-secondary);
+  font-size: .73rem;
+  font-weight: 650;
+}
+.schedules-view .exam-group-toggle-indicator {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: .45rem;
+  padding: .35rem .55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: .72rem;
+  font-weight: 800;
+}
+.schedules-view .exam-group-chevron {
+  display: grid;
+  width: 1.35rem;
+  height: 1.35rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-hover);
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1;
+}
+.schedules-view .exam-group.is-expanded .exam-group-toggle {
+  border-color: color-mix(in srgb, var(--blue) 38%, var(--border));
+  background: color-mix(in srgb, var(--blue) 5%, var(--surface));
+}
+.schedules-view .exam-group.is-expanded .exam-group-toggle-indicator {
+  color: var(--blue);
+}
+.schedules-view .exam-group-content { padding-top: .75rem; }
+
+/* Neutral vertical day-gap marker inside the exam lists (no risk coloring). */
+.schedules-view .exam-group .exam-day-gap .exam-gap-content {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+.schedules-view .exam-group .exam-day-gap .exam-gap-content strong {
+  color: var(--text);
+}
+.schedules-view .exam-group .exam-day-gap .exam-gap-content > span {
+  color: var(--text-secondary);
+}
