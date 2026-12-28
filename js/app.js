@@ -223,11 +223,16 @@ function renderSubjectCard(subject, index = 0) {
   </article>`;
 }
 
+function formatDateLabel(year, month, day) {
+  return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" })
+    .format(new Date(year, month - 1, day));
+}
+
 function formatAppointmentDate(date) {
   if (!date) return "لم يُحدد التاريخ";
   const [year, month, day] = date.split("-").map(Number);
   return Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)
-    ? new Intl.DateTimeFormat("ar", { day: "numeric", month: "numeric", year: "numeric" }).format(new Date(year, month - 1, day))
+    ? `<bdi class="date-value" dir="ltr">${formatDateLabel(year, month, day)}</bdi>`
     : "تاريخ غير صالح";
 }
 
@@ -451,7 +456,7 @@ function renderHorizontalExamTimeline(exams) {
   });
   return `<section class="exam-horizontal-preview" aria-labelledby="horizontal-timeline-title">
     <div class="section-heading"><div><p class="eyebrow">عرض تجريبي — دون حذف العرض الحالي</p><h2 id="horizontal-timeline-title">الخط الزمني للامتحانات</h2><p class="section-description">نظرة واحدة على ترتيب الامتحانات والفترات بينها وحالة كل مادة.</p></div><span class="exam-horizontal-count">${numberText(ordered.length)} امتحانات</span></div>
-    <div class="exam-horizontal-scroll" tabindex="0" aria-label="خط زمني أفقي قابل للتمرير">
+    <div class="exam-horizontal-scroll" dir="ltr" tabindex="0" aria-label="خط زمني أفقي قابل للتمرير">
       <div class="exam-horizontal-track">${items.join("")}</div>
     </div>
     <div class="exam-horizontal-legend"><span><i class="risk-critical"></i>حرجة</span><span><i class="risk-high"></i>ضغط مرتفع</span><span><i class="risk-moderate"></i>ضغط متوسط</span><span><i class="risk-stable"></i>مستقرة</span><span><i class="risk-unknown"></i>غير محدد</span></div>
@@ -464,23 +469,17 @@ function renderSchedules(subjectId = null) {
   const exams = visible.filter((item) => appointmentType(item) !== "personal" && item.date);
   const upcomingExams = exams.filter((item) => isUpcomingDate(item.date) && !item.examOutcome);
   const examList = (type) => {
-    const list = sortAppointments(exams.filter((item) => appointmentType(item) === type && !item.examOutcome));
+    const list = sortAppointments(exams.filter((item) => appointmentType(item) === type));
     if (!list.length) return `<div class="exam-empty"><span class="exam-empty-icon" aria-hidden="true">${type === "theoryExam" ? iconBook() : iconLecture("practical")}</span><strong>لا توجد امتحانات مجدولة</strong></div>`;
     return renderExamTimelineList(list);
   };
-  const recordedExams = sortAppointments(exams.filter((item) => item.examOutcome));
-  const recordedSection = recordedExams.length
-    ? `<section class="exam-recorded-group" aria-label="الامتحانات التي تم تسجيل حالتها"><ul class="appointment-list">${recordedExams.map((item) => {
-      const subject = getSubject(item.subjectId);
-      return renderAppointmentRow(item, subject, true, "exam-list-item");
-    }).join("")}</ul></section>`
-    : "";
+  const recordedSection = "";
   state.examClusters = analyzeExamClusters(upcomingExams);
   const orderedExams = sortAppointments(upcomingExams);
   const nearest = orderedExams[0];
   const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");
   const nextPractical = orderedExams.find((item) => appointmentType(item) === "practicalExam");
-  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div>${recordedSection}${renderHorizontalExamTimeline(exams)}</section>`;
+  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></header><section class="exam-summary-grid">${renderExamSummaryCard("أقرب امتحان قادم", nearest, "◆", "summary-next")}${renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory")}${renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")}</section><div class="exam-columns"><section class="exam-group"><h2><span aria-hidden="true">▣</span> الامتحانات النظرية</h2>${examList("theoryExam")}</section><section class="exam-group"><h2><span aria-hidden="true">⚒</span> الامتحانات العملية</h2>${examList("practicalExam")}</section></div>${renderHorizontalExamTimeline(exams)}</section>`;
 }
 function getAppointmentCountdownDays(date, today = new Date().toISOString().slice(0, 10)) {
   return dateDifference(today, date);
@@ -999,8 +998,7 @@ function appointmentDatePicker(value = "") {
   const dayItems = Array.from({ length: daysInMonth }, (_, index) => [index + 1, numberText(index + 1)]);
   const monthItems = monthNames.map((name, index) => [index + 1, `${name} (${index + 1})`]);
   const yearItems = yearOptions.map((item) => [item, String(item)]);
-  const dateLabel = new Intl.DateTimeFormat("ar", { day: "numeric", month: "long", year: "numeric" })
-    .format(new Date(year, month - 1, selectedDay));
+  const dateLabel = `<bdi class="date-value" dir="ltr">${formatDateLabel(year, month, selectedDay)}</bdi>`;
   return `<div class="form-field appointment-date-field">
     <span>التاريخ</span>
     <input type="hidden" name="date" value="${year}-${String(month).padStart(2, "0")}-${String(selectedDay).padStart(2, "0")}">
@@ -1058,9 +1056,8 @@ function confirmAppointmentDatePicker() {
   if (!day || !month || !year) return;
   const date = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   form.elements.namedItem("date").value = date;
-  form.querySelector("[data-date-label]").textContent =
-    new Intl.DateTimeFormat("ar", { day: "numeric", month: "long", year: "numeric" })
-      .format(new Date(year, month - 1, day));
+  form.querySelector("[data-date-label]").innerHTML =
+    `<bdi class="date-value" dir="ltr">${formatDateLabel(year, month, day)}</bdi>`;
   setAppointmentDatePickerOpen(false);
   const error = form.querySelector('[data-error-for="date"]');
   if (error) { error.hidden = true; error.textContent = ""; }
