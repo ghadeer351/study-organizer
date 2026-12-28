@@ -204,9 +204,28 @@ function renderSummary() {
   </section>`;
 }
 
+function getCriticalSubjectExam(subject) {
+  const upcomingExams = sortAppointments(state.appointments.filter((item) =>
+    item.subjectId === subject.id
+    && (appointmentType(item) === "theoryExam" || appointmentType(item) === "practicalExam")
+    && !item.examOutcome
+    && isUpcomingDate(item.date)
+  ));
+  return upcomingExams.find((appointment) => {
+    const cluster = getExamClusterForAppointment(appointment, state.examClusters || []);
+    if (cluster) return true;
+    return analyzeExamRisk({
+      appointment: { ...appointment, kind: appointmentType(appointment) },
+      subject,
+      lectures: state.lectures
+    }).level === "critical";
+  }) || null;
+}
+
 function renderSubjectCard(subject, index = 0) {
   const progress = getSubjectProgress(subject.id, state.lectures);
   const isComplete = progress.total > 0 && progress.mastered === progress.total;
+  const criticalExam = getCriticalSubjectExam(subject);
   const progressBars = [
     { type: "theory", label: "نظري", total: progress.theory, mastered: progress.theoryMastered, percent: progress.theoryPercent },
     { type: "practical", label: "عملي", total: progress.practical, mastered: progress.practicalMastered, percent: progress.practicalPercent }
@@ -219,6 +238,7 @@ function renderSubjectCard(subject, index = 0) {
     <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
     <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
     </a>
+    ${criticalExam ? `<a class="subject-critical-indicator" href="#schedule=${encodeURIComponent(subject.id)}" aria-label="المادة في حالة حرجة. فتح مواعيد ${escapeHTML(subject.name)}" title="حالة حرجة — فتح المواعيد"><span aria-hidden="true"></span></a>` : ""}
     ${progressBars ? `<div class="subject-progress-list" aria-label="تقدم دراسة المادة">${progressBars}</div>` : ""}
   </article>`;
 }
