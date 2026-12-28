@@ -7081,3 +7081,55 @@ html {
 .schedules-view .exam-group .exam-day-gap .exam-gap-content > span {
   color: var(--text-secondary);
 }
+
+
+/* Compact per-exam countdown inside the horizontal timeline cards. */
+.schedules-view .exam-horizontal-countdown {
+  display: grid;
+  width: 3.15rem;
+  min-height: 3.55rem;
+  align-self: flex-end;
+  justify-items: center;
+  align-content: center;
+  gap: .02rem;
+  padding: .28rem .3rem;
+  border: 1px solid color-mix(in srgb, #244edb 22%, transparent);
+  border-radius: .72rem;
+  background: #244edb;
+  color: #fff;
+  box-shadow: 0 3px 8px color-mix(in srgb, #244edb 18%, transparent);
+  line-height: 1;
+}
+.schedules-view .exam-horizontal-countdown small {
+  color: rgb(255 255 255 / 88%);
+  font-size: .57rem;
+  font-weight: 700;
+}
+.schedules-view .exam-horizontal-countdown strong {
+  color: #fff;
+  font-size: 1.55rem;
+  font-weight: 850;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.schedules-view .exam-horizontal-countdown.is-today {
+  background: #0f766e;
+  border-color: #0f766e;
+}
+.schedules-view .exam-horizontal-countdown.is-overdue {
+  background: var(--surface);
+  color: var(--text-secondary);
+  border-color: var(--border);
+  box-shadow: none;
+}
+.schedules-view .exam-horizontal-countdown.is-overdue small,
+.schedules-view .exam-horizontal-countdown.is-overdue strong {
+  color: var(--text-secondary);
+}
+@media (max-width: 600px) {
+  .schedules-view .exam-horizontal-countdown {
+    width: 2.85rem;
+    min-height: 3.25rem;
+  }
+  .schedules-view .exam-horizontal-countdown strong { font-size: 1.35rem; }
+}
