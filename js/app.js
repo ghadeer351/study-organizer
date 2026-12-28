@@ -417,7 +417,9 @@ function renderHorizontalExamTimeline(exams) {
       if (daysBeforeWindow > 0) {
         items.push(renderSegment("stable", `${numberText(daysBeforeWindow)} أيام`, "مستقرة"));
       }
-      const preparationDays = dateDifference(cluster.windowStart, cluster.firstDate);
+      const preparationDays = previous && previous.date >= cluster.windowStart
+        ? dateDifference(previous.date, item.date)
+        : dateDifference(cluster.windowStart, cluster.firstDate);
       items.push(renderSegment("critical", `${numberText(preparationDays)} أيام`, "تحضير حرج"));
     } else if (previous) {
       const gap = dateDifference(previous.date, item.date);
