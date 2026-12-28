@@ -388,15 +388,15 @@ function renderExamTimelineGap(fromAppointment, toAppointment) {
   </li>`;
 }
 
-function renderExamTimelineList(exams) {
+function renderExamTimelineList(exams, showGaps = true) {
   const clusters = state.examClusters || [];
   const renderedClusters = new Set();
   return `<ul class="appointment-list exam-timeline-list">${exams.map((item, index) => {
     const subject = getSubject(item.subjectId);
     const cluster = getExamClusterForAppointment(item, clusters);
-    const connector = index > 0 ? renderExamTimelineGap(exams[index - 1], item) : "";
+    const connector = showGaps && index > 0 ? renderExamTimelineGap(exams[index - 1], item) : "";
     let clusterWindow = "";
-    if (cluster && !renderedClusters.has(cluster.id)) {
+    if (showGaps && cluster && !renderedClusters.has(cluster.id)) {
       renderedClusters.add(cluster.id);
       clusterWindow = `<li class="exam-gap academic-risk-critical exam-cluster-window" aria-label="فترة تحضير حرجة تسبق مجموعة امتحانات متقاربة"><span class="exam-gap-content"><strong>٥</strong><span>أيام تحضير قبل مجموعة امتحانات متقاربة</span><small>حرجة</small></span></li>`;
     }
@@ -471,7 +471,7 @@ function renderSchedules(subjectId = null) {
   const examList = (type) => {
     const list = sortAppointments(exams.filter((item) => appointmentType(item) === type));
     if (!list.length) return `<div class="exam-empty"><span class="exam-empty-icon" aria-hidden="true">${type === "theoryExam" ? iconBook() : iconLecture("practical")}</span><strong>لا توجد امتحانات مجدولة</strong></div>`;
-    return renderExamTimelineList(list);
+    return renderExamTimelineList(list, type !== "practicalExam" || list.some((item) => !item.examOutcome));
   };
   const renderExamGroup = (type, label, symbol, expanded = false) => `<section class="exam-group ${expanded ? "is-expanded" : ""}">
     <button class="exam-group-toggle" type="button" data-action="toggle-exam-group" aria-expanded="${expanded}">
@@ -1915,6 +1915,15 @@ document.addEventListener("click", async (event) => {
   else if (action === "export-lecture-pdfs") exportSubjectLecturesPdf(subjectId, type);
   else if (action === "add-subject") openRecordDialog("subject");
   else if (action === "add-appointment") openRecordDialog("appointment", {}, subjectId);
+  else if (action === "toggle-exam-group") {
+    const content = button.closest(".exam-group")?.querySelector(".exam-group-content");
+    if (content) {
+      const expanded = content.hidden;
+      content.hidden = !expanded;
+      button.setAttribute("aria-expanded", String(expanded));
+      button.closest(".exam-group")?.classList.toggle("is-expanded", expanded);
+    }
+  }
   else if (action === "toggle-exam-details") {
     const details = button.closest(".exam-appointment-row")?.querySelector(".exam-details");
     if (details) {
