@@ -103,3 +103,16 @@ test("exam clusters include a five-day preparation window before close exam grou
   assert.equal(getExamClusterForAppointment(exams[2], clusters).level, "critical");
   assert.equal(getExamClusterForAppointment(exams[0], clusters), null);
 });
+
+
+test("interval risk falls back to the available gap when workload data is missing", () => {
+  const result = analyzeExamInterval({
+    fromAppointment: { kind: "theoryExam", date: "2027-01-01" },
+    toAppointment: { kind: "theoryExam", date: "2027-01-03" },
+    toSubject: { id: "empty" },
+    lectures: []
+  });
+  assert.equal(result.gapDays, 1);
+  assert.equal(result.level, "critical");
+  assert.equal(result.basis, "time");
+});
