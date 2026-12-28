@@ -239,11 +239,10 @@ function renderSubjectCard(subject, index = 0) {
       <div class="subject-progress-line"><span>${item.label}</span><strong>${percentText(item.percent)}</strong></div>
       <progress class="progress progress-${item.type}" value="${item.percent}" max="100" aria-label="${item.label}: أتقنت ${numberText(item.mastered)} من ${numberText(item.total)} محاضرة">${item.percent}%</progress>
     </div>`).join("");
-  const isHighPriority = state.highPrioritySubjectIds.includes(subject.id);
-  return `<article class="subject-card ${isComplete ? "is-complete" : ""} ${criticalExam ? "is-critical" : ""} ${isHighPriority ? "is-high-priority" : ""}">
+  return `<article class="subject-card ${isComplete ? "is-complete" : ""} ${criticalExam ? "is-critical" : ""}">
     <a class="subject-card-main" href="#subject=${encodeURIComponent(subject.id)}" data-subject-route="${escapeHTML(subject.id)}">
     <span class="subject-card-number" aria-label="رقم المادة">${numberText(index + 1)}</span><span class="subject-card-icon" aria-hidden="true">${iconBook()}</span><span class="subject-card-arrow" aria-hidden="true">←</span>
-    <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${isHighPriority ? '<span class="subject-priority-badge">★ أولوية عالية</span>' : ""}${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
+    <span class="subject-card-content"><strong class="subject-name">${escapeHTML(subject.name)}</strong>${subject.description || subject.code ? `<span class="subject-description">${escapeHTML(subject.description || subject.code)}</span>` : ""}</span>
     </a>
     ${criticalExam ? `<a class="subject-critical-indicator" href="#schedule=${encodeURIComponent(subject.id)}" data-open-exam-timeline="${escapeHTML(subject.id)}" aria-label="المادة في حالة حرجة. الانتقال إلى الخط الزمني للامتحانات" title="عرض الخط الزمني للامتحانات"><span aria-hidden="true"></span></a>` : ""}
     ${progressBars ? `<div class="subject-progress-list" aria-label="تقدم دراسة المادة">${progressBars}</div>` : ""}
@@ -462,8 +461,7 @@ function renderSchedules(subjectId = null) {
   // Ignore orphaned appointments whose subject no longer exists. Keep the stored
   // appointment untouched; it simply must not appear as a real scheduled exam.
   const allExams = visible.filter((item) => appointmentType(item) !== "personal" && item.date && getSubject(item.subjectId));
-  const priorityFilterActive = !selectedSubject && state.highPriorityFilterEnabled && state.highPrioritySubjectIds.length > 0;
-  const exams = priorityFilterActive ? allExams.filter((item) => state.highPrioritySubjectIds.includes(item.subjectId)) : allExams;
+  const exams = allExams;
   const upcomingExams = exams.filter((item) => isUpcomingDate(item.date) && !item.examOutcome);
   const examList = (type) => {
     const list = sortAppointments(exams.filter((item) => appointmentType(item) === type));
@@ -495,13 +493,10 @@ function renderSchedules(subjectId = null) {
     renderExamSummaryCard("أقرب امتحان نظري", nextTheory, "▣", "summary-theory"),
     ...(nextPractical ? [renderExamSummaryCard("أقرب امتحان عملي", nextPractical, "⚒", "summary-practical")] : [])
   ].join("");
-  const priorityFilterControl = !selectedSubject && state.highPrioritySubjectIds.length
-    ? `<button class="button ${priorityFilterActive ? "button-primary" : "button-secondary"}" type="button" data-action="toggle-high-priority-filter" aria-pressed="${priorityFilterActive}">★ ${priorityFilterActive ? "عرض كل المواد" : "مواد الأولوية فقط"}</button>`
+  const priorityEditorControl = !selectedSubject
+    ? `<button class="button button-secondary" type="button" data-action="toggle-high-priority-editor">★ تحديد المواد ذات الأولوية${state.highPrioritySubjectIds.length ? ` (${numberText(state.highPrioritySubjectIds.length)})` : ""}</button>`
     : "";
-  const emptyPriorityState = priorityFilterActive && !exams.length
-    ? `<div class="high-priority-filter-empty"><strong>لا توجد امتحانات للمواد ذات الأولوية.</strong><p>يمكنك تعديل المواد المحددة من صفحة الرحلة الدراسية.</p><a class="button button-secondary" href="#dashboard" data-route="dashboard">تعديل الأولويات</a></div>`
-    : "";
-  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1>${priorityFilterActive ? '<p class="priority-filter-status">يعرض الجدول مواد الأولوية العالية فقط.</p>' : ""}</div><div class="page-heading-actions">${priorityFilterControl}<button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></div></header>${emptyPriorityState}<section class="exam-summary-grid">${summaryCards}</section><div class="exam-columns">${renderExamGroup("theoryExam", "الامتحانات النظرية", "▣", false)}${renderExamGroup("practicalExam", "الامتحانات العملية", "⚒", false)}</div>${renderHorizontalExamTimeline(timelineExams, allExams)}</section>`;
+  return `<section class="page-view schedules-view" aria-labelledby="schedule-title"><a class="back-link" href="#dashboard" data-route="dashboard"><span aria-hidden="true">←</span> العودة إلى رحلتي الدراسية</a><header class="page-heading"><div><h1 id="schedule-title">${selectedSubject ? `جدول ${escapeHTML(selectedSubject.name)}` : "جدول الامتحانات"}</h1></div><div class="page-heading-actions">${priorityEditorControl}<button class="button button-primary" type="button" data-action="add-appointment" data-subject-id="${selectedSubject?.id || ""}">+ إضافة امتحان</button></div></header>${!selectedSubject ? renderHighPriorityEditor() : ""}<section class="exam-summary-grid">${summaryCards}</section><div class="exam-columns">${renderExamGroup("theoryExam", "الامتحانات النظرية", "▣", false)}${renderExamGroup("practicalExam", "الامتحانات العملية", "⚒", false)}</div>${renderHorizontalExamTimeline(timelineExams, allExams)}</section>`;
 }
 function getAppointmentCountdownDays(date, today = new Date().toISOString().slice(0, 10)) {
   return dateDifference(today, date);
@@ -565,22 +560,27 @@ function renderHighPriorityEditor() {
     ${selected.has(subject.id) ? '<small>أولوية عالية</small>' : ""}
   </label>`).join("");
   return `<section class="high-priority-editor" aria-labelledby="high-priority-editor-title">
-    <div class="high-priority-editor-heading"><div><p class="eyebrow">تخصيص الخطة الزمنية</p><h3 id="high-priority-editor-title">مواد الأولوية العالية</h3><p>اختر المواد التي تريد التركيز عليها. ستظهر امتحاناتها فقط عند تفعيل فلتر الأولوية في الخطة الزمنية.</p></div><button class="icon-button" type="button" data-action="close-high-priority-editor" aria-label="إغلاق">×</button></div>
+    <div class="high-priority-editor-heading"><div><p class="eyebrow">إعداد الأولويات</p><h3 id="high-priority-editor-title">تحديد المواد ذات الأولوية</h3><p>حدد المواد التي تريد إعطاءها أولوية. ستتمكن من عرضها وحدها عبر فلتر صفحة الرحلة الدراسية.</p></div><button class="icon-button" type="button" data-action="close-high-priority-editor" aria-label="إغلاق">×</button></div>
     <div class="high-priority-options">${options || '<p class="high-priority-empty">أضف موادك أولاً لتتمكن من تحديد الأولويات.</p>'}</div>
-    <div class="high-priority-editor-actions"><button class="button button-secondary" type="button" data-action="close-high-priority-editor">إلغاء</button><button class="button button-primary" type="button" data-action="save-high-priority-subjects" ${state.subjects.length ? "" : "disabled"}>حفظ الأولويات وفتح الخطة الزمنية</button></div>
+    <div class="high-priority-editor-actions"><button class="button button-secondary" type="button" data-action="close-high-priority-editor">إلغاء</button><button class="button button-primary" type="button" data-action="save-high-priority-subjects" ${state.subjects.length ? "" : "disabled"}>حفظ الأولويات</button></div>
   </section>`;
 }
 function renderDashboard() {
   const empty = state.subjects.length === 0;
-  const cards = state.subjects.map((subject, index) => renderSubjectCard(subject, index)).join("");
+  const priorityFilterActive = state.highPriorityFilterEnabled && state.highPrioritySubjectIds.length > 0;
+  const visibleSubjects = priorityFilterActive ? state.subjects.filter((subject) => state.highPrioritySubjectIds.includes(subject.id)) : state.subjects;
+  const cards = visibleSubjects.map((subject) => renderSubjectCard(subject, state.subjects.indexOf(subject))).join("");
+  const priorityFilterControl = state.highPrioritySubjectIds.length
+    ? `<button class="button ${priorityFilterActive ? "button-primary" : "button-secondary"}" type="button" data-action="toggle-high-priority-filter" aria-pressed="${priorityFilterActive}">★ ${priorityFilterActive ? "عرض كل المواد" : "عرض الأولويات فقط"}</button>`
+    : "";
   return `<section class="page-view dashboard-view" id="dashboard" aria-labelledby="page-title">
     <header class="page-heading dashboard-page-heading"><h1 id="page-title">الرحلة الدراسية</h1><button class="button button-secondary dashboard-import-shortcut" type="button" data-action="${state.importRootHandle ? "import-directory-files" : "link-import-directory"}" ${!state.importSupported || folderImportInProgress ? "disabled" : ""}><span aria-hidden="true">⇧</span><span>${state.importRootHandle ? "استيراد الملفات" : "ربط مجلد الاستيراد"}</span></button></header>
     ${renderLegacyNotice()}
     ${renderSummary()}
     <section class="subjects-section" id="subjects-section" aria-labelledby="subjects-heading">
-      <div class="section-heading"><div><p class="eyebrow">موادك المسجلة</p><h2 id="subjects-heading">موادي الدراسية</h2><p class="section-description">افتح مادة لعرض محاضراتها النظرية والعملية.</p></div><div class="section-heading-actions"><span class="subject-count">${numberText(state.subjects.length)} مواد</span><button class="button button-secondary" type="button" data-action="toggle-high-priority-editor">★ ${state.highPrioritySubjectIds.length ? `الأولويات (${numberText(state.highPrioritySubjectIds.length)})` : "تحديد الأولويات"}</button><button class="button button-primary" type="button" data-action="add-subject"><span class="button-plus" aria-hidden="true">+</span>إضافة مادة</button></div></div>
-      ${renderHighPriorityEditor()}
+      <div class="section-heading"><div><p class="eyebrow">موادك المسجلة</p><h2 id="subjects-heading">موادي الدراسية</h2><p class="section-description">افتح مادة لعرض محاضراتها النظرية والعملية.</p></div><div class="section-heading-actions"><span class="subject-count">${numberText(state.subjects.length)} مواد</span>${priorityFilterControl}<button class="button button-primary" type="button" data-action="add-subject"><span class="button-plus" aria-hidden="true">+</span>إضافة مادة</button></div></div>
       <div class="subjects-grid" id="subject-list">${cards}</div>
+      ${priorityFilterActive && !visibleSubjects.length ? '<div class="high-priority-filter-empty"><strong>لم تحدد أي مواد ذات أولوية بعد.</strong><p>انتقل إلى الخطة الزمنية للامتحانات لتحديد المواد ذات الأولوية.</p><a class="button button-secondary" href="#schedule" data-route="schedule">فتح الخطة الزمنية</a></div>' : ""}
       ${empty ? `<div class="empty-state"><span class="empty-icon" aria-hidden="true">${iconBook()}</span><h3>لا توجد مواد دراسية بعد</h3><p>أضف أول مادة لتبدأ تنظيم محاضراتك. لا نضيف بيانات تجريبية.</p></div>` : ""}
     </section>
     ${renderPageFooter()}
@@ -1881,11 +1881,9 @@ document.addEventListener("click", async (event) => {
     const valid = selected.filter((id) => state.subjects.some((subject) => subject.id === id));
     void setSetting("studyFlowHighPrioritySubjectIds", valid).then(() => {
       state.highPrioritySubjectIds = valid;
-      state.highPriorityFilterEnabled = valid.length > 0;
       state.highPriorityEditorOpen = false;
-      return setSetting("studyFlowHighPriorityFilterEnabled", state.highPriorityFilterEnabled);
+      return Promise.resolve();
     }).then(() => {
-      navigateTo("schedule");
       renderApp();
       showNotice(valid.length ? `تم حفظ ${numberText(valid.length)} مواد كأولوية عالية.` : "تم إلغاء تحديد مواد الأولوية.");
     }).catch((error) => showNotice(error.message || "تعذّر حفظ مواد الأولوية.", true));
