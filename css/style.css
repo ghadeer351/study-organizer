@@ -7206,7 +7206,5 @@ html {
 .high-priority-empty, .high-priority-filter-empty p { color: var(--text-secondary); }
 .high-priority-filter-empty { display: grid; justify-items: center; gap: .5rem; margin: .75rem 0; padding: 1.5rem; border: 1px dashed var(--border); border-radius: var(--radius-md); background: var(--surface); text-align: center; }
 .high-priority-filter-empty strong { color: var(--text); }
-.priority-filter-status { margin: .25rem 0 0; color: #b45309; font-size: .85rem; font-weight: 700; }
 .page-heading-actions { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; }
 @media (max-width: 680px) { .high-priority-editor-heading { align-items: flex-start; } .high-priority-editor-actions > button { flex: 1 1 auto; } .page-heading-actions { width: 100%; } }
-.subject-priority-badge { display: inline-flex; width: fit-content; align-items: center; margin-top: .2rem; padding: .12rem .42rem; border: 1px solid #fbbf24; border-radius: 999px; background: #fffbeb; color: #92400e; font-size: .68rem; font-weight: 800; }
