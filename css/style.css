@@ -7135,16 +7135,22 @@ html {
 }
 
 
-/* Pulsing critical-exam shortcut on subject cards in the study journey. */
-.dashboard-view .subject-card { position: relative; }
+/* Subtle critical status beside the subject number on study-journey cards. */
+.dashboard-view .subject-card.is-critical {
+  border-color: rgb(220 38 38 / 38%);
+  box-shadow: 0 3px 14px rgb(220 38 38 / 5%), var(--shadow-card);
+}
+.dashboard-view .subject-card.is-critical:hover {
+  border-color: rgb(220 38 38 / 58%);
+}
 .dashboard-view .subject-critical-indicator {
   position: absolute;
-  z-index: 2;
-  inset-inline-end: .85rem;
-  bottom: .85rem;
+  z-index: 3;
+  top: .68rem;
+  inset-inline-end: 2.05rem;
   display: grid;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: .9rem;
+  height: .9rem;
   place-items: center;
   border-radius: 50%;
   text-decoration: none;
@@ -7152,23 +7158,23 @@ html {
 }
 .dashboard-view .subject-critical-indicator span {
   display: block;
-  width: .52rem;
-  height: .52rem;
+  width: .42rem;
+  height: .42rem;
   border-radius: 50%;
-  background: #e53945;
-  box-shadow: 0 0 5px 1px rgb(229 57 69 / 32%);
-  animation: subject-critical-pulse 2.2s ease-in-out infinite;
+  background: #dc3545;
+  box-shadow: 0 0 4px 1px rgb(220 53 69 / 24%);
+  animation: subject-critical-pulse 2.8s ease-in-out infinite;
 }
 .dashboard-view .subject-critical-indicator:hover span,
 .dashboard-view .subject-critical-indicator:focus-visible span {
-  box-shadow: 0 0 7px 2px rgb(229 57 69 / 42%);
+  box-shadow: 0 0 5px 1px rgb(220 53 69 / 34%);
 }
 .dashboard-view .subject-critical-indicator:focus-visible {
-  outline: 2px solid #ef233c;
-  outline-offset: 2px;
+  outline: 2px solid #dc3545;
+  outline-offset: 1px;
 }
 @keyframes subject-critical-pulse {
-  0%, 100% { opacity: .58; }
+  0%, 100% { opacity: .68; }
   50% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
