@@ -116,3 +116,28 @@ test("interval risk falls back to the available gap when workload data is missin
   assert.equal(result.level, "critical");
   assert.equal(result.basis, "time");
 });
+
+test("subject and timeline exam classification share the workload-aware interval result", () => {
+  const first = { id: "first", kind: "theoryExam", date: "2027-01-01" };
+  const target = { id: "analysis-3", kind: "theoryExam", date: "2027-01-04" };
+  const result = analyzeExamInterval({
+    fromAppointment: first,
+    toAppointment: target,
+    toSubject: { id: "analysis-3", difficulty: "medium" },
+    lectures: []
+  });
+  assert.equal(result.gapDays, 2);
+  assert.equal(result.level, "moderate");
+  assert.equal(result.basis, "time");
+});
+
+test("tracked workload can keep a close exam interval stable instead of forcing cluster-critical", () => {
+  const result = analyzeExamInterval({
+    fromAppointment: { id: "first", kind: "theoryExam", date: "2027-01-01" },
+    toAppointment: { id: "analysis-3", kind: "theoryExam", date: "2027-01-04" },
+    toSubject: { id: "analysis-3", difficulty: "hard" },
+    lectures: [{ id: "lecture", subjectId: "analysis-3", type: "theory", status: "mastered" }]
+  });
+  assert.equal(result.level, "stable");
+  assert.equal(result.basis, "workload-and-time");
+});
