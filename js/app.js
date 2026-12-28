@@ -383,19 +383,10 @@ function renderExamTimelineGap(fromAppointment, toAppointment) {
   </li>`;
 }
 
-function renderExamTimelineList(exams, showGaps = true) {
-  const clusters = state.examClusters || [];
-  const renderedClusters = new Set();
-  return `<ul class="appointment-list exam-timeline-list">${exams.map((item, index) => {
+function renderExamTimelineList(exams) {
+  return `<ul class="appointment-list exam-timeline-list">${exams.map((item) => {
     const subject = getSubject(item.subjectId);
-    const cluster = getExamClusterForAppointment(item, clusters);
-    const connector = showGaps && index > 0 ? renderExamTimelineGap(exams[index - 1], item) : "";
-    let clusterWindow = "";
-    if (showGaps && cluster && !renderedClusters.has(cluster.id)) {
-      renderedClusters.add(cluster.id);
-      clusterWindow = `<li class="exam-gap academic-risk-critical exam-cluster-window" aria-label="فترة تحضير حرجة تسبق مجموعة امتحانات متقاربة"><span class="exam-gap-content"><strong>٥</strong><span>أيام تحضير قبل مجموعة امتحانات متقاربة</span><small>حرجة</small></span></li>`;
-    }
-    return `${connector}${clusterWindow}${renderAppointmentRow(item, subject, true, "exam-list-item")}`;
+    return renderAppointmentRow(item, subject, true, "exam-list-item");
   }).join("")}</ul>`;
 }
 
