@@ -6988,6 +6988,7 @@ html {
 }
 .schedules-view .exam-horizontal-segment-line { width: 100%; height: 4px; border-radius: 9px; background: var(--risk-color); }
 .schedules-view .exam-horizontal-segment-label { color: var(--text-secondary); font-size: .72rem; font-weight: 750; white-space: nowrap; }
+.schedules-view .exam-horizontal-segment small { color: var(--risk-color); font-size: .65rem; font-weight: 800; white-space: nowrap; }
 .schedules-view .exam-horizontal-node.risk-critical { --risk-color: #dc2626; }
 .schedules-view .exam-horizontal-node.risk-high { --risk-color: #d97706; }
 .schedules-view .exam-horizontal-node.risk-stable { --risk-color: #16a34a; }
@@ -6995,12 +6996,16 @@ html {
 .schedules-view .exam-horizontal-node.risk-unknown { --risk-color: #64748b; }
 .schedules-view .exam-horizontal-segment.risk-critical { --risk-color: #dc2626; }
 .schedules-view .exam-horizontal-segment.risk-high { --risk-color: #d97706; }
+.schedules-view .exam-horizontal-segment.risk-moderate { --risk-color: #2563eb; }
+.schedules-view .exam-horizontal-segment.risk-unknown { --risk-color: #64748b; }
+.schedules-view .exam-horizontal-node.is-recorded { --risk-color: #0f766e; }
 .schedules-view .exam-horizontal-segment.risk-stable { --risk-color: #16a34a; }
 .schedules-view .exam-horizontal-legend { display: flex; flex-wrap: wrap; gap: .55rem 1rem; margin-top: .8rem; }
 .schedules-view .exam-horizontal-legend span { display: inline-flex; align-items: center; gap: .35rem; color: var(--text-secondary); font-size: .72rem; }
 .schedules-view .exam-horizontal-legend i { width: .55rem; height: .55rem; border-radius: 50%; background: #64748b; }
 .schedules-view .exam-horizontal-legend .risk-critical { background: #dc2626; }
 .schedules-view .exam-horizontal-legend .risk-high { background: #d97706; }
+.schedules-view .exam-horizontal-legend .risk-moderate { background: #2563eb; }
 .schedules-view .exam-horizontal-legend .risk-stable { background: #16a34a; }
 .schedules-view .exam-horizontal-legend .risk-unknown { background: #64748b; }
 .schedules-view .exam-horizontal-empty { margin: 0; color: var(--text-secondary); }
