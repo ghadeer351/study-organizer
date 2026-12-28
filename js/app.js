@@ -294,11 +294,7 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
       ? "قدّمتها"
       : appointment.examOutcome === "failed" ? "رسبت"
       : appointment.examOutcome === "uncertain" ? "غير مؤكدة" : "";
-    const academicRisk = !past ? analyzeExamRisk({ appointment: { ...appointment, kind: type }, subject, lectures: state.lectures }) : null;
-    const cluster = getExamClusterForAppointment(appointment, state.examClusters || []);
-    const academicRiskClass = academicRisk && academicRisk.level !== "unknown" ? ` academic-risk-${academicRisk.level}` : "";
-    const clusterRiskClass = cluster ? " exam-cluster-critical" : "";
-    return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}${academicRiskClass}${clusterRiskClass}">
+    return `<li class="appointment-row ${rowClass} exam-appointment-row appointment-${type}${past ? " is-past" : ""}${outcomeClass}">
       <div class="appointment-row-main exam-row-columns">
         <strong class="exam-subject-name"><span class="exam-subject-label">${escapeHTML(subject.name)}</span>${outcomeLabel ? `<span class="exam-outcome-tag">${outcomeLabel}</span>` : ""}</strong>
         <div class="exam-date-column">
@@ -307,7 +303,6 @@ function renderAppointmentRow(appointment, subject = null, showSubject = false, 
           <span class="appointment-time"><span class="exam-time-icon" aria-hidden="true">◷</span>${formatAppointmentTime(appointment.time) || "لم يُحدد الوقت"}</span>
         </div>
         ${renderExamCardStatus(appointment)}
-        ${academicRisk ? renderAcademicRiskBadge(academicRisk) : ""}${cluster ? '<span class="academic-risk-badge academic-risk-badge-critical">ضمن مجموعة حرجة</span>' : ""}
         ${(appointment.details || appointment.location) ? `<div class="exam-details-cell"><button class="exam-details-toggle" type="button" data-action="toggle-exam-details" aria-expanded="false">تفاصيل <span aria-hidden="true">⌄</span></button><div class="exam-details" hidden>${appointment.details ? `<span>الملاحظات: ${escapeHTML(appointment.details)}</span>` : ""}${appointment.location ? `<span>المكان: ${escapeHTML(appointment.location)}</span>` : ""}</div></div>` : ""}
       </div>
       <div class="appointment-actions" aria-label="إجراءات الامتحان">
