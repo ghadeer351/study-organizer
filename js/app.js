@@ -406,9 +406,20 @@ function renderHorizontalExamTimeline(exams) {
   const ordered = sortAppointments(exams);
   const clusters = state.examClusters || [];
   const items = [];
+  const renderSegment = (level, label, riskText) =>
+    `<div class="exam-horizontal-segment risk-${level}" aria-label="${label}، ${riskText}"><span class="exam-horizontal-segment-line"></span><span class="exam-horizontal-segment-label">${label}</span><small>${riskText}</small></div>`;
   ordered.forEach((item, index) => {
-    if (index > 0) {
-      const previous = ordered[index - 1];
+    const cluster = getExamClusterForAppointment(item, clusters);
+    const previous = ordered[index - 1];
+    const previousCluster = previous ? getExamClusterForAppointment(previous, clusters) : null;
+    if (cluster && !previousCluster) {
+      const daysBeforeWindow = previous ? dateDifference(previous.date, cluster.windowStart) : 0;
+      if (daysBeforeWindow > 0) {
+        items.push(renderSegment("stable", `${numberText(daysBeforeWindow)} أيام`, "مستقرة"));
+      }
+      const preparationDays = dateDifference(cluster.windowStart, cluster.firstDate);
+      items.push(renderSegment("critical", `${numberText(preparationDays)} أيام`, "تحضير حرج"));
+    } else if (previous) {
       const gap = dateDifference(previous.date, item.date);
       const interval = analyzeExamInterval({
         fromAppointment: { ...previous, kind: appointmentType(previous) },
@@ -416,16 +427,13 @@ function renderHorizontalExamTimeline(exams) {
         toSubject: getSubject(item.subjectId),
         lectures: state.lectures
       });
-      const cluster = getExamClusterForAppointment(item, clusters);
-      const previousCluster = getExamClusterForAppointment(previous, clusters);
       const inSameCluster = Boolean(cluster && previousCluster && cluster.id === previousCluster.id);
       const level = inSameCluster ? "critical" : interval.level || "unknown";
       const label = gap === 0 ? "بلا فاصل" : gap === 1 ? "يوم" : `${numberText(gap)} أيام`;
       const riskText = level === "critical" ? "حرجة" : level === "unknown" ? "غير محدد" : level === "stable" ? "مستقرة" : interval.label || "تحتاج انتباهاً";
-      items.push(`<div class="exam-horizontal-segment risk-${level}" aria-label="${label} بين الامتحانين، ${riskText}"><span class="exam-horizontal-segment-line"></span><span class="exam-horizontal-segment-label">${label}</span><small>${escapeHTML(riskText)}</small></div>`);
+      items.push(renderSegment(level, label, riskText));
     }
     const subject = getSubject(item.subjectId);
-    const cluster = getExamClusterForAppointment(item, clusters);
     const risk = !item.examOutcome && isUpcomingDate(item.date) && subject
       ? analyzeExamRisk({ appointment: { ...item, kind: appointmentType(item) }, subject, lectures: state.lectures })
       : null;
