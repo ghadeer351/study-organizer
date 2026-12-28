@@ -45,7 +45,7 @@ import {
 import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.js";
 import { readFormRecord } from "./validation.js";
 import { getStorageReport, formatBytes } from "./storage-manager.js";
-import { analyzeExamClusters, analyzeExamInterval, analyzeExamRisk } from "./intelligence.js";
+import { analyzeExamInterval, analyzeExamRisk } from "./intelligence.js";
 
 try {
   localStorage.removeItem("studyFlowTimoChat");
@@ -501,7 +501,6 @@ function renderSchedules(subjectId = null) {
       <div class="exam-group-content" id="${contentId}" ${expanded ? "" : "hidden"}>${examList(type)}</div>
     </section>`;
   };
-  state.examClusters = analyzeExamClusters(upcomingExams);
   const orderedExams = sortAppointments(upcomingExams);
   const nearest = orderedExams[0];
   const nextTheory = orderedExams.find((item) => appointmentType(item) === "theoryExam");
@@ -572,7 +571,6 @@ function renderPageFooter() {
 
 function renderDashboard() {
   const empty = state.subjects.length === 0;
-  state.examClusters = analyzeExamClusters(state.appointments);
   const cards = state.subjects.map((subject, index) => renderSubjectCard(subject, index)).join("");
   return `<section class="page-view dashboard-view" id="dashboard" aria-labelledby="page-title">
     <header class="page-heading dashboard-page-heading"><h1 id="page-title">الرحلة الدراسية</h1><button class="button button-secondary dashboard-import-shortcut" type="button" data-action="${state.importRootHandle ? "import-directory-files" : "link-import-directory"}" ${!state.importSupported || folderImportInProgress ? "disabled" : ""}><span aria-hidden="true">⇧</span><span>${state.importRootHandle ? "استيراد الملفات" : "ربط مجلد الاستيراد"}</span></button></header>
