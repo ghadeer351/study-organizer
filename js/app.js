@@ -410,19 +410,16 @@ function renderHorizontalExamTimeline(exams) {
     return `<section id="exam-horizontal-timeline" class="exam-horizontal-preview" aria-labelledby="horizontal-timeline-title"><div class="section-heading"><div><p class="eyebrow">عرض تجريبي</p><h2 id="horizontal-timeline-title">الخط الزمني للامتحانات</h2></div></div><p class="exam-horizontal-empty">لا توجد امتحانات لعرضها على الخط الزمني.</p></section>`;
   }
   const ordered = sortAppointments(exams);
-  const upcomingOrdered = ordered.filter((item) => !item.examOutcome && isUpcomingDate(item.date));
   const items = [];
   const renderSegment = (level, label, riskText) =>
     `<div class="exam-horizontal-segment risk-${level}" aria-label="${label}، ${riskText}"><span class="exam-horizontal-segment-line"></span><span class="exam-horizontal-segment-label">${label}</span><small>${riskText}</small></div>`;
   ordered.forEach((item, index) => {
-    const upcomingIndex = upcomingOrdered.findIndex((exam) => exam.id === item.id);
-    const previous = upcomingIndex > 0 ? upcomingOrdered[upcomingIndex - 1] : null;
     const subject = getSubject(item.subjectId);
     const risk = !item.examOutcome && isUpcomingDate(item.date) && subject
       ? getExamRiskForAppointment(item, subject, ordered)
       : null;
-    if (previous && risk) {
-      const gap = Math.max(0, dateDifference(previous.date, item.date) - 1);
+    if (risk?.previousAppointment) {
+      const gap = risk.gapDays ?? Math.max(0, dateDifference(risk.previousAppointment.date, item.date) - 1);
       const label = gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : `${numberText(gap)} أيام فاصلة`;
       items.push(renderSegment(risk.level || "unknown", label, risk.label || "غير محدد"));
     }
