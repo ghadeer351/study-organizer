@@ -389,23 +389,6 @@ function sortSubjectsByNextAppointment(subjects) {
   });
 }
 
-function renderExamTimelineGap(fromAppointment, toAppointment) {
-  const toSubject = getSubject(toAppointment.subjectId);
-  const analysis = analyzeExamInterval({
-    fromAppointment: { ...fromAppointment, kind: appointmentType(fromAppointment) },
-    toAppointment: { ...toAppointment, kind: appointmentType(toAppointment) },
-    toSubject,
-    lectures: state.lectures
-  });
-  const gap = analysis.gapDays;
-  const gapUnit = gap === 0 ? "امتحانان متتاليان" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
-  const riskLabel = analysis.level === "unknown" ? "غير محدد" : analysis.label;
-  const riskClass = analysis.level === "unknown" ? "unknown" : analysis.level;
-  return `<li class="exam-gap academic-risk-${riskClass}" aria-label="${numberText(gap)} ${gapUnit}، ${escapeHTML(riskLabel)}">
-    <span class="exam-gap-content"><strong>${numberText(gap)}</strong><span>${gapUnit}</span><small>${escapeHTML(riskLabel)}</small></span>
-  </li>`;
-}
-
 function renderExamDayGap(fromAppointment, toAppointment) {
   const gap = Math.max(0, dateDifference(fromAppointment.date, toAppointment.date) - 1);
   const label = gap === 0 ? "لا يوجد يوم فاصل" : gap === 1 ? "يوم فاصل" : gap === 2 ? "يومان فاصلان" : "أيام فاصلة";
