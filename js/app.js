@@ -206,7 +206,7 @@ function renderSummary() {
 
 function getExamRiskForAppointment(appointment, subject, upcomingExams = null) {
   if (!appointment || !subject) return { level: "unknown", label: "غير محددة" };
-  const ordered = sortAppointments(upcomingExams || state.appointments.filter((item) =>
+  const ordered = sortAppointments((upcomingExams || state.appointments).filter((item) =>
     (appointmentType(item) === "theoryExam" || appointmentType(item) === "practicalExam")
     && !item.examOutcome
     && isUpcomingDate(item.date)
