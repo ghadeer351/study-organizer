@@ -205,13 +205,29 @@ function renderSummary() {
 }
 
 function getCriticalSubjectExam(subject) {
-  const upcomingExams = sortAppointments(state.appointments.filter((item) =>
-    item.subjectId === subject.id
-    && (appointmentType(item) === "theoryExam" || appointmentType(item) === "practicalExam")
+  const allUpcomingExams = sortAppointments(state.appointments.filter((item) =>
+    (appointmentType(item) === "theoryExam" || appointmentType(item) === "practicalExam")
     && !item.examOutcome
     && isUpcomingDate(item.date)
   ));
-  return upcomingExams.find((appointment) => {
+  const subjectExams = allUpcomingExams.filter((item) => item.subjectId === subject.id);
+
+  return subjectExams.find((appointment) => {
+    const appointmentIndex = allUpcomingExams.findIndex((item) => item.id === appointment.id);
+    const previousExam = appointmentIndex > 0 ? allUpcomingExams[appointmentIndex - 1] : null;
+
+    // When a preceding exam exists, assess this subject against the actual gap.
+    // With no tracked lectures the interval uses its time-only fallback; with
+    // tracked lectures, workload can downgrade the risk when it fits the gap.
+    if (previousExam) {
+      return analyzeExamInterval({
+        fromAppointment: { ...previousExam, kind: appointmentType(previousExam) },
+        toAppointment: { ...appointment, kind: appointmentType(appointment) },
+        toSubject: subject,
+        lectures: state.lectures
+      }).level === "critical";
+    }
+
     const cluster = getExamClusterForAppointment(appointment, state.examClusters || []);
     if (cluster) return true;
     return analyzeExamRisk({
