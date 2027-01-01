@@ -44,15 +44,18 @@ export async function loadTodoTasks(){
  const obsoletePlanIds=new Set(["plan-circuits-jan2","plan-circuits-jan5","plan-circuits-jan8","plan-numerical-jan3","plan-numerical-jan6","plan-numerical-jan9","plan-comms-jan4","plan-comms-jan7","plan-comms-jan10","plan-analysis2-jan12-20","plan-or-jan26-30","plan-circuits-jan26-31","plan-numerical-feb2-6","plan-comms-feb2-6","plan-circuits-jan25-31","plan-comms-feb1-6","plan-analysis2-light-jan12-18"]);
  tasks=Array.isArray(stored)?stored.filter(t=>!SAMPLE_IDS.has(t.id)&&!obsoletePlanIds.has(t.id)):[];
  // Reconcile the saved plan with the canonical schedule while preserving completion state.
+ let planChanged=!Array.isArray(stored)||tasks.length!==(Array.isArray(stored)?stored.length:0);
  for(const plan of PLAN_TASKS){
   const index=tasks.findIndex(t=>t.id===plan.id);
-  if(index===-1)tasks.push({...plan,date:plan.date||plan.startDate,allDay:true,done:false,doneDates:[],createdAt:Date.now()});
+  if(index===-1){tasks.push({...plan,date:plan.date||plan.startDate,allDay:true,done:false,doneDates:[],createdAt:Date.now()});planChanged=true;}
   else{
    const previous=tasks[index];
-   tasks[index]={...previous,...plan,date:plan.date||plan.startDate,allDay:true,done:!!previous.done,doneDates:Array.isArray(previous.doneDates)?previous.doneDates:[],createdAt:previous.createdAt||Date.now()};
+   const next={...previous,...plan,date:plan.date||plan.startDate,allDay:true,done:!!previous.done,doneDates:Array.isArray(previous.doneDates)?previous.doneDates:[],createdAt:previous.createdAt||Date.now()};
+   if(JSON.stringify(previous)!==JSON.stringify(next))planChanged=true;
+   tasks[index]=next;
   }
  }
- if(!Array.isArray(stored)||tasks.length!==stored.length)await save();
+ if(planChanged)await save();
 }
 function dateLabel(d){if(d===today())return "اليوم";if(d===shift(today(),1))return "غداً";return new Intl.DateTimeFormat("ar",{weekday:"long",day:"numeric",month:"short"}).format(new Date(d+"T12:00:00"));}
 function dayCount(d){return tasks.filter(t=>active(t,d)).length;}
