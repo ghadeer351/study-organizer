@@ -46,7 +46,7 @@ function calendarMarkup(){
  const [y,m]=datePickerMonth.split("-").map(Number),first=new Date(y,m-1,1),offset=(first.getDay()+1)%7,days=new Date(y,m,0).getDate();
  const cells=Array.from({length:offset},()=>'<span class="todo-calendar-empty"></span>');
  for(let n=1;n<=days;n++){const key=`${y}-${pad(m)}-${pad(n)}`;cells.push(`<button type="button" class="todo-calendar-day ${key===today()?"is-today":""}" data-date-choice="${key}">${n}</button>`);}
- return `<div class="todo-date-backdrop" data-date-close><section class="todo-date-dialog" role="dialog" aria-modal="true" aria-label="اختيار التاريخ"><header class="todo-date-dialog-head"><div><span>التاريخ</span><h3>اختر يوم التنفيذ</h3></div><button type="button" data-date-close aria-label="إغلاق">×</button></header><div class="todo-calendar-nav"><button type="button" data-date-month="-1" aria-label="الشهر السابق">‹</button><strong>${monthLabel(datePickerMonth)}</strong><button type="button" data-date-month="1" aria-label="الشهر التالي">›</button></div><div class="todo-calendar-weekdays"><span>أحد</span><span>اثن</span><span>ثلا</span><span>أرب</span><span>خمي</span><span>جمع</span><span>سبت</span></div><div class="todo-calendar-grid">${cells.join("")}</div><footer><button type="button" data-date-today>اليوم</button><button type="button" data-date-close>إلغاء</button></footer></section></div>`;
+ return `<div class="todo-date-backdrop"><section class="todo-date-dialog" role="dialog" aria-modal="true" aria-label="اختيار التاريخ"><header class="todo-date-dialog-head"><div><span>التاريخ</span><h3>اختر يوم التنفيذ</h3></div><button type="button" data-date-close aria-label="إغلاق">×</button></header><div class="todo-calendar-nav"><button type="button" data-date-month="-1" aria-label="الشهر السابق">‹</button><strong>${monthLabel(datePickerMonth)}</strong><button type="button" data-date-month="1" aria-label="الشهر التالي">›</button></div><div class="todo-calendar-weekdays"><span>أحد</span><span>اثن</span><span>ثلا</span><span>أرب</span><span>خمي</span><span>جمع</span><span>سبت</span></div><div class="todo-calendar-grid">${cells.join("")}</div><footer><button type="button" data-date-today>اليوم</button><button type="button" data-date-close>إلغاء</button></footer></section></div>`;
 }
 function weekStrip(){
  const base=today();
@@ -72,14 +72,24 @@ export function renderTodoPage(subjects=[]){
  <form class="todo-form" data-todo-form><label class="todo-task-input"><span>شو بدك تنجز؟</span><input name="title" required maxlength="120" placeholder="مثلاً: مراجعة محاضرة المقاطعات..."></label>
  <div class="todo-form-grid"><label><span>المادة</span><select name="subject">${options.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("")}<option value="عام">عام / شخصي</option></select></label>
  <label><span>نوع المهمة</span><select name="repeat"><option value="once">مرة واحدة</option><option value="daily">تتكرر كل يوم</option></select></label>
- <label><span>تاريخ التنفيذ</span><input name="date" type="date" value="${d}" required></label>
- <label><span>تكرار حتى</span><input name="endDate" type="date" value="${shift(d,10)}"></label>
+ <label class="todo-date-field"><span>تاريخ التنفيذ</span><input name="date" type="hidden" value="${d}" required><button type="button" data-date-open="date" class="todo-date-trigger"><span>▦</span><b>${dateLabel(d)}</b><i>اختيار التاريخ</i></button></label>
+ <label class="todo-date-field"><span>تكرار حتى</span><input name="endDate" type="hidden" value="${shift(d,10)}"><button type="button" data-date-open="endDate" class="todo-date-trigger"><span>▦</span><b>${dateLabel(shift(d,10))}</b><i>اختيار تاريخ النهاية</i></button></label>
  <label><span>الأولوية</span><select name="priority"><option value="high">🔴 عالية</option><option value="medium" selected>🟠 متوسطة</option><option value="low">⚪ منخفضة</option></select></label>
  </div><div class="todo-form-footer"><label class="todo-all-day"><input name="allDay" type="checkbox" checked><span><b>مهمة خلال اليوم</b><small>بدون وقت محدد</small></span></label><button class="todo-add-button" type="submit"><span>＋</span> إضافة إلى خطتي</button></div></form></section>
  <section class="todo-tasks-section"><div class="todo-tasks-heading"><div><span class="todo-section-eyebrow">مساحة التنفيذ</span><h2>مهامك <span class="todo-task-count">${list.length}</span></h2></div><div class="todo-view-tabs" role="tablist" aria-label="عرض المهام"><button type="button" data-todo-filter="today" class="${activeTab==="today"?"is-active":""}">اليوم <i>${total}</i></button><button type="button" data-todo-filter="upcoming" class="${activeTab==="upcoming"?"is-active":""}">القادمة</button><button type="button" data-todo-filter="recurring" class="${activeTab==="recurring"?"is-active":""}">التكرارية <i>${recurringCount}</i></button><button type="button" data-todo-filter="all" class="${activeTab==="all"?"is-active":""}">الكل</button></div></div><div class="todo-task-groups">${rendered}</div></section>
- </section>`;
+ </section>${datePickerField?calendarMarkup():""}`;
 }
 export async function handleTodoAction(target){
+ const close=target.closest("[data-date-close]");
+ if(close||target.matches(".todo-date-backdrop")){datePickerField="";return true;}
+ const open=target.closest("[data-date-open]");
+ if(open){datePickerField=open.dataset.dateOpen;const value=document.querySelector(`[data-todo-form] [name="${datePickerField}"]`)?.value||today();datePickerMonth=value.slice(0,7);return true;}
+ const month=target.closest("[data-date-month]");
+ if(month){datePickerMonth=monthShift(datePickerMonth,Number(month.dataset.dateMonth));return true;}
+ const choice=target.closest("[data-date-choice]");
+ if(choice){const form=document.querySelector("[data-todo-form]"),input=form?.elements[datePickerField],button=form?.querySelector(`[data-date-open="${datePickerField}"]`);if(input)input.value=choice.dataset.dateChoice;if(button)button.querySelector("b").textContent=dateLabel(choice.dataset.dateChoice);datePickerField="";return true;}
+ const todayButton=target.closest("[data-date-today]");
+ if(todayButton){const form=document.querySelector("[data-todo-form]"),input=form?.elements[datePickerField],button=form?.querySelector(`[data-date-open="${datePickerField}"]`);if(input)input.value=today();if(button)button.querySelector("b").textContent="اليوم";datePickerField="";return true;}
  const day=target.closest("[data-todo-day]");if(day){selectedDay=day.dataset.todoDay;filter="day";return true;}
  const f=target.closest("[data-todo-filter]");if(f){filter=f.dataset.todoFilter;return true;}
  const b=target.closest("[data-todo-action]");if(!b)return false;
