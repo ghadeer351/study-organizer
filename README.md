@@ -39,7 +39,7 @@ Run `npm test` with Node.js 22 or newer.
 3. Open the app's `index.html` through that server.
 4. Add your subjects, lectures, grades, and related files.
 
-> StudyFlow stores data in the browser on the device where it is used. It does not currently provide account-based cloud synchronization. Export or back up important information before clearing browser storage or changing browsers/devices.
+> Each visitor gets an independent local database in their own browser. The published site contains the application code, not visitors’ study records. StudyFlow does not currently provide account-based cloud synchronization. Export or back up important information before clearing browser storage or changing browsers/devices.
 
 ## Project Structure
 
@@ -55,7 +55,3 @@ Run `npm test` with Node.js 22 or newer.
 - `js/navigation.js` — in-app navigation
 - `js/validation.js` — form validation
 - `js/vendor/pdf-lib.min.js` — PDF generation library
-
-## Author
-
-**Ghadeer Debo** — [GitHub](https://github.com/ghadeer351)
