@@ -43,11 +43,15 @@ export async function loadTodoTasks(){
  const stored=await getSetting(KEY);
  const obsoletePlanIds=new Set(["plan-circuits-jan2","plan-circuits-jan5","plan-circuits-jan8","plan-numerical-jan3","plan-numerical-jan6","plan-numerical-jan9","plan-comms-jan4","plan-comms-jan7","plan-comms-jan10","plan-analysis2-jan12-20","plan-or-jan26-30","plan-circuits-jan26-31","plan-numerical-feb2-6","plan-comms-feb2-6","plan-circuits-jan25-31","plan-comms-feb1-6","plan-analysis2-light-jan12-18"]);
  tasks=Array.isArray(stored)?stored.filter(t=>!SAMPLE_IDS.has(t.id)&&!obsoletePlanIds.has(t.id)):[];
- const existing=new Set(tasks.map(t=>t.id));
- // Keep the day before the computing exam (17 Jan) dedicated to computing only.
- tasks=tasks.filter(t=>t.id!=="plan-analysis2-light-jan12-18");
-
- for(const plan of PLAN_TASKS)if(!existing.has(plan.id))tasks.push({...plan,date:plan.date||plan.startDate,allDay:true,done:false,doneDates:[],createdAt:Date.now()});
+ // Reconcile the saved plan with the canonical schedule while preserving completion state.
+ for(const plan of PLAN_TASKS){
+  const index=tasks.findIndex(t=>t.id===plan.id);
+  if(index===-1)tasks.push({...plan,date:plan.date||plan.startDate,allDay:true,done:false,doneDates:[],createdAt:Date.now()});
+  else{
+   const previous=tasks[index];
+   tasks[index]={...previous,...plan,date:plan.date||plan.startDate,allDay:true,done:!!previous.done,doneDates:Array.isArray(previous.doneDates)?previous.doneDates:[],createdAt:previous.createdAt||Date.now()};
+  }
+ }
  if(!Array.isArray(stored)||tasks.length!==stored.length)await save();
 }
 function dateLabel(d){if(d===today())return "اليوم";if(d===shift(today(),1))return "غداً";return new Intl.DateTimeFormat("ar",{weekday:"long",day:"numeric",month:"short"}).format(new Date(d+"T12:00:00"));}
@@ -73,19 +77,24 @@ function taskCard(t,d){
  </article>`;
 }
 function tasksForDay(day){return tasks.filter(t=>active(t,day)).sort((a,b)=>({high:0,medium:1,low:2}[a.priority]??1)-({high:0,medium:1,low:2}[b.priority]??1));}
-function timelineGroups(){
+function timelineGroups(examMap=new Map()){
  let start="",end="";
  if(timelineView==="all"){
   const starts=tasks.map(t=>t.repeat==="daily"?t.startDate:t.date).filter(Boolean);
   const ends=tasks.map(t=>t.repeat==="daily"?(t.endDate||t.startDate):t.date).filter(Boolean);
-  if(!starts.length)return [];
-  start=[...starts].sort()[0];end=[...ends].sort().at(-1)||start;
+  const examDates=[...examMap.keys()];
+  const allStarts=[...starts,...examDates],allEnds=[...ends,...examDates];
+  if(!allStarts.length)return [];
+  start=[...allStarts].sort()[0];end=[...allEnds].sort().at(-1)||start;
  }else{
   const first=timelineMonth.split("-").map(Number),last=(timelineView==="two"?monthShift(timelineMonth,1):timelineMonth).split("-").map(Number);
   start=first[0]+"-"+pad(first[1])+"-01";end=last[0]+"-"+pad(last[1])+"-"+pad(new Date(last[0],last[1],0).getDate());
  }
  const out=[];
- for(let day=start;day<=end;day=shift(day,1)){const items=tasksForDay(day);if(items.length)out.push({day,items,title:dateLabel(day)});}
+ for(let day=start;day<=end;day=shift(day,1)){
+  const items=tasksForDay(day),exams=examMap.get(day)||[];
+  if(items.length||exams.length)out.push({day,items,exams,title:dateLabel(day)});
+ }
  return out;
 }
 function monthLabel(key){const [y,m]=key.split("-").map(Number);return new Intl.DateTimeFormat("ar",{month:"long",year:"numeric"}).format(new Date(y,m-1,1));}
@@ -123,12 +132,23 @@ function examPreviewMarkup(subjects,appointments){
 }
 export function renderTodoPage(subjects=[],appointments=[]){
  const d=today(),todays=tasksForDay(d),finished=todays.filter(t=>done(t,d)).length,total=todays.length,pct=total?Math.round(finished/total*100):0;
- const weekDay=selectedDay||d,list=timelineView==="week"?tasksForDay(weekDay):timelineGroups().flatMap(g=>g.items),groups=timelineView==="week"?[{day:weekDay,items:list,title:weekDay===d?"مهام اليوم":dateLabel(weekDay)}]:timelineGroups();
+ const examAppointments=appointments.filter(a=>(a.kind==="theoryExam"||a.kind==="practicalExam"||a.id?.endsWith(":theoretical-exam")||a.id?.endsWith(":practical-exam"))&&a.date&&!a.examOutcome);
+ const subjectById=new Map(subjects.map(s=>[s.id,s]));
+ const examMap=new Map();
+ for(const a of examAppointments){
+  const subject=subjectById.get(a.subjectId),kind=a.kind==="practicalExam"||a.id?.endsWith(":practical-exam")?"عملي":"نظري";
+  const entry={subject:subject?.name||"امتحان",kind};
+  if(!examMap.has(a.date))examMap.set(a.date,[]);
+  examMap.get(a.date).push(entry);
+ }
+ const weekDay=selectedDay||d,weekItems=tasksForDay(weekDay),weekExams=examMap.get(weekDay)||[];
+ const groups=timelineView==="week"?[{day:weekDay,items:weekItems,exams:weekExams,title:weekDay===d?"مهام اليوم":dateLabel(weekDay)}]:timelineGroups(examMap);
+ const list=timelineView==="week"?weekItems:groups.flatMap(g=>g.items);
  const options=[...new Set(subjects.map(s=>s.name).filter(Boolean))];
  if(!options.length)options.push("نظم التشغيل","التحليل 2","عام");
  if(!draft.subject||(!options.includes(draft.subject)&&draft.subject!=="عام"))draft.subject=options[0]||"عام";
- const examDays=new Set(appointments.filter(a=>(a.kind==="theoryExam"||a.kind==="practicalExam"||a.id?.endsWith(":theoretical-exam")||a.id?.endsWith(":practical-exam"))&&a.date).map(a=>a.date));
- const rendered=groups.map(g=>`<section class="todo-day-group"><header class="todo-group-heading"><div><span class="todo-group-date-dot"></span><h3>${g.title}</h3>${examDays.has(g.day)?'<span class="todo-exam-day-badge" title="يوجد امتحان في هذا اليوم">امتحان</span>':""}</div><span>${g.items.length} مهام</span></header>${g.items.length?g.items.map(t=>taskCard(t,g.day)).join(""):'<div class="todo-empty-state"><span class="todo-empty-illustration">✓</span><strong>يومك لسه فاضي!</strong><p>ما في مهام مجدولة هون. استغل المساحة أو أضف مهمة جديدة.</p></div>'}</section>`).join("");
+ const examDays=new Set(examMap.keys());
+ const rendered=groups.map(g=>`<section class="todo-day-group"><header class="todo-group-heading"><div><span class="todo-group-date-dot"></span><h3>${g.title}</h3>${g.exams?.length?'<span class="todo-exam-day-badge" title="يوجد امتحان في هذا اليوم">امتحان</span>':""}</div><span>${g.items.length} مهام</span></header>${g.exams?.length?`<div class="todo-exam-inline">${g.exams.map(e=>`<span>امتحان ${esc(e.kind)}: <strong>${esc(e.subject)}</strong></span>`).join("")}</div>`:""}${g.items.length?g.items.map(t=>taskCard(t,g.day)).join(""):'<div class="todo-empty-state"><span class="todo-empty-illustration">✓</span><strong>${g.exams?.length?"يوم الامتحان":"يومك لسه فاضي!"}</strong><p>${g.exams?.length?"هذا اليوم مخصص للامتحان.":"ما في مهام مجدولة هون. استغل المساحة أو أضف مهمة جديدة."}</p></div>'}</section>`).join("");
  return `<section class="page-view todo-page">
  <header class="todo-hero"><div class="todo-hero-copy"><span class="todo-hero-kicker"><i></i> مساحة التخطيط الشخصي</span><h1>خلّي يومك <em>يمشي بخطة.</em></h1><p>كل اللي عليك اليوم، مرتب حسب الأولوية — خطوة ورا خطوة.</p><div class="todo-hero-date"><span>▦</span>${new Intl.DateTimeFormat("ar",{weekday:"long",day:"numeric",month:"long"}).format(new Date(d+"T12:00:00"))}</div></div><div class="todo-hero-art" aria-hidden="true"><div class="todo-hero-orbit"></div><div class="todo-hero-check">✓</div><span class="todo-spark todo-spark-one">✦</span><span class="todo-spark todo-spark-two">✧</span></div></header>
 
