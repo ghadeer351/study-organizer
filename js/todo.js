@@ -2,6 +2,17 @@ import { getSetting, setSetting } from "./storage.js";
 const KEY="studyFlowTodoTasksV1";
 const SAMPLE_IDS=new Set(["os-daily-plan","analysis-daily-plan","todo-os-daily-2027","todo-analysis-daily-2027"]);
 let tasks=[],filter="today",selectedDay="",datePickerField="",datePickerMonth="";
+const DRAFT_KEY="studyFlowTodoDraftSession";
+function defaultDraft(){const d=today();return {title:"",subject:"",repeat:"once",date:d,endDate:shift(d,10),priority:"medium",allDay:true};}
+function readDraft(){try{const raw=sessionStorage.getItem(DRAFT_KEY);return raw?{...defaultDraft(),...JSON.parse(raw)}:defaultDraft();}catch{return defaultDraft();}}
+let draft=readDraft();
+function persistDraft(){try{sessionStorage.setItem(DRAFT_KEY,JSON.stringify(draft));}catch{}}
+export function captureTodoDraft(target){
+ const form=target?.closest?.("[data-todo-form]");if(!form)return false;
+ const data=new FormData(form);
+ draft={title:String(data.get("title")||""),subject:String(data.get("subject")||""),repeat:String(data.get("repeat")||"once"),date:String(data.get("date")||today()),endDate:String(data.get("endDate")||""),priority:String(data.get("priority")||"medium"),allDay:data.has("allDay")};
+ persistDraft();return true;
+}
 const pad=n=>String(n).padStart(2,"0");
 function today(){const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
 function shift(k,n){const [y,m,d]=k.split("-").map(Number),v=new Date(y,m-1,d+n);return `${v.getFullYear()}-${pad(v.getMonth()+1)}-${pad(v.getDate())}`;}
@@ -57,7 +68,7 @@ export function renderTodoPage(subjects=[]){
  const d=today(),todays=tasksForDay(d),finished=todays.filter(t=>done(t,d)).length,total=todays.length,pct=total?Math.round(finished/total*100):0;
  const list=filteredTasks(),groups=dateGroup(list),recurringCount=tasks.filter(t=>t.repeat==="daily").length,upcomingCount=tasks.filter(t=>t.repeat!=="daily"&&t.date>=d).length;
  const options=[...new Set(subjects.map(s=>s.name).filter(Boolean))];
- if(!options.length)options.push("نظم التشغيل","التحليل 2","عام");
+ if(!options.length)options.push("نظم التشغيل","التحليل 2","عام");\n if(!draft.subject||(!options.includes(draft.subject)&&draft.subject!=="عام"))draft.subject=options[0]||"عام";
  const rendered=groups.map(g=>`<section class="todo-day-group"><header class="todo-group-heading"><div><span class="todo-group-date-dot"></span><h3>${g.title}</h3></div><span>${g.items.length} مهام</span></header>${g.items.length?g.items.map(t=>taskCard(t,g.day)).join(""):'<div class="todo-empty-state"><span class="todo-empty-illustration">✓</span><strong>يومك لسه فاضي!</strong><p>ما في مهام مجدولة هون. استغل المساحة أو أضف مهمة جديدة.</p></div>'}</section>`).join("");
  const activeTab=filter==="day"?"today":filter;
  return `<section class="page-view todo-page">
@@ -69,13 +80,13 @@ export function renderTodoPage(subjects=[]){
  </section>
  <section class="todo-week-panel"><div class="todo-section-title"><div><span class="todo-section-eyebrow">نظرة سريعة</span><h2>أسبوعك الحالي</h2></div><span class="todo-week-hint">اختر يوماً لعرض مهامه</span></div><div class="todo-week-strip">${weekStrip()}</div></section>
  <section class="todo-compose-panel"><div class="todo-compose-heading"><div><span class="todo-compose-icon">＋</span><div><span class="todo-section-eyebrow">لا تتركها في بالك</span><h2>أضف مهمة جديدة</h2></div></div><span class="todo-compose-note">خطط بذكاء، وخلّي التنفيذ علينا نرتبه.</span></div>
- <form class="todo-form" data-todo-form><label class="todo-task-input"><span>شو بدك تنجز؟</span><input name="title" required maxlength="120" placeholder="مثلاً: مراجعة محاضرة المقاطعات..."></label>
- <div class="todo-form-grid"><label><span>المادة</span><select name="subject">${options.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("")}<option value="عام">عام / شخصي</option></select></label>
- <label><span>نوع المهمة</span><select name="repeat"><option value="once">مرة واحدة</option><option value="daily">تتكرر كل يوم</option></select></label>
- <label class="todo-date-field"><span>تاريخ التنفيذ</span><input name="date" type="hidden" value="${d}" required><button type="button" data-date-open="date" class="todo-date-trigger"><span>▦</span><b>${dateLabel(d)}</b><i>اختيار التاريخ</i></button></label>
- <label class="todo-date-field"><span>تكرار حتى</span><input name="endDate" type="hidden" value="${shift(d,10)}"><button type="button" data-date-open="endDate" class="todo-date-trigger"><span>▦</span><b>${dateLabel(shift(d,10))}</b><i>اختيار تاريخ النهاية</i></button></label>
- <label><span>الأولوية</span><select name="priority"><option value="high">🔴 عالية</option><option value="medium" selected>🟠 متوسطة</option><option value="low">⚪ منخفضة</option></select></label>
- </div><div class="todo-form-footer"><label class="todo-all-day"><input name="allDay" type="checkbox" checked><span><b>مهمة خلال اليوم</b><small>بدون وقت محدد</small></span></label><button class="todo-add-button" type="submit"><span>＋</span> إضافة إلى خطتي</button></div></form></section>
+ <form class="todo-form" data-todo-form><label class="todo-task-input"><span>شو بدك تنجز؟</span><input name="title" required maxlength="120" value="${esc(draft.title)}" placeholder="مثلاً: مراجعة محاضرة المقاطعات..."></label>
+ <div class="todo-form-grid"><label><span>المادة</span><select name="subject">${options.map(x=>`<option value="${esc(x)}" ${draft.subject===x?"selected":""}>${esc(x)}</option>`).join("")}<option value="عام" ${draft.subject==="عام"?"selected":""}>عام / شخصي</option></select></label>
+ <label><span>نوع المهمة</span><select name="repeat"><option value="once" ${draft.repeat==="once"?"selected":""}>مرة واحدة</option><option value="daily" ${draft.repeat==="daily"?"selected":""}>تتكرر كل يوم</option></select></label>
+ <label class="todo-date-field"><span>تاريخ التنفيذ</span><input name="date" type="hidden" value="${esc(draft.date)}" required><button type="button" data-date-open="date" class="todo-date-trigger"><span>▦</span><b>${dateLabel(draft.date)}</b><i>اختيار التاريخ</i></button></label>
+ <label class="todo-date-field"><span>تكرار حتى</span><input name="endDate" type="hidden" value="${esc(draft.endDate)}"><button type="button" data-date-open="endDate" class="todo-date-trigger"><span>▦</span><b>${dateLabel(draft.endDate)}</b><i>اختيار تاريخ النهاية</i></button></label>
+ <label><span>الأولوية</span><select name="priority"><option value="high" ${draft.priority==="high"?"selected":""}>🔴 عالية</option><option value="medium" ${draft.priority==="medium"?"selected":""}>🟠 متوسطة</option><option value="low" ${draft.priority==="low"?"selected":""}>⚪ منخفضة</option></select></label>
+ </div><div class="todo-form-footer"><label class="todo-all-day"><input name="allDay" type="checkbox" ${draft.allDay?"checked":""}><span><b>مهمة خلال اليوم</b><small>بدون وقت محدد</small></span></label><button class="todo-add-button" type="submit"><span>＋</span> إضافة إلى خطتي</button></div></form></section>
  <section class="todo-tasks-section"><div class="todo-tasks-heading"><div><span class="todo-section-eyebrow">مساحة التنفيذ</span><h2>مهامك <span class="todo-task-count">${list.length}</span></h2></div><div class="todo-view-tabs" role="tablist" aria-label="عرض المهام"><button type="button" data-todo-filter="today" class="${activeTab==="today"?"is-active":""}">اليوم <i>${total}</i></button><button type="button" data-todo-filter="upcoming" class="${activeTab==="upcoming"?"is-active":""}">القادمة</button><button type="button" data-todo-filter="recurring" class="${activeTab==="recurring"?"is-active":""}">التكرارية <i>${recurringCount}</i></button><button type="button" data-todo-filter="all" class="${activeTab==="all"?"is-active":""}">الكل</button></div></div><div class="todo-task-groups">${rendered}</div></section>
  </section>${datePickerField?calendarMarkup():""}`;
 }
@@ -87,9 +98,9 @@ export async function handleTodoAction(target){
  const month=target.closest("[data-date-month]");
  if(month){datePickerMonth=monthShift(datePickerMonth,Number(month.dataset.dateMonth));return true;}
  const choice=target.closest("[data-date-choice]");
- if(choice){const form=document.querySelector("[data-todo-form]"),input=form?.elements[datePickerField],button=form?.querySelector(`[data-date-open="${datePickerField}"]`);if(input)input.value=choice.dataset.dateChoice;if(button)button.querySelector("b").textContent=dateLabel(choice.dataset.dateChoice);datePickerField="";return true;}
+ if(choice){const form=document.querySelector("[data-todo-form]"),input=form?.elements[datePickerField],button=form?.querySelector(`[data-date-open="${datePickerField}"]`);if(input)input.value=choice.dataset.dateChoice;draft[datePickerField]=choice.dataset.dateChoice;persistDraft();if(button)button.querySelector("b").textContent=dateLabel(choice.dataset.dateChoice);datePickerField="";return true;}
  const todayButton=target.closest("[data-date-today]");
- if(todayButton){const form=document.querySelector("[data-todo-form]"),input=form?.elements[datePickerField],button=form?.querySelector(`[data-date-open="${datePickerField}"]`);if(input)input.value=today();if(button)button.querySelector("b").textContent="اليوم";datePickerField="";return true;}
+ if(todayButton){const form=document.querySelector("[data-todo-form]"),input=form?.elements[datePickerField],button=form?.querySelector(`[data-date-open="${datePickerField}"]`);if(input)input.value=today();draft[datePickerField]=today();persistDraft();if(button)button.querySelector("b").textContent="اليوم";datePickerField="";return true;}
  const day=target.closest("[data-todo-day]");if(day){selectedDay=day.dataset.todoDay;filter="day";return true;}
  const f=target.closest("[data-todo-filter]");if(f){filter=f.dataset.todoFilter;return true;}
  const b=target.closest("[data-todo-action]");if(!b)return false;
@@ -104,5 +115,5 @@ export async function handleTodoSubmit(form){
  if(!title||!date)throw new Error("اكتب اسم المهمة وحدد تاريخها.");
  if(repeat==="daily"&&end&&end<date)throw new Error("تاريخ النهاية يجب أن يكون بعد تاريخ البداية.");
  tasks.unshift({id:globalThis.crypto?.randomUUID?.()||"task-"+Date.now(),title,subject:String(data.get("subject")||"عام"),repeat,date,startDate:date,endDate:repeat==="daily"?end:"",allDay:data.has("allDay"),priority:String(data.get("priority")||"medium"),done:false,doneDates:[],createdAt:Date.now()});
- await save();datePickerField="";form.reset();return true;
+ await save();datePickerField="";draft=defaultDraft();try{sessionStorage.removeItem(DRAFT_KEY);}catch{}form.reset();return true;
 }
