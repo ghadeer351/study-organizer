@@ -180,12 +180,21 @@ export function openDatabase() {
   openingDatabase = new Promise((resolve, reject) => {
     let settled = false;
     let request;
+    let openTimeout;
     try {
       request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
     } catch (error) {
       reject(storageError("تعذّر فتح قاعدة البيانات.", error));
       return;
     }
+
+    // Never leave the app on an endless startup spinner if the browser's
+    // IndexedDB open request stops responding.
+    openTimeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new StorageError("استغرق فتح قاعدة البيانات المحلية وقتاً أطول من المتوقع. أغلق أي تبويب آخر مفتوح فيه StudyFlow ثم أعد المحاولة. لم يتم حذف بياناتك."));
+    }, 30000);
 
     request.onupgradeneeded = (event) => {
       const db = request.result;
@@ -223,14 +232,17 @@ export function openDatabase() {
     };
 
     request.onblocked = () => {
+      clearTimeout(openTimeout);
       settled = true;
       reject(new StorageError("تحديث قاعدة البيانات متوقف. أغلق علامات StudyFlow الأخرى ثم أعد المحاولة."));
     };
     request.onerror = () => {
+      clearTimeout(openTimeout);
       settled = true;
       reject(storageError("تعذّر فتح قاعدة البيانات.", request.error));
     };
     request.onsuccess = () => {
+      clearTimeout(openTimeout);
       const opened = request.result;
       if (settled) {
         opened.close();
@@ -258,9 +270,31 @@ function transact(storeNames, mode, action, operation) {
     let result;
     try {
       transaction = db.transaction(storeNames, mode);
-      transaction.oncomplete = () => resolve(result);
-      transaction.onabort = () => reject(storageError(action, transaction.error));
-      transaction.onerror = () => reject(storageError(action, transaction.error));
+      let settled = false;
+      const transactionTimeout = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try { transaction.abort(); } catch { /* The transaction may already be inactive. */ }
+        reject(new StorageError(action + " انتهت مهلة استجابة قاعدة البيانات المحلية. أعد تحميل الصفحة وحاول مجدداً. لم يتم تأكيد أي تغيير."));
+      }, 60000);
+      transaction.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(transactionTimeout);
+        resolve(result);
+      };
+      transaction.onabort = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(transactionTimeout);
+        reject(storageError(action, transaction.error));
+      };
+      transaction.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(transactionTimeout);
+        reject(storageError(action, transaction.error));
+      };
       operation(transaction, (value) => { result = value; });
     } catch (error) {
       if (transaction) {
