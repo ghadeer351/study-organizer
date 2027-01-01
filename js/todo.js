@@ -1,7 +1,7 @@
 import { getSetting, setSetting } from "./storage.js";
 const KEY="studyFlowTodoTasksV1";
 const SAMPLE_IDS=new Set(["os-daily-plan","analysis-daily-plan","todo-os-daily-2027","todo-analysis-daily-2027"]);
-let tasks=[],filter="today",selectedDay="";
+let tasks=[],filter="today",selectedDay="",datePickerField="",datePickerMonth="";
 const pad=n=>String(n).padStart(2,"0");
 function today(){const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
 function shift(k,n){const [y,m,d]=k.split("-").map(Number),v=new Date(y,m-1,d+n);return `${v.getFullYear()}-${pad(v.getMonth()+1)}-${pad(v.getDate())}`;}
@@ -39,6 +39,14 @@ function filteredTasks(){
 function dateGroup(list){
  if(filter!=="upcoming")return [{day:filter==="day"?(selectedDay||today()):today(),items:list,title:filter==="today"?"مهام اليوم":filter==="day"?dateLabel(selectedDay||today()):filter==="recurring"?"روتينك اليومي":"كل المهام"}];
  return [...new Set(list.map(t=>t.date))].map(day=>({day,items:list.filter(t=>t.date===day),title:dateLabel(day)}));
+}
+function monthLabel(key){const [y,m]=key.split("-").map(Number);return new Intl.DateTimeFormat("ar",{month:"long",year:"numeric"}).format(new Date(y,m-1,1));}
+function monthShift(key,amount){const [y,m]=key.split("-").map(Number),d=new Date(y,m-1+amount,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;}
+function calendarMarkup(){
+ const [y,m]=datePickerMonth.split("-").map(Number),first=new Date(y,m-1,1),offset=(first.getDay()+1)%7,days=new Date(y,m,0).getDate();
+ const cells=Array.from({length:offset},()=>'<span class="todo-calendar-empty"></span>');
+ for(let n=1;n<=days;n++){const key=`${y}-${pad(m)}-${pad(n)}`;cells.push(`<button type="button" class="todo-calendar-day ${key===today()?"is-today":""}" data-date-choice="${key}">${n}</button>`);}
+ return `<div class="todo-date-backdrop" data-date-close><section class="todo-date-dialog" role="dialog" aria-modal="true" aria-label="اختيار التاريخ"><header class="todo-date-dialog-head"><div><span>التاريخ</span><h3>اختر يوم التنفيذ</h3></div><button type="button" data-date-close aria-label="إغلاق">×</button></header><div class="todo-calendar-nav"><button type="button" data-date-month="-1" aria-label="الشهر السابق">‹</button><strong>${monthLabel(datePickerMonth)}</strong><button type="button" data-date-month="1" aria-label="الشهر التالي">›</button></div><div class="todo-calendar-weekdays"><span>أحد</span><span>اثن</span><span>ثلا</span><span>أرب</span><span>خمي</span><span>جمع</span><span>سبت</span></div><div class="todo-calendar-grid">${cells.join("")}</div><footer><button type="button" data-date-today>اليوم</button><button type="button" data-date-close>إلغاء</button></footer></section></div>`;
 }
 function weekStrip(){
  const base=today();
@@ -86,5 +94,5 @@ export async function handleTodoSubmit(form){
  if(!title||!date)throw new Error("اكتب اسم المهمة وحدد تاريخها.");
  if(repeat==="daily"&&end&&end<date)throw new Error("تاريخ النهاية يجب أن يكون بعد تاريخ البداية.");
  tasks.unshift({id:globalThis.crypto?.randomUUID?.()||"task-"+Date.now(),title,subject:String(data.get("subject")||"عام"),repeat,date,startDate:date,endDate:repeat==="daily"?end:"",allDay:data.has("allDay"),priority:String(data.get("priority")||"medium"),done:false,doneDates:[],createdAt:Date.now()});
- await save();form.reset();return true;
+ await save();datePickerField="";form.reset();return true;
 }
