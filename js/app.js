@@ -46,7 +46,7 @@ import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.
 import { readFormRecord } from "./validation.js";
 import { getStorageReport, formatBytes } from "./storage-manager.js";
 import { analyzeExamSequenceRisk } from "./intelligence.js";
-import { loadTodoTasks, renderTodoPage, handleTodoAction, handleTodoSubmit } from "./todo.js";
+import { loadTodoTasks, renderTodoPage, handleTodoAction, handleTodoSubmit, captureTodoDraft } from "./todo.js";
 
 try {
   localStorage.removeItem("studyFlowTimoChat");
@@ -1854,6 +1854,13 @@ function updateAttachmentControls() {
   clearButton.hidden = !selected;
   if (removeCheckbox) removeCheckbox.disabled = Boolean(selected);
 }
+
+document.addEventListener("input", (event) => {
+  if (location.hash === "#todo") captureTodoDraft(event.target);
+});
+document.addEventListener("change", (event) => {
+  if (location.hash === "#todo") captureTodoDraft(event.target);
+});
 
 document.addEventListener("click", async (event) => {
   if (location.hash === "#todo" && await handleTodoAction(event.target)) { renderApp(); return; }
