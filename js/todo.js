@@ -3,6 +3,7 @@ const KEY="studyFlowTodoTasksV1";
 const SAMPLE_IDS=new Set(["os-daily-plan","analysis-daily-plan","todo-os-daily-2027","todo-analysis-daily-2027"]);
 let tasks=[],filter="today",selectedDay="",datePickerField="",datePickerMonth="";
 const DRAFT_KEY="studyFlowTodoDraftSession";
+const pad=n=>String(n).padStart(2,"0");
 function defaultDraft(){const d=today();return {title:"",subject:"",repeat:"once",date:d,endDate:shift(d,10),priority:"medium",allDay:true};}
 function readDraft(){try{const raw=sessionStorage.getItem(DRAFT_KEY);return raw?{...defaultDraft(),...JSON.parse(raw)}:defaultDraft();}catch{return defaultDraft();}}
 let draft=readDraft();
@@ -13,7 +14,6 @@ export function captureTodoDraft(target){
  draft={title:String(data.get("title")||""),subject:String(data.get("subject")||""),repeat:String(data.get("repeat")||"once"),date:String(data.get("date")||today()),endDate:String(data.get("endDate")||""),priority:String(data.get("priority")||"medium"),allDay:data.has("allDay")};
  persistDraft();return true;
 }
-const pad=n=>String(n).padStart(2,"0");
 function today(){const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
 function shift(k,n){const [y,m,d]=k.split("-").map(Number),v=new Date(y,m-1,d+n);return `${v.getFullYear()}-${pad(v.getMonth()+1)}-${pad(v.getDate())}`;}
 function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
