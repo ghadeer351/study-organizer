@@ -20,10 +20,33 @@ function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt
 function active(t,d){return t.repeat==="daily"?d>=t.startDate&&(!t.endDate||d<=t.endDate):t.date===d;}
 function done(t,d){return t.repeat==="daily"?(t.doneDates||[]).includes(d):!!t.done;}
 async function save(){await setSetting(KEY,tasks);}
+const PLAN_TASKS = [
+ {id:"plan-os-jan2-10",title:"محاضرة نظم تشغيل",subject:"نظم التشغيل",repeat:"daily",startDate:"2027-01-02",endDate:"2027-01-10",priority:"high"},
+ {id:"plan-analysis2-jan2-10",title:"تقدّم يومي في تحليل 2",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-02",endDate:"2027-01-10",priority:"high"},
+ {id:"plan-circuits-jan2",title:"دارات منطقية — جلسة تأسيس",subject:"دارات منطقية",date:"2027-01-02",priority:"medium"},
+ {id:"plan-numerical-jan3",title:"تحليل عددي — فتح المادة ومراجعة",subject:"تحليل عددي",date:"2027-01-03",priority:"medium"},
+ {id:"plan-comms-jan4",title:"اتصالات — متابعة المحاضرات",subject:"اتصالات",date:"2027-01-04",priority:"medium"},
+ {id:"plan-circuits-jan5",title:"دارات منطقية — متابعة",subject:"دارات منطقية",date:"2027-01-05",priority:"medium"},
+ {id:"plan-numerical-jan6",title:"تحليل عددي — متابعة",subject:"تحليل عددي",date:"2027-01-06",priority:"medium"},
+ {id:"plan-comms-jan7",title:"اتصالات — متابعة",subject:"اتصالات",date:"2027-01-07",priority:"medium"},
+ {id:"plan-circuits-jan8",title:"دارات منطقية — تثبيت التقدم",subject:"دارات منطقية",date:"2027-01-08",priority:"medium"},
+ {id:"plan-numerical-jan9",title:"تحليل عددي — متابعة",subject:"تحليل عددي",date:"2027-01-09",priority:"medium"},
+ {id:"plan-comms-jan10",title:"اتصالات — تثبيت التقدم",subject:"اتصالات",date:"2027-01-10",priority:"medium"},
+ {id:"plan-os-review-jan11",title:"مراجعة نظم التشغيل والنظر بالعملي",subject:"نظم التشغيل",date:"2027-01-11",priority:"high"},
+ {id:"plan-computing-jan12-17",title:"حوسبة — التحضير للامتحان",subject:"حوسبة",repeat:"daily",startDate:"2027-01-12",endDate:"2027-01-17",priority:"high"},
+ {id:"plan-analysis2-jan12-20",title:"تحليل 2 — متابعة وإنهاء التحضير",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-12",endDate:"2027-01-20",priority:"high"},
+ {id:"plan-algorithms-jan21-24",title:"خوارزميات — التحضير للامتحان",subject:"خوارزميات",repeat:"daily",startDate:"2027-01-21",endDate:"2027-01-24",priority:"high"},
+ {id:"plan-or-jan26-30",title:"بحوث عمليات — التحضير للامتحان",subject:"بحوث عمليات",repeat:"daily",startDate:"2027-01-26",endDate:"2027-01-30",priority:"high"},
+ {id:"plan-circuits-jan26-31",title:"دارات منطقية — إنهاء المراجعة قبل الامتحان",subject:"دارات منطقية",repeat:"daily",startDate:"2027-01-26",endDate:"2027-01-31",priority:"high"},
+ {id:"plan-numerical-feb2-6",title:"تحليل عددي — التحضير للامتحان",subject:"تحليل عددي",repeat:"daily",startDate:"2027-02-02",endDate:"2027-02-06",priority:"high"},
+ {id:"plan-comms-feb2-6",title:"اتصالات — مراجعة نهائية وتحضير",subject:"اتصالات",repeat:"daily",startDate:"2027-02-02",endDate:"2027-02-06",priority:"high"}
+];
 export async function loadTodoTasks(){
  const stored=await getSetting(KEY);
  tasks=Array.isArray(stored)?stored.filter(t=>!SAMPLE_IDS.has(t.id)):[];
- if(Array.isArray(stored)&&tasks.length!==stored.length)await save();
+ const existing=new Set(tasks.map(t=>t.id));
+ for(const plan of PLAN_TASKS)if(!existing.has(plan.id))tasks.push({...plan,date:plan.date||plan.startDate,allDay:true,done:false,doneDates:[],createdAt:Date.now()});
+ if(!Array.isArray(stored)||tasks.length!==stored.length)await save();
 }
 function dateLabel(d){if(d===today())return "اليوم";if(d===shift(today(),1))return "غداً";return new Intl.DateTimeFormat("ar",{weekday:"long",day:"numeric",month:"short"}).format(new Date(d+"T12:00:00"));}
 function dayCount(d){return tasks.filter(t=>active(t,d)).length;}
