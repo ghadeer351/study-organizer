@@ -7510,3 +7510,17 @@ html {
 :root[data-theme=dark] .todo-group-heading.todo-exam-day-heading h3,:root[data-theme=dark] .todo-group-heading.todo-exam-day-heading>span{color:#fecdd3}
 :root[data-theme=dark] .todo-group-heading.todo-exam-day-heading .todo-group-date-dot{background:#fb7185;box-shadow:0 0 0 4px #4c1d2a}
 :root[data-theme=dark] .todo-group-heading.todo-exam-day-heading .todo-exam-day-badge{border-color:#fb7185;background:#be123c;color:#fff}
+
+
+/* Vertical dotted timeline connector from each date marker through its tasks */
+.todo-day-group{position:relative;isolation:isolate}
+.todo-day-group:not(:last-child)::before{content:"";position:absolute;z-index:0;top:1.35rem;bottom:-.85rem;right:.34rem;border-right:2px dashed #93b4e8;opacity:.9;pointer-events:none}
+.todo-group-heading,.todo-task-card{position:relative;z-index:1}
+.todo-group-date-dot{position:relative;z-index:2;flex:0 0 auto}
+.todo-day-group:not(:last-child) .todo-group-date-line{position:relative}
+.todo-day-group:not(:last-child) .todo-group-date-line::after{content:"";position:absolute;right:.12rem;top:1.05rem;height:.4rem;border-right:2px dashed #93b4e8}
+.todo-day-group.todo-day-is-exam::before{border-color:#e87989}
+.todo-day-group.todo-day-is-exam .todo-group-date-line::after{border-color:#e87989}
+.todo-day-group.todo-day-is-exam .todo-exam-day-badge{letter-spacing:.01em}
+:root[data-theme=dark] .todo-day-group:not(:last-child)::before{border-color:#526f9d}
+:root[data-theme=dark] .todo-day-group.todo-day-is-exam::before{border-color:#a94b60}
