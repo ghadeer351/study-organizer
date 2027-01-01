@@ -27,7 +27,7 @@ const PLAN_TASKS = [
  {id:"plan-circuits-jan2-10",title:"دارات منطقية — جلسة يومية للتقدم بالمادة",subject:"دارات منطقية",repeat:"daily",startDate:"2027-01-02",endDate:"2027-01-10",priority:"medium"},
  {id:"plan-os-review-jan11",title:"مراجعة نظم التشغيل والنظر بالعملي",subject:"نظم التشغيل",date:"2027-01-11",priority:"high"},
  {id:"plan-computing-jan12-17",title:"حوسبة — التحضير للامتحان",subject:"حوسبة",repeat:"daily",startDate:"2027-01-12",endDate:"2027-01-17",priority:"high"},
- {id:"plan-analysis2-light-jan12-18",title:"تحليل 2 — جزء يومي خفيف",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-12",endDate:"2027-01-18",priority:"medium"},
+ {id:"plan-analysis2-light-jan12-16",title:"تحليل 2 — جزء يومي خفيف",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-12",endDate:"2027-01-16",priority:"medium"},
  {id:"plan-analysis2-jan19-20",title:"تحليل 2 — متابعة وإنهاء التحضير",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-19",endDate:"2027-01-20",priority:"high"},
  {id:"plan-algorithms-jan21-24",title:"خوارزميات — التحضير للامتحان",subject:"خوارزميات",repeat:"daily",startDate:"2027-01-21",endDate:"2027-01-24",priority:"high"},
  {id:"plan-or-jan25-30",title:"بحوث عمليات — التحضير للامتحان",subject:"بحوث عمليات",repeat:"daily",startDate:"2027-01-25",endDate:"2027-01-30",priority:"high"},
@@ -40,9 +40,12 @@ const PLAN_TASKS = [
 ];
 export async function loadTodoTasks(){
  const stored=await getSetting(KEY);
- const obsoletePlanIds=new Set(["plan-circuits-jan2","plan-circuits-jan5","plan-circuits-jan8","plan-numerical-jan3","plan-numerical-jan6","plan-numerical-jan9","plan-comms-jan4","plan-comms-jan7","plan-comms-jan10","plan-analysis2-jan12-20","plan-or-jan26-30","plan-circuits-jan26-31","plan-numerical-feb2-6","plan-comms-feb2-6","plan-circuits-jan25-31","plan-comms-feb1-6"]);
+ const obsoletePlanIds=new Set(["plan-circuits-jan2","plan-circuits-jan5","plan-circuits-jan8","plan-numerical-jan3","plan-numerical-jan6","plan-numerical-jan9","plan-comms-jan4","plan-comms-jan7","plan-comms-jan10","plan-analysis2-jan12-20","plan-or-jan26-30","plan-circuits-jan26-31","plan-numerical-feb2-6","plan-comms-feb2-6","plan-circuits-jan25-31","plan-comms-feb1-6","plan-analysis2-light-jan12-18"]);
  tasks=Array.isArray(stored)?stored.filter(t=>!SAMPLE_IDS.has(t.id)&&!obsoletePlanIds.has(t.id)):[];
  const existing=new Set(tasks.map(t=>t.id));
+ // Keep the day before the computing exam (17 Jan) dedicated to computing only.
+ tasks=tasks.filter(t=>t.id!=="plan-analysis2-light-jan12-18");
+
  for(const plan of PLAN_TASKS)if(!existing.has(plan.id))tasks.push({...plan,date:plan.date||plan.startDate,allDay:true,done:false,doneDates:[],createdAt:Date.now()});
  if(!Array.isArray(stored)||tasks.length!==stored.length)await save();
 }
