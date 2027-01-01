@@ -76,17 +76,22 @@ function weekStrip(){
 function examPreviewMarkup(subjects,appointments){
  const todayKey=today();
  const subjectById=new Map(subjects.map(s=>[s.id,s]));
- const exams=appointments.filter(a=>(a.kind==="theoryExam"||a.kind==="practicalExam"||a.id?.endsWith(":theoretical-exam")||a.id?.endsWith(":practical-exam"))&&a.date>=todayKey&&!a.examOutcome&&subjectById.has(a.subjectId))
-  .sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||"")).slice(0,4);
- if(!exams.length)return `<section class="todo-exam-panel"><div class="todo-exam-panel-head"><div><span class="todo-section-eyebrow">موعدك الأكاديمي</span><h2>الامتحانات القادمة</h2></div><a href="#schedule">إدارة المواعيد <span aria-hidden="true">←</span></a></div><p class="todo-exam-empty">ما عندك امتحانات قادمة مسجّلة حالياً.</p></section>`;
+ const exams=appointments
+  .filter(a=>(a.kind==="theoryExam"||a.kind==="practicalExam"||a.id?.endsWith(":theoretical-exam")||a.id?.endsWith(":practical-exam"))&&a.date>=todayKey&&!a.examOutcome&&subjectById.has(a.subjectId))
+  .sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||""));
+ if(!exams.length)return `<section class="todo-exam-panel"><div class="todo-exam-panel-head"><div><span class="todo-section-eyebrow">موعدك الأكاديمي</span><h2>الامتحانات القادمة</h2></div><a href="#schedules">إدارة المواعيد <span aria-hidden="true">←</span></a></div><p class="todo-exam-empty">ما عندك امتحانات قادمة مسجّلة حالياً.</p></section>`;
  const cards=exams.map(a=>{
-  const subject=subjectById.get(a.subjectId),delta=Math.round((Date.parse(a.date+"T00:00:00Z")-Date.parse(todayKey+"T00:00:00Z"))/86400000);
-  const dateText=new Intl.DateTimeFormat("ar",{weekday:"short",day:"numeric",month:"short"}).format(new Date(a.date+"T12:00:00"));
-  const countdown=delta===0?"اليوم":delta===1?"بكرا":`بعد ${delta} يوم`;
-  const kind=a.kind==="practicalExam"||a.id?.endsWith(":practical-exam")?"عملي":"نظري";
-  return `<article class="todo-exam-card ${delta<=3?"is-near":""}"><span class="todo-exam-date-icon" aria-hidden="true">▦</span><div class="todo-exam-info"><strong>${esc(subject.name)}</strong><span>${kind} · ${dateText}</span></div><b class="todo-exam-countdown">${countdown}</b></article>`;
+  const subject=subjectById.get(a.subjectId);
+  const delta=Math.round((Date.parse(a.date+"T00:00:00Z")-Date.parse(todayKey+"T00:00:00Z"))/86400000);
+  const dateText=new Intl.DateTimeFormat("ar",{weekday:"long",day:"numeric",month:"long"}).format(new Date(a.date+"T12:00:00"));
+  const countdown=delta===0?"اليوم":delta===1?"باقي يوم واحد":`باقي ${delta} أيام`;
+  const kind=a.kind==="practicalExam"||a.id?.endsWith(":practical-exam")?"امتحان عملي":"امتحان نظري";
+  return `<article class="todo-exam-card ${delta<=3?"is-near":""}">
+   <div class="todo-exam-card-top"><strong class="todo-exam-subject">${esc(subject.name)}</strong><b class="todo-exam-countdown">${countdown}</b></div>
+   <div class="todo-exam-card-bottom"><strong class="todo-exam-date">${dateText}</strong><span class="todo-exam-kind">${kind}</span></div>
+  </article>`;
  }).join("");
- return `<section class="todo-exam-panel"><div class="todo-exam-panel-head"><div><span class="todo-section-eyebrow">خلي مواعيدك قدامك</span><h2>الامتحانات القادمة</h2></div><a href="#schedule">كل المواعيد <span aria-hidden="true">←</span></a></div><div class="todo-exam-list">${cards}</div></section>`;
+ return `<section class="todo-exam-panel"><div class="todo-exam-panel-head"><div><span class="todo-section-eyebrow">خلي مواعيدك قدامك</span><h2>الامتحانات القادمة <small class="todo-exam-total">${exams.length}</small></h2></div><a href="#schedules">كل المواعيد <span aria-hidden="true">←</span></a></div><div class="todo-exam-list">${cards}</div></section>`;
 }
 export function renderTodoPage(subjects=[],appointments=[]){
  const d=today(),todays=tasksForDay(d),finished=todays.filter(t=>done(t,d)).length,total=todays.length,pct=total?Math.round(finished/total*100):0;
