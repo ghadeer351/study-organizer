@@ -570,7 +570,20 @@ function renderDashboard() {
   const empty = state.subjects.length === 0;
   const priorityFilterActive = state.highPriorityFilterEnabled && state.highPrioritySubjectIds.length > 0;
   const visibleSubjects = priorityFilterActive ? state.subjects.filter((subject) => state.highPrioritySubjectIds.includes(subject.id)) : state.subjects;
-  const cards = visibleSubjects.map((subject) => renderSubjectCard(subject, state.subjects.indexOf(subject))).join("");
+  const examDates = new Map();
+  for (const appointment of state.appointments) {
+    const kind = appointmentType(appointment);
+    if ((kind !== "theoryExam" && kind !== "practicalExam") || appointment.examOutcome || !isUpcomingDate(appointment.date) || !appointment.subjectId) continue;
+    const key = appointmentDateTimeKey(appointment);
+    const previous = examDates.get(appointment.subjectId);
+    if (!previous || key < previous) examDates.set(appointment.subjectId, key);
+  }
+  const orderedSubjects = [...visibleSubjects].sort((left, right) => {
+    const leftDate = examDates.get(left.id) || "9999-99-99T99:99";
+    const rightDate = examDates.get(right.id) || "9999-99-99T99:99";
+    return leftDate.localeCompare(rightDate) || state.subjects.indexOf(left) - state.subjects.indexOf(right);
+  });
+  const cards = orderedSubjects.map((subject, index) => renderSubjectCard(subject, index)).join("");
   const priorityFilterControl = state.highPrioritySubjectIds.length
     ? `<button class="button ${priorityFilterActive ? "button-primary" : "button-secondary"}" type="button" data-action="toggle-high-priority-filter" aria-pressed="${priorityFilterActive}">★ ${priorityFilterActive ? "عرض كل المواد" : "عرض الأولويات فقط"}</button>`
     : "";
@@ -850,7 +863,7 @@ function renderApp() {
   const isTodo = location.hash === "#todo";
   const isSchedule = location.hash.startsWith("#schedule");
   const subject = isSettings || isTodo ? null : getSubject(getCurrentSubjectId());
-  pageContent.innerHTML = isTodo ? renderTodoPage() : isSettings ? renderSettings()
+  pageContent.innerHTML = isTodo ? renderTodoPage(state.subjects) : isSettings ? renderSettings()
     : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
   updateNavigation(Boolean(subject) && !isSchedule, isSettings);
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
