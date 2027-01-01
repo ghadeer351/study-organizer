@@ -7545,3 +7545,11 @@ html {
 /* Keep each day's vertical timeline independent: stop at the last card's midpoint. */
 .todo-day-group::before{top:.48rem;bottom:2.35rem}
 .todo-day-group .todo-task-card::before{border-top-style:solid}
+
+
+/* Measured per-day spine: exact endpoints from the date dot to the last task midpoint. */
+.todo-day-group::before{content:none!important}
+.todo-day-spine{position:absolute;z-index:0;top:0;right:var(--todo-line-x,1.025rem);height:0;border-right:2px dashed #93b4e8;pointer-events:none}
+.todo-day-group.todo-day-is-exam .todo-day-spine{border-color:#e87989}
+:root[data-theme=dark] .todo-day-spine{border-color:#526f9d}
+:root[data-theme=dark] .todo-day-group.todo-day-is-exam .todo-day-spine{border-color:#a94b60}
