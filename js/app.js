@@ -1,5 +1,8 @@
 import {
-  addGrade,\n  getGrades,\n  updateGrade,\n  addLecture,
+  addGrade,
+  getGrades,
+  updateGrade,
+  addLecture,
   addAppointment,
   addSubject,
   deleteLecture,
