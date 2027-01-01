@@ -863,7 +863,7 @@ function renderApp() {
   const isTodo = location.hash === "#todo";
   const isSchedule = location.hash.startsWith("#schedule");
   const subject = isSettings || isTodo ? null : getSubject(getCurrentSubjectId());
-  pageContent.innerHTML = isTodo ? renderTodoPage(state.subjects) : isSettings ? renderSettings()
+  pageContent.innerHTML = isTodo ? renderTodoPage(state.subjects, state.appointments) : isSettings ? renderSettings()
     : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
   updateNavigation(Boolean(subject) && !isSchedule, isSettings);
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
