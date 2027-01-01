@@ -46,6 +46,7 @@ import { getCurrentSubjectId, navigateTo, updateNavigation } from "./navigation.
 import { readFormRecord } from "./validation.js";
 import { getStorageReport, formatBytes } from "./storage-manager.js";
 import { analyzeExamSequenceRisk } from "./intelligence.js";
+import { loadTodoTasks, renderTodoPage, handleTodoAction, handleTodoSubmit } from "./todo.js";
 
 try {
   localStorage.removeItem("studyFlowTimoChat");
@@ -846,17 +847,17 @@ function renderSubjectDetails(subject) {
 
 function renderApp() {
   const isSettings = location.hash === "#settings";
+  const isTodo = location.hash === "#todo";
   const isSchedule = location.hash.startsWith("#schedule");
-  const subject = isSettings ? null : getSubject(getCurrentSubjectId());
-  pageContent.innerHTML = isSettings ? renderSettings()
+  const subject = isSettings || isTodo ? null : getSubject(getCurrentSubjectId());
+  pageContent.innerHTML = isTodo ? renderTodoPage() : isSettings ? renderSettings()
     : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
   updateNavigation(Boolean(subject) && !isSchedule, isSettings);
-  // PDF attachment inspection is deferred until the user starts a merge.
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
 }
-
 async function loadData() {
   await openDatabase();
+  await loadTodoTasks();
   await Promise.all([deleteSetting("telegramSyncToken"), deleteSetting("timoWelcomeDismissed"), deleteSetting("studyFlowPlanningPreferences")]);
   let [subjects, lectures, appointments, legacyRecords, attachments, subjectCourseAttachments, importRoot, savedTheme, highPrioritySubjectIds, highPriorityFilterEnabled] = await Promise.all([
     getSubjects(), getLectures(), getAppointments(), getLegacyRecords(),
@@ -1842,6 +1843,7 @@ function updateAttachmentControls() {
 }
 
 document.addEventListener("click", async (event) => {
+  if (location.hash === "#todo" && await handleTodoAction(event.target)) { renderApp(); return; }
   const timelineShortcut = event.target.closest("[data-open-exam-timeline]");
   if (timelineShortcut) {
     event.preventDefault();
@@ -2062,6 +2064,13 @@ document.addEventListener("click", async (event) => {
       runMutation(() => deleteSubject(id), "تم حذف المادة ومحاضراتها المرتبطة.", "");
     }
   } else if (action === "export-legacy") downloadLegacyArchive();
+});
+
+document.addEventListener("submit", async (event) => {
+  if (!event.target.matches("[data-todo-form]")) return;
+  event.preventDefault();
+  try { await handleTodoSubmit(event.target); renderApp(); showNotice("تمت إضافة المهمة إلى قائمتك."); }
+  catch (error) { showNotice(error.message || "تعذّرت إضافة المهمة.", true); }
 });
 
 form.addEventListener("submit", async (event) => {
