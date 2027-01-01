@@ -7553,3 +7553,22 @@ html {
 .todo-day-group.todo-day-is-exam .todo-day-spine{border-color:#e87989}
 :root[data-theme=dark] .todo-day-spine{border-color:#526f9d}
 :root[data-theme=dark] .todo-day-group.todo-day-is-exam .todo-day-spine{border-color:#a94b60}
+
+
+/* Subject grades page */
+.grades-view .page-heading { margin-bottom: 1.35rem; }
+.grades-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.grade-subject-card { min-width: 0; padding: 1.15rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); }
+.grade-subject-heading { display:flex; align-items:center; gap:.7rem; margin-bottom:1rem; }
+.grade-subject-heading h2 { color:var(--text); font-size:1.08rem; font-weight:750; }
+.grade-subject-number { display:grid; width:2rem; height:2rem; flex:0 0 auto; place-items:center; border-radius:.6rem; background:var(--blue-soft); color:var(--blue); font-size:.78rem; font-weight:750; }
+.grade-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+.grade-field { display:grid; min-width:0; gap:.4rem; color:var(--text-secondary); font-size:.8rem; font-weight:700; }
+.grade-field small { color:var(--text-muted); font-size:.68rem; font-weight:500; }
+.grade-field input { width:100%; min-width:0; height:2.8rem; padding:.55rem .7rem; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-raised); color:var(--text); font-size:1.05rem; font-weight:750; font-variant-numeric:tabular-nums; }
+.grade-field input:focus { outline:2px solid var(--blue); outline-offset:1px; border-color:var(--blue); }
+.grade-field input::placeholder { color:var(--text-muted); font-size:.72rem; font-weight:500; }
+.grade-card-footer { display:flex; align-items:center; justify-content:flex-end; gap:.6rem; margin-top:.9rem; padding-top:.8rem; border-top:1px solid var(--border-subtle); }
+@media (max-width: 900px) { .grades-list { grid-template-columns:1fr; } }
+@media (max-width: 560px) { .grade-fields { grid-template-columns:1fr 1fr; gap:.5rem; } .grade-subject-card { padding:.9rem; } }
+:root[data-theme="dark"] .grade-subject-number { background:#1e3a8a55; color:#93c5fd; }
