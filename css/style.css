@@ -7491,3 +7491,9 @@ html {
 .todo-exam-inline{display:flex;flex-wrap:wrap;gap:.4rem;margin:.1rem 0 .15rem;padding:.55rem .7rem;border:1px solid #fecdd3;border-radius:.65rem;background:#fff1f2;color:#9f1239;font-size:.72rem;font-weight:700}
 .todo-exam-inline strong{font-weight:900}
 :root[data-theme=dark] .todo-exam-inline{border-color:#7f1d1d;background:#351923;color:#fecdd3}
+
+
+/* Keep the exam label visibly attached to the date heading */
+.todo-group-date-line{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;min-width:0}
+.todo-group-date-line h3{margin:0}
+.todo-group-date-line .todo-exam-day-badge{flex:0 0 auto;display:inline-flex;visibility:visible;opacity:1}
