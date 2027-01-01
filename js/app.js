@@ -1,5 +1,5 @@
 import {
-  addLecture,
+  addGrade,\n  getGrades,\n  updateGrade,\n  addLecture,
   addAppointment,
   addSubject,
   deleteLecture,
@@ -858,12 +858,21 @@ function renderSubjectDetails(subject) {
   </section>`;
 }
 
+function renderGradesPage() {
+  const gradesBySubject = new Map(state.grades.map((grade) => [grade.subjectId, grade]));
+  return `<section class="page-view grades-view" aria-labelledby="grades-title">
+    <header class="page-heading"><div><p class="eyebrow">سجل العلامات</p><h1 id="grades-title">علامات المواد</h1><p class="page-subtitle">سجّل العلامة النظرية والعملية لكل مادة بشكل مستقل.</p></div><span class="heading-mark" aria-hidden="true">✎</span></header>
+    <div class="grades-list">${state.subjects.length ? state.subjects.map((subject,index)=>{const grade=gradesBySubject.get(subject.id)||{};return `<article class="grade-subject-card" data-grade-subject="${escapeHTML(subject.id)}"><div class="grade-subject-heading"><span class="grade-subject-number">${numberText(index+1)}</span><h2>${escapeHTML(subject.name)}</h2></div><div class="grade-fields"><label class="grade-field"><span>العلامة النظرية</span><input type="number" inputmode="decimal" min="0" step="any" placeholder="—" value="${grade.theory ?? ""}" data-grade-field="theory" aria-label="العلامة النظرية لمادة ${escapeHTML(subject.name)}"></label><label class="grade-field"><span>العلامة العملية <small>اختيارية</small></span><input type="number" inputmode="decimal" min="0" step="any" placeholder="لا توجد علامة عملية" value="${grade.practical ?? ""}" data-grade-field="practical" aria-label="العلامة العملية لمادة ${escapeHTML(subject.name)}"></label></div><div class="grade-card-footer"><span class="grade-save-status" aria-live="polite"></span><button class="button button-primary button-small" type="button" data-action="save-subject-grade" data-subject-id="${escapeHTML(subject.id)}">حفظ العلامات</button></div></article>`;}).join("") : `<div class="empty-state"><h2>لا توجد مواد دراسية بعد</h2><p>أضف موادك أولاً لتتمكن من تسجيل علاماتها.</p></div>`}</div>
+    ${renderPageFooter()}
+  </section>`;
+}
+
 function renderApp() {
   const isSettings = location.hash === "#settings";
-  const isTodo = location.hash === "#todo";
+  const isTodo = location.hash === "#todo";\n  const isGrades = location.hash === "#grades";
   const isSchedule = location.hash.startsWith("#schedule");
   const subject = isSettings || isTodo ? null : getSubject(getCurrentSubjectId());
-  pageContent.innerHTML = isTodo ? renderTodoPage(state.subjects, state.appointments) : isSettings ? renderSettings()
+  pageContent.innerHTML = isGrades ? renderGradesPage() : isTodo ? renderTodoPage(state.subjects, state.appointments) : isSettings ? renderSettings()
     : isSchedule ? renderSchedules(subject?.id) : subject ? renderSubjectDetails(subject) : renderDashboard();
   updateNavigation(Boolean(subject) && !isSchedule, isSettings);
   if (location.hash === "#subjects") document.querySelector("#subjects-section")?.scrollIntoView();
@@ -1863,6 +1872,33 @@ document.addEventListener("change", (event) => {
 });
 
 document.addEventListener("click", async (event) => {
+  const gradeButton = event.target.closest('[data-action="save-subject-grade"]');
+  if (gradeButton) {
+    const subjectId = gradeButton.dataset.subjectId;
+    const card = gradeButton.closest("[data-grade-subject]");
+    const subject = getSubject(subjectId);
+    if (!subject || !card || mutationInProgress) return;
+    const theoryInput = card.querySelector('[data-grade-field="theory"]');
+    const practicalInput = card.querySelector('[data-grade-field="practical"]');
+    const parseGrade = (input, label) => {
+      const raw = input.value.trim();
+      if (!raw) return null;
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < 0) throw new Error(`تحقق من ${label}: أدخل علامة رقمية غير سالبة.`);
+      return value;
+    };
+    let theory, practical;
+    try { theory = parseGrade(theoryInput, "العلامة النظرية"); practical = parseGrade(practicalInput, "العلامة العملية"); }
+    catch (error) { showNotice(error.message, true); return; }
+    if (theory === null) { showNotice("أدخل العلامة النظرية أولاً.", true); theoryInput.focus(); return; }
+    const existing = state.grades.find((item) => item.subjectId === subjectId);
+    const now = new Date().toISOString();
+    const record = { ...existing, id: existing?.id || `grade:${subjectId}`, subjectId, theory, practical, updatedAt: now, createdAt: existing?.createdAt || now };
+    gradeButton.disabled = true;
+    await runMutation(() => existing ? updateGrade(record) : addGrade(record), "تم حفظ علامات المادة.");
+    return;
+  }
+
   if (location.hash === "#todo" && await handleTodoAction(event.target)) { renderApp(); return; }
   const timelineShortcut = event.target.closest("[data-open-exam-timeline]");
   if (timelineShortcut) {
