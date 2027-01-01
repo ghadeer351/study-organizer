@@ -144,7 +144,8 @@ export function renderTodoPage(subjects=[],appointments=[]){
   if(!examMap.has(a.date))examMap.set(a.date,[]);
   examMap.get(a.date).push(entry);
  }
- const examOnlyItems=(items,exams)=>exams?.length?items.filter(task=>exams.some(exam=>exam.subject&&task.subject===exam.subject)):items;
+ // Exam dates stay clear of automatically generated plan tasks; manually added tasks remain visible.
+ const examOnlyItems=(items,exams)=>exams?.length?items.filter(task=>!String(task.id||"").startsWith("plan-")):items;
  const weekDay=selectedDay||d,weekExams=examMap.get(weekDay)||[],weekItems=examOnlyItems(tasksForDay(weekDay),weekExams);
  const rawGroups=timelineView==="week"?[{day:weekDay,items:weekItems,exams:weekExams,title:weekDay===d?"مهام اليوم":dateLabel(weekDay)}]:timelineGroups(examMap);
  const groups=rawGroups.map(g=>({...g,items:examOnlyItems(g.items,g.exams||examMap.get(g.day)||[]),exams:g.exams||examMap.get(g.day)||[]}));
@@ -153,7 +154,7 @@ export function renderTodoPage(subjects=[],appointments=[]){
  if(!options.length)options.push("نظم التشغيل","التحليل 2","عام");
  if(!draft.subject||(!options.includes(draft.subject)&&draft.subject!=="عام"))draft.subject=options[0]||"عام";
  const examDays=new Set(examMap.keys());
- const rendered=groups.map(g=>`<section class="todo-day-group"><header class="todo-group-heading"><div class="todo-group-date-line"><span class="todo-group-date-dot"></span><h3>${g.title}</h3>${g.exams?.length?'<span class="todo-exam-day-badge" title="هذا اليوم مخصص للامتحان">يوم امتحان</span>':""}</div><span>${g.items.length} مهام</span></header>${g.exams?.length?`<div class="todo-exam-inline">${g.exams.map(e=>`<span>امتحان ${esc(e.kind)}: <strong>${esc(e.subject)}</strong></span>`).join("")}</div>`:""}${g.items.length?g.items.map(t=>taskCard(t,g.day)).join(""):'<div class="todo-empty-state"><span class="todo-empty-illustration">✓</span><strong>${g.exams?.length?"يوم الامتحان":"يومك لسه فاضي!"}</strong><p>${g.exams?.length?"هذا اليوم مخصص للامتحان.":"ما في مهام مجدولة هون. استغل المساحة أو أضف مهمة جديدة."}</p></div>'}</section>`).join("");
+ const rendered=groups.map(g=>`<section class="todo-day-group"><header class="todo-group-heading"><div class="todo-group-date-line"><span class="todo-group-date-dot"></span><h3>${g.title}</h3>${g.exams?.length?'<span class="todo-exam-day-badge" title="هذا اليوم يوم امتحان">امتحان</span>':""}</div><span>${g.items.length} مهام</span></header>${g.items.length?g.items.map(t=>taskCard(t,g.day)).join(""):g.exams?.length?"":'<div class="todo-empty-state"><span class="todo-empty-illustration">✓</span><strong>يومك لسه فاضي!</strong><p>ما في مهام مجدولة هون. استغل المساحة أو أضف مهمة جديدة.</p></div>'}</section>`).join("");
  return `<section class="page-view todo-page">
  <header class="todo-hero"><div class="todo-hero-copy"><span class="todo-hero-kicker"><i></i> مساحة التخطيط الشخصي</span><h1>خلّي يومك <em>يمشي بخطة.</em></h1><p>كل اللي عليك اليوم، مرتب حسب الأولوية — خطوة ورا خطوة.</p><div class="todo-hero-date"><span>▦</span>${new Intl.DateTimeFormat("ar",{weekday:"long",day:"numeric",month:"long"}).format(new Date(d+"T12:00:00"))}</div></div><div class="todo-hero-art" aria-hidden="true"><div class="todo-hero-orbit"></div><div class="todo-hero-check">✓</div><span class="todo-spark todo-spark-one">✦</span><span class="todo-spark todo-spark-two">✧</span></div></header>
 
