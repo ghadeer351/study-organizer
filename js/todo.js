@@ -1,6 +1,5 @@
 import { getSetting, setSetting } from "./storage.js";
 const KEY="studyFlowTodoTasksV1";
-const SAMPLE_IDS=new Set(["os-daily-plan","analysis-daily-plan","todo-os-daily-2027","todo-analysis-daily-2027"]);
 let tasks=[],selectedDay="",datePickerField="",datePickerMonth="",timelineView="week",timelineMonth="";
 const DRAFT_KEY="studyFlowTodoDraftSession";
 const pad=n=>String(n).padStart(2,"0");
@@ -21,41 +20,10 @@ function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt
 function active(t,d){return t.repeat==="daily"?d>=t.startDate&&(!t.endDate||d<=t.endDate):t.date===d;}
 function done(t,d){return t.repeat==="daily"?(t.doneDates||[]).includes(d):!!t.done;}
 async function save(){await setSetting(KEY,tasks);}
-const PLAN_TASKS = [
- {id:"plan-os-jan2-10",title:"محاضرة نظم تشغيل",subject:"نظم التشغيل",repeat:"daily",startDate:"2027-01-02",endDate:"2027-01-10",priority:"high"},
- {id:"plan-analysis2-jan2-10",title:"تقدّم يومي في تحليل 2",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-02",endDate:"2027-01-10",priority:"high"},
- {id:"plan-circuits-jan2-10",title:"دارات منطقية — جلسة يومية للتقدم بالمادة",subject:"دارات منطقية",repeat:"daily",startDate:"2027-01-02",endDate:"2027-01-10",priority:"medium"},
- {id:"plan-os-review-jan11",title:"مراجعة نظم التشغيل والنظر بالعملي",subject:"نظم التشغيل",date:"2027-01-11",priority:"high"},
- {id:"plan-computing-jan12-17",title:"حوسبة — التحضير للامتحان",subject:"حوسبة",repeat:"daily",startDate:"2027-01-12",endDate:"2027-01-17",priority:"high"},
- {id:"plan-analysis2-light-jan12-16",title:"تحليل 2 — جزء يومي خفيف",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-12",endDate:"2027-01-16",priority:"medium"},
- {id:"plan-analysis2-jan18",title:"تحليل 2 — جزء يومي خفيف بعد امتحان الحوسبة",subject:"تحليل 2",date:"2027-01-18",priority:"medium"},
- {id:"plan-analysis2-jan19-20",title:"تحليل 2 — متابعة وإنهاء التحضير",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-19",endDate:"2027-01-20",priority:"high"},
- {id:"plan-algorithms-jan21-24",title:"خوارزميات — التحضير للامتحان",subject:"خوارزميات",repeat:"daily",startDate:"2027-01-21",endDate:"2027-01-24",priority:"high"},
- {id:"plan-or-jan25-30",title:"بحوث عمليات — التحضير للامتحان",subject:"بحوث عمليات",repeat:"daily",startDate:"2027-01-25",endDate:"2027-01-30",priority:"high"},
- {id:"plan-circuits-jan26-27",title:"دارات منطقية — مراجعة",subject:"دارات منطقية",repeat:"daily",startDate:"2027-01-26",endDate:"2027-01-27",priority:"high"},
- {id:"plan-analysis2-jan28-29",title:"تحليل 2 — مراجعة",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-28",endDate:"2027-01-29",priority:"high"},
- {id:"plan-circuits-jan31",title:"دارات منطقية — مراجعة نهائية قبل الامتحان",subject:"دارات منطقية",date:"2027-01-31",priority:"high"},
- {id:"plan-numerical-feb1-6",title:"تحليل عددي — التحضير للامتحان",subject:"تحليل عددي",repeat:"daily",startDate:"2027-02-01",endDate:"2027-02-06",priority:"high"},
- {id:"plan-comms-feb1-5",title:"اتصالات — التحضير للامتحان",subject:"اتصالات",repeat:"daily",startDate:"2027-02-01",endDate:"2027-02-05",priority:"high"},
- {id:"plan-comms-feb7",title:"اتصالات — مراجعة نهائية قبل الامتحان",subject:"اتصالات",date:"2027-02-07",priority:"high"},
-];
 export async function loadTodoTasks(){
  const stored=await getSetting(KEY);
- const obsoletePlanIds=new Set(["plan-circuits-jan2","plan-circuits-jan5","plan-circuits-jan8","plan-numerical-jan3","plan-numerical-jan6","plan-numerical-jan9","plan-comms-jan4","plan-comms-jan7","plan-comms-jan10","plan-analysis2-jan12-20","plan-or-jan26-30","plan-circuits-jan26-31","plan-numerical-feb2-6","plan-comms-feb2-6","plan-circuits-jan25-31","plan-comms-feb1-6","plan-analysis2-light-jan12-18"]);
- tasks=Array.isArray(stored)?stored.filter(t=>!SAMPLE_IDS.has(t.id)&&!obsoletePlanIds.has(t.id)):[];
- // Reconcile the saved plan with the canonical schedule while preserving completion state.
- let planChanged=!Array.isArray(stored)||tasks.length!==(Array.isArray(stored)?stored.length:0);
- for(const plan of PLAN_TASKS){
-  const index=tasks.findIndex(t=>t.id===plan.id);
-  if(index===-1){tasks.push({...plan,date:plan.date||plan.startDate,allDay:true,done:false,doneDates:[],createdAt:Date.now()});planChanged=true;}
-  else{
-   const previous=tasks[index];
-   const next={...previous,...plan,date:plan.date||plan.startDate,allDay:true,done:!!previous.done,doneDates:Array.isArray(previous.doneDates)?previous.doneDates:[],createdAt:previous.createdAt||Date.now()};
-   if(JSON.stringify(previous)!==JSON.stringify(next))planChanged=true;
-   tasks[index]=next;
-  }
- }
- if(planChanged)await save();
+ // Load only this browser's saved tasks. Never inject a personal or shared default plan.
+ tasks=Array.isArray(stored)?stored:[];
 }
 function dateLabel(d){if(d===today())return "اليوم";if(d===shift(today(),1))return "غداً";return new Intl.DateTimeFormat("ar",{weekday:"long",day:"numeric",month:"short"}).format(new Date(d+"T12:00:00"));}
 function dayCount(d){return tasks.filter(t=>active(t,d)).length;}
@@ -178,7 +146,7 @@ export function renderTodoPage(subjects=[],appointments=[]){
  const groups=rawGroups.map(g=>addNextDayExamPrep({...g,items:examOnlyItems(g.items,g.exams||examMap.get(g.day)||[]),exams:g.exams||examMap.get(g.day)||[]}));
  const list=groups.flatMap(g=>g.items);
  const options=[...new Set(subjects.map(s=>s.name).filter(Boolean))];
- if(!options.length)options.push("نظم التشغيل","التحليل 2","عام");
+ if(!options.length)options.push("عام");
  if(!draft.subject||(!options.includes(draft.subject)&&draft.subject!=="عام"))draft.subject=options[0]||"عام";
  const examDays=new Set(examMap.keys());
  const rendered=groups.map(g=>`<section class="todo-day-group ${g.exams?.length?"todo-day-is-exam":""}"><span class="todo-day-spine" aria-hidden="true"></span><header class="todo-group-heading ${g.exams?.length?"todo-exam-day-heading":""}"><div class="todo-group-date-line"><span class="todo-group-date-dot"></span><h3>${g.title}</h3>${g.exams?.length?'<span class="todo-exam-day-badge" title="هذا اليوم يوم امتحان">امتحان</span>':""}</div><span>${g.items.length} مهام</span></header>${g.items.length?g.items.map(t=>taskCard(t,g.day)).join(""):g.examPrep?`<article class="todo-task-card todo-general todo-priority-high"><span class="todo-check todo-exam-prep-check" aria-hidden="true">•</span><div class="todo-task-content"><div class="todo-task-heading"><strong>${esc(g.examPrep.title)}</strong></div></div></article>`:g.exams?.length?"":'<div class="todo-empty-state"><span class="todo-empty-illustration">✓</span><strong>يومك لسه فاضي!</strong><p>ما في مهام مجدولة هون. استغل المساحة أو أضف مهمة جديدة.</p></div>'}</section>`).join("");
