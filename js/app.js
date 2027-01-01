@@ -869,7 +869,8 @@ function renderGradesPage() {
 
 function renderApp() {
   const isSettings = location.hash === "#settings";
-  const isTodo = location.hash === "#todo";\n  const isGrades = location.hash === "#grades";
+  const isTodo = location.hash === "#todo";
+  const isGrades = location.hash === "#grades";
   const isSchedule = location.hash.startsWith("#schedule");
   const subject = isSettings || isTodo ? null : getSubject(getCurrentSubjectId());
   pageContent.innerHTML = isGrades ? renderGradesPage() : isTodo ? renderTodoPage(state.subjects, state.appointments) : isSettings ? renderSettings()
@@ -907,6 +908,7 @@ async function loadData() {
   }
 
   state.subjects = subjects;
+  state.grades = await getGrades();
   state.lectures = lectures;
   state.appointments = appointments;
   state.legacyRecords = legacyRecords;
