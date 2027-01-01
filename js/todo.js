@@ -1,7 +1,7 @@
 import { getSetting, setSetting } from "./storage.js";
 const KEY="studyFlowTodoTasksV1";
 const SAMPLE_IDS=new Set(["os-daily-plan","analysis-daily-plan","todo-os-daily-2027","todo-analysis-daily-2027"]);
-let tasks=[],filter="today",selectedDay="",datePickerField="",datePickerMonth="";
+let tasks=[],filter="today",selectedDay="",datePickerField="",datePickerMonth="",timelineView="week",timelineMonth=today().slice(0,7);
 const DRAFT_KEY="studyFlowTodoDraftSession";
 const pad=n=>String(n).padStart(2,"0");
 function defaultDraft(){const d=today();return {title:"",subject:"",repeat:"once",date:d,endDate:shift(d,10),priority:"medium",allDay:true};}
@@ -77,6 +77,21 @@ function dateGroup(list){
  if(filter!=="upcoming")return [{day:filter==="day"?(selectedDay||today()):today(),items:list,title:filter==="today"?"مهام اليوم":filter==="day"?dateLabel(selectedDay||today()):filter==="recurring"?"روتينك اليومي":"كل المهام"}];
  return [...new Set(list.map(t=>t.date))].map(day=>({day,items:list.filter(t=>t.date===day),title:dateLabel(day)}));
 }
+function timelineGroups(){
+ let start="",end="";
+ if(timelineView==="all"){
+  const starts=tasks.map(t=>t.repeat==="daily"?t.startDate:t.date).filter(Boolean);
+  const ends=tasks.map(t=>t.repeat==="daily"?(t.endDate||t.startDate):t.date).filter(Boolean);
+  if(!starts.length)return [];
+  start=[...starts].sort()[0];end=[...ends].sort().at(-1)||start;
+ }else{
+  const first=timelineMonth.split("-").map(Number),last=(timelineView==="two"?monthShift(timelineMonth,1):timelineMonth).split("-").map(Number);
+  start=first[0]+"-"+pad(first[1])+"-01";end=last[0]+"-"+pad(last[1])+"-"+pad(new Date(last[0],last[1],0).getDate());
+ }
+ const out=[];
+ for(let day=start;day<=end;day=shift(day,1)){const items=tasksForDay(day);if(items.length)out.push({day,items,title:dateLabel(day)});}
+ return out;
+}
 function monthLabel(key){const [y,m]=key.split("-").map(Number);return new Intl.DateTimeFormat("ar",{month:"long",year:"numeric"}).format(new Date(y,m-1,1));}
 function monthShift(key,amount){const [y,m]=key.split("-").map(Number),d=new Date(y,m-1+amount,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;}
 function calendarMarkup(){
@@ -112,7 +127,7 @@ function examPreviewMarkup(subjects,appointments){
 }
 export function renderTodoPage(subjects=[],appointments=[]){
  const d=today(),todays=tasksForDay(d),finished=todays.filter(t=>done(t,d)).length,total=todays.length,pct=total?Math.round(finished/total*100):0;
- const list=filteredTasks(),groups=dateGroup(list),recurringCount=tasks.filter(t=>t.repeat==="daily").length,upcomingCount=tasks.filter(t=>t.repeat!=="daily"&&t.date>=d).length;
+ const list=timelineView==="week"?filteredTasks():timelineGroups().flatMap(g=>g.items),groups=timelineView==="week"?dateGroup(list):timelineGroups(),recurringCount=tasks.filter(t=>t.repeat==="daily").length,upcomingCount=tasks.filter(t=>t.repeat!=="daily"&&t.date>=d).length;
  const options=[...new Set(subjects.map(s=>s.name).filter(Boolean))];
  if(!options.length)options.push("نظم التشغيل","التحليل 2","عام");
  if(!draft.subject||(!options.includes(draft.subject)&&draft.subject!=="عام"))draft.subject=options[0]||"عام";
@@ -131,7 +146,7 @@ export function renderTodoPage(subjects=[],appointments=[]){
  <label class="todo-date-field"><span>تكرار حتى</span><input name="endDate" type="hidden" value="${esc(draft.endDate)}"><button type="button" data-date-open="endDate" class="todo-date-trigger"><span>▦</span><b>${dateLabel(draft.endDate)}</b><i>اختيار تاريخ النهاية</i></button></label>
  <label><span>الأولوية</span><select name="priority"><option value="high" ${draft.priority==="high"?"selected":""}>🔴 عالية</option><option value="medium" ${draft.priority==="medium"?"selected":""}>🟠 متوسطة</option><option value="low" ${draft.priority==="low"?"selected":""}>⚪ منخفضة</option></select></label>
  </div><div class="todo-form-footer"><label class="todo-all-day"><input name="allDay" type="checkbox" ${draft.allDay?"checked":""}><span><b>مهمة خلال اليوم</b><small>بدون وقت محدد</small></span></label><button class="todo-add-button" type="submit"><span>＋</span> إضافة إلى خطتي</button></div></form></section>
- <section class="todo-tasks-section"><div class="todo-tasks-heading"><div><span class="todo-section-eyebrow">مساحة التنفيذ</span><h2>مهامك <span class="todo-task-count">${list.length}</span></h2></div><div class="todo-view-tabs" role="tablist" aria-label="عرض المهام"><button type="button" data-todo-filter="today" class="${activeTab==="today"?"is-active":""}">اليوم <i>${total}</i></button><button type="button" data-todo-filter="upcoming" class="${activeTab==="upcoming"?"is-active":""}">القادمة</button><button type="button" data-todo-filter="recurring" class="${activeTab==="recurring"?"is-active":""}">التكرارية <i>${recurringCount}</i></button><button type="button" data-todo-filter="all" class="${activeTab==="all"?"is-active":""}">الكل</button></div></div><div class="todo-inline-days" aria-label="اختيار يوم المهام">${weekStrip()}</div><div class="todo-task-groups">${rendered}</div></section>
+ <section class="todo-tasks-section"><div class="todo-tasks-heading"><div><span class="todo-section-eyebrow">مساحة التنفيذ</span><h2>مهامك <span class="todo-task-count">${list.length}</span></h2></div><div class="todo-view-tabs todo-range-tabs" role="tablist" aria-label="الفترة الزمنية"><button type="button" data-timeline-view="week" class="${timelineView==="week"?"is-active":""}">أسبوع</button><button type="button" data-timeline-view="month" class="${timelineView==="month"?"is-active":""}">شهر</button><button type="button" data-timeline-view="two" class="${timelineView==="two"?"is-active":""}">شهرين</button><button type="button" data-timeline-view="all" class="${timelineView==="all"?"is-active":""}">الكل</button></div></div><div class="todo-timeline-nav" ${timelineView==="week"||timelineView==="all"?"hidden":""}><button type="button" data-timeline-month="-1">‹</button><strong>${timelineView==="month"?monthLabel(timelineMonth):monthLabel(timelineMonth)+" – "+monthLabel(monthShift(timelineMonth,1))}</strong><button type="button" data-timeline-month="1">›</button></div><div class="todo-week-filter" ${timelineView!=="week"?"hidden":""}><div class="todo-view-tabs"><button type="button" data-todo-filter="today" class="${activeTab==="today"?"is-active":""}">اليوم <i>${total}</i></button><button type="button" data-todo-filter="upcoming" class="${activeTab==="upcoming"?"is-active":""}">القادمة</button><button type="button" data-todo-filter="recurring" class="${activeTab==="recurring"?"is-active":""}">التكرارية <i>${recurringCount}</i></button><button type="button" data-todo-filter="all" class="${activeTab==="all"?"is-active":""}">الكل</button></div><div class="todo-inline-days" aria-label="اختيار يوم المهام">${weekStrip()}</div></div><div class="todo-task-groups">${rendered||'<div class="todo-empty-state"><strong>ما في مهام ضمن هالفترة</strong></div>'}</div></section>
  </section>${datePickerField?calendarMarkup():""}`;
 }
 export async function handleTodoAction(target){
@@ -145,8 +160,10 @@ export async function handleTodoAction(target){
  if(choice){const form=document.querySelector("[data-todo-form]"),input=form?.elements[datePickerField],button=form?.querySelector(`[data-date-open="${datePickerField}"]`);if(input)input.value=choice.dataset.dateChoice;draft[datePickerField]=choice.dataset.dateChoice;persistDraft();if(button)button.querySelector("b").textContent=dateLabel(choice.dataset.dateChoice);datePickerField="";return true;}
  const todayButton=target.closest("[data-date-today]");
  if(todayButton){const form=document.querySelector("[data-todo-form]"),input=form?.elements[datePickerField],button=form?.querySelector(`[data-date-open="${datePickerField}"]`);if(input)input.value=today();draft[datePickerField]=today();persistDraft();if(button)button.querySelector("b").textContent="اليوم";datePickerField="";return true;}
- const day=target.closest("[data-todo-day]");if(day){selectedDay=day.dataset.todoDay;filter="day";return true;}
- const f=target.closest("[data-todo-filter]");if(f){filter=f.dataset.todoFilter;return true;}
+ const timeline=target.closest("[data-timeline-view]");if(timeline){timelineView=timeline.dataset.timelineView;if(timelineView==="week")filter="today";return true;}
+ const timelineNav=target.closest("[data-timeline-month]");if(timelineNav){timelineMonth=monthShift(timelineMonth,Number(timelineNav.dataset.timelineMonth)*(timelineView==="two"?2:1));return true;}
+ const day=target.closest("[data-todo-day]");if(day){selectedDay=day.dataset.todoDay;filter="day";timelineView="week";return true;}
+ const f=target.closest("[data-todo-filter]");if(f){filter=f.dataset.todoFilter;timelineView="week";return true;}
  const b=target.closest("[data-todo-action]");if(!b)return false;
  const t=tasks.find(x=>x.id===b.dataset.id);if(!t)return true;
  if(b.dataset.todoAction==="delete")tasks=tasks.filter(x=>x.id!==t.id);
