@@ -1,53 +1,78 @@
 import { getSetting, setSetting } from "./storage.js";
-const KEY="studyFlowTodoTasksV1"; let tasks=[]; let filter="today";
+const KEY="studyFlowTodoTasksV1";
+const SAMPLE_IDS=new Set(["os-daily-plan","analysis-daily-plan","todo-os-daily-2027","todo-analysis-daily-2027"]);
+let tasks=[],filter="today",selectedDay="";
 const pad=n=>String(n).padStart(2,"0");
 function today(){const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
-function shift(k,n){const [y,m,d]=k.split("-").map(Number),v=new Date(y,m-1,d+n);return `${v.getFullYear()}-${pad(v.getMonth()+1)}-${pad(v.getDate())}`; }
+function shift(k,n){const [y,m,d]=k.split("-").map(Number),v=new Date(y,m-1,d+n);return `${v.getFullYear()}-${pad(v.getMonth()+1)}-${pad(v.getDate())}`;}
 function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-const active=(t,d)=>t.repeat==="daily"?d>=t.startDate&&(!t.endDate||d<=t.endDate):t.date===d;
-const done=(t,d)=>t.repeat==="daily"?(t.doneDates||[]).includes(d):!!t.done;
+function active(t,d){return t.repeat==="daily"?d>=t.startDate&&(!t.endDate||d<=t.endDate):t.date===d;}
+function done(t,d){return t.repeat==="daily"?(t.doneDates||[]).includes(d):!!t.done;}
 async function save(){await setSetting(KEY,tasks);}
 export async function loadTodoTasks(){
- const old=await getSetting(KEY); if(Array.isArray(old)){tasks=old;return;}
- const d=today();
- tasks=[
- {id:"os-daily-plan",title:"إنجاز محاضرة واحدة من نظم التشغيل",subject:"نظم التشغيل",repeat:"daily",startDate:d,endDate:"2027-01-11",allDay:true,priority:"high",doneDates:[]},
- {id:"analysis-daily-plan",title:"جلسة دراسة للتحليل 2 — 90 دقيقة",subject:"التحليل 2",repeat:"daily",startDate:d,endDate:"2027-01-20",allDay:true,priority:"medium",doneDates:[]}
- ]; await save();
+ const stored=await getSetting(KEY);
+ tasks=Array.isArray(stored)?stored.filter(t=>!SAMPLE_IDS.has(t.id)):[];
+ if(Array.isArray(stored)&&tasks.length!==stored.length)await save();
 }
 function dateLabel(d){if(d===today())return "اليوم";if(d===shift(today(),1))return "غداً";return new Intl.DateTimeFormat("ar",{weekday:"long",day:"numeric",month:"short"}).format(new Date(d+"T12:00:00"));}
-function card(t,d,showDate=false){
- const isDone=done(t,d),repeat=t.repeat==="daily";
- const subject=t.subject==="نظم التشغيل"?"todo-os":t.subject==="التحليل 2"?"todo-analysis":"todo-general";
- const priority=t.priority==="high"?"todo-high":t.priority==="low"?"todo-low":"todo-medium";
- return `<article class="todo-task ${isDone?"is-done":""}"><button class="todo-check" type="button" data-todo-action="toggle" data-id="${esc(t.id)}" data-day="${d}" aria-pressed="${isDone}" aria-label="تبديل الإنجاز">${isDone?"✓":""}</button><div class="todo-task-copy"><strong>${esc(t.title)}</strong><div class="todo-meta"><span class="todo-tag ${subject}">${esc(t.subject||"عام")}</span>${repeat?'<span class="todo-tag todo-repeat">يومياً ↻</span>':""}<span class="todo-tag ${priority}">${t.priority==="high"?"أولوية عالية":t.priority==="low"?"منخفضة":"متوسطة"}</span><span class="todo-tag todo-kind">${t.allDay?"خلال اليوم":"مهمة محددة"}</span>${showDate?`<span class="todo-tag todo-kind">${dateLabel(d)}</span>`:""}</div></div><button class="todo-remove" type="button" data-todo-action="delete" data-id="${esc(t.id)}" aria-label="حذف">×</button></article>`;
+function dayCount(d){return tasks.filter(t=>active(t,d)).length;}
+function taskCard(t,d){
+ const completed=done(t,d),subject=t.subject||"عام";
+ const subjectClass=/نظم التشغيل/.test(subject)?"todo-os":/تحليل/.test(subject)?"todo-analysis":/خوارزميات|برمجة/.test(subject)?"todo-code":"todo-general";
+ const priority=t.priority==="high"?"todo-priority-high":t.priority==="low"?"todo-priority-low":"todo-priority-medium";
+ const repeat=t.repeat==="daily";
+ return `<article class="todo-task-card ${subjectClass} ${completed?"is-completed":""}">
+ <button class="todo-check" type="button" data-todo-action="toggle" data-id="${esc(t.id)}" data-day="${d}" aria-pressed="${completed}" aria-label="${completed?"إلغاء الإنجاز":"إنجاز المهمة"}"><span>${completed?"✓":""}</span></button>
+ <div class="todo-task-content"><div class="todo-task-title-line"><strong>${esc(t.title)}</strong>${completed?'<span class="todo-done-label">مكتملة</span>':""}</div>
+ <div class="todo-task-tags"><span class="todo-subject-pill">${esc(subject)}</span>${repeat?'<span class="todo-repeat-pill">↻ تتكرر يومياً</span>':""}<span class="todo-priority-pill ${priority}">${t.priority==="high"?"أولوية عالية":t.priority==="low"?"أولوية منخفضة":"أولوية متوسطة"}</span>${t.allDay?'<span class="todo-time-pill">طوال اليوم</span>':""}</div></div>
+ <button class="todo-delete" type="button" data-todo-action="delete" data-id="${esc(t.id)}" aria-label="حذف المهمة" title="حذف المهمة">×</button></article>`;
 }
-function visible(){
+function tasksForDay(day){return tasks.filter(t=>active(t,day)).sort((a,b)=>({high:0,medium:1,low:2}[a.priority]??1)-({high:0,medium:1,low:2}[b.priority]??1));}
+function filteredTasks(){
  const d=today();
- if(filter==="today")return tasks.filter(t=>active(t,d));
+ if(filter==="today")return tasksForDay(d);
+ if(filter==="day")return tasksForDay(selectedDay||d);
  if(filter==="recurring")return tasks.filter(t=>t.repeat==="daily");
  if(filter==="upcoming")return tasks.filter(t=>t.repeat!=="daily"&&t.date>=d).sort((a,b)=>a.date.localeCompare(b.date));
  return [...tasks].sort((a,b)=>(a.repeat==="daily"?a.startDate:a.date).localeCompare(b.repeat==="daily"?b.startDate:b.date));
 }
-export function renderTodoPage(){
- const d=today(), todays=tasks.filter(t=>active(t,d)), finished=todays.filter(t=>done(t,d)).length, pct=todays.length?Math.round(finished/todays.length*100):0, list=visible();
- const groups=filter==="upcoming"?[...new Set(list.map(t=>t.date))].map(day=>({day,items:list.filter(t=>t.date===day),title:dateLabel(day)})):[{day:d,items:list,title:filter==="today"?"مهام اليوم":filter==="recurring"?"المهام التكرارية":"كل المهام"}];
- const rendered=groups.map(g=>`<section class="todo-group"><header><h2>${g.title}</h2><span>${g.items.length} مهام</span></header>${g.items.length?g.items.map(t=>card(t,g.day,filter==="upcoming")).join(""):'<div class="todo-empty">ما في مهام هون حالياً — أضف مهمة جديدة.</div>'}</section>`).join("");
- return `<section class="page-view todo-view"><header class="page-heading"><div><p class="eyebrow">خطوة صغيرة كل يوم</p><h1>قائمة المهام</h1><p class="page-subtitle">رتّب دراستك وتابع إنجازك حسب الأولوية.</p></div><span class="todo-mark">✓</span></header>
- <section class="todo-progress-card"><div><span class="eyebrow">إنجاز اليوم</span><strong>${finished} <small>من ${todays.length} مهام</small></strong><p>${pct===100&&todays.length?"رائع! أنهيت كل مهام اليوم.":"كل مهمة منجزة بتقرّبك من هدفك."}</p></div><div class="todo-progress-side"><div class="todo-progress-track"><i style="width:${pct}%"></i></div><b>${pct}٪</b></div><footer><span>↻ ${tasks.filter(t=>t.repeat==="daily").length} مهام تكرارية</span><span>◷ ${tasks.filter(t=>t.repeat!=="daily").length} مهام بتاريخ محدد</span></footer></section>
- <section class="todo-create"><header><div><p class="eyebrow">نظّم التزاماتك</p><h2>إضافة مهمة</h2></div><b>+</b></header><form data-todo-form class="todo-form">
- <label class="todo-title-field">اسم المهمة<input name="title" required maxlength="120" placeholder="مثلاً: حل تمارين المحاضرة الثالثة"></label>
- <label>المادة<select name="subject"><option>نظم التشغيل</option><option>التحليل 2</option><option>التحليل 3</option><option>عام</option></select></label>
- <label>التكرار<select name="repeat"><option value="once">مرة واحدة</option><option value="daily">كل يوم</option></select></label>
- <label>تاريخ البداية / التنفيذ<input name="date" type="date" value="${d}" required></label>
- <label>حتى تاريخ (للتكرار)<input name="endDate" type="date" value="${shift(d,10)}"></label>
- <label>الأولوية<select name="priority"><option value="high">عالية</option><option value="medium" selected>متوسطة</option><option value="low">منخفضة</option></select></label>
- <label class="todo-all-day"><input name="allDay" type="checkbox" checked><span><b>مهمة خلال اليوم</b><small>بدون ساعة محددة، أنجزها بأي وقت.</small></span></label>
- <button class="button button-primary" type="submit">+ إضافة المهمة</button></form></section>
- <div class="todo-toolbar"><div><h2>مهامك</h2><p>اختر طريقة العرض المناسبة.</p></div><div class="todo-filters"><button data-todo-filter="today" class="${filter==="today"?"active":""}">اليوم</button><button data-todo-filter="upcoming" class="${filter==="upcoming"?"active":""}">القادمة</button><button data-todo-filter="recurring" class="${filter==="recurring"?"active":""}">التكرارية</button><button data-todo-filter="all" class="${filter==="all"?"active":""}">الكل</button></div></div>
- <div class="todo-list">${rendered}</div></section>`;
+function dateGroup(list){
+ if(filter!=="upcoming")return [{day:filter==="day"?(selectedDay||today()):today(),items:list,title:filter==="today"?"مهام اليوم":filter==="day"?dateLabel(selectedDay||today()):filter==="recurring"?"روتينك اليومي":"كل المهام"}];
+ return [...new Set(list.map(t=>t.date))].map(day=>({day,items:list.filter(t=>t.date===day),title:dateLabel(day)}));
+}
+function weekStrip(){
+ const base=today();
+ return Array.from({length:7},(_,i)=>{const d=shift(base,i),date=new Date(d+"T12:00:00"),weekday=new Intl.DateTimeFormat("ar",{weekday:"short"}).format(date),num=new Intl.DateTimeFormat("ar",{day:"numeric"}).format(date),count=dayCount(d),activeDay=(filter==="day"?selectedDay:base)===d;
+ return `<button type="button" class="todo-day-chip ${activeDay?"is-selected":""} ${d===base?"is-today":""}" data-todo-day="${d}"><span>${weekday}</span><strong>${num}</strong><i class="${count?"has-tasks":""}">${count?count+" مهام":"—"}</i></button>`;}).join("");
+}
+export function renderTodoPage(subjects=[]){
+ const d=today(),todays=tasksForDay(d),finished=todays.filter(t=>done(t,d)).length,total=todays.length,pct=total?Math.round(finished/total*100):0;
+ const list=filteredTasks(),groups=dateGroup(list),recurringCount=tasks.filter(t=>t.repeat==="daily").length,upcomingCount=tasks.filter(t=>t.repeat!=="daily"&&t.date>=d).length;
+ const options=[...new Set(subjects.map(s=>s.name).filter(Boolean))];
+ if(!options.length)options.push("نظم التشغيل","التحليل 2","عام");
+ const rendered=groups.map(g=>`<section class="todo-day-group"><header class="todo-group-heading"><div><span class="todo-group-date-dot"></span><h3>${g.title}</h3></div><span>${g.items.length} مهام</span></header>${g.items.length?g.items.map(t=>taskCard(t,g.day)).join(""):'<div class="todo-empty-state"><span class="todo-empty-illustration">✓</span><strong>يومك لسه فاضي!</strong><p>ما في مهام مجدولة هون. استغل المساحة أو أضف مهمة جديدة.</p></div>'}</section>`).join("");
+ const activeTab=filter==="day"?"today":filter;
+ return `<section class="page-view todo-page">
+ <header class="todo-hero"><div class="todo-hero-copy"><span class="todo-hero-kicker"><i></i> مساحة التخطيط الشخصي</span><h1>خلّي يومك <em>يمشي بخطة.</em></h1><p>كل اللي عليك اليوم، مرتب حسب الأولوية — خطوة ورا خطوة.</p><div class="todo-hero-date"><span>▦</span>${new Intl.DateTimeFormat("ar",{weekday:"long",day:"numeric",month:"long"}).format(new Date(d+"T12:00:00"))}</div></div><div class="todo-hero-art" aria-hidden="true"><div class="todo-hero-orbit"></div><div class="todo-hero-check">✓</div><span class="todo-spark todo-spark-one">✦</span><span class="todo-spark todo-spark-two">✧</span></div></header>
+ <section class="todo-overview">
+ <article class="todo-progress-feature"><div class="todo-progress-text"><span class="todo-card-overline">حصيلة اليوم</span><strong>${finished}<small> / ${total}</small></strong><p>${pct===100&&total?"أنجزت كل مهامك، تستاهل استراحة!":"مهام مكتملة من إجمالي مهام اليوم"}</p></div><div class="todo-progress-ring" style="--todo-progress:${pct}"><div><b>${pct}<small>٪</small></b><span>الإنجاز</span></div></div><div class="todo-progress-bottom"><span>تقدمك اليوم</span><b>${pct}٪</b><div><i style="width:${pct}%"></i></div></div></article>
+ <article class="todo-stat-card todo-stat-blue"><span class="todo-stat-icon">↻</span><span class="todo-stat-label">روتين يومي</span><strong>${recurringCount}</strong><small>مهمة متكررة</small><span class="todo-stat-decoration">↻</span></article>
+ <article class="todo-stat-card todo-stat-violet"><span class="todo-stat-icon">◷</span><span class="todo-stat-label">على الطريق</span><strong>${upcomingCount}</strong><small>مهمة قادمة</small><span class="todo-stat-decoration">✦</span></article>
+ </section>
+ <section class="todo-week-panel"><div class="todo-section-title"><div><span class="todo-section-eyebrow">نظرة سريعة</span><h2>أسبوعك الحالي</h2></div><span class="todo-week-hint">اختر يوماً لعرض مهامه</span></div><div class="todo-week-strip">${weekStrip()}</div></section>
+ <section class="todo-compose-panel"><div class="todo-compose-heading"><div><span class="todo-compose-icon">＋</span><div><span class="todo-section-eyebrow">لا تتركها في بالك</span><h2>أضف مهمة جديدة</h2></div></div><span class="todo-compose-note">خطط بذكاء، وخلّي التنفيذ علينا نرتبه.</span></div>
+ <form class="todo-form" data-todo-form><label class="todo-task-input"><span>شو بدك تنجز؟</span><input name="title" required maxlength="120" placeholder="مثلاً: مراجعة محاضرة المقاطعات..."></label>
+ <div class="todo-form-grid"><label><span>المادة</span><select name="subject">${options.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("")}<option value="عام">عام / شخصي</option></select></label>
+ <label><span>نوع المهمة</span><select name="repeat"><option value="once">مرة واحدة</option><option value="daily">تتكرر كل يوم</option></select></label>
+ <label><span>تاريخ التنفيذ</span><input name="date" type="date" value="${d}" required></label>
+ <label><span>تكرار حتى</span><input name="endDate" type="date" value="${shift(d,10)}"></label>
+ <label><span>الأولوية</span><select name="priority"><option value="high">🔴 عالية</option><option value="medium" selected>🟠 متوسطة</option><option value="low">⚪ منخفضة</option></select></label>
+ </div><div class="todo-form-footer"><label class="todo-all-day"><input name="allDay" type="checkbox" checked><span><b>مهمة خلال اليوم</b><small>بدون وقت محدد</small></span></label><button class="todo-add-button" type="submit"><span>＋</span> إضافة إلى خطتي</button></div></form></section>
+ <section class="todo-tasks-section"><div class="todo-tasks-heading"><div><span class="todo-section-eyebrow">مساحة التنفيذ</span><h2>مهامك <span class="todo-task-count">${list.length}</span></h2></div><div class="todo-view-tabs" role="tablist" aria-label="عرض المهام"><button type="button" data-todo-filter="today" class="${activeTab==="today"?"is-active":""}">اليوم <i>${total}</i></button><button type="button" data-todo-filter="upcoming" class="${activeTab==="upcoming"?"is-active":""}">القادمة</button><button type="button" data-todo-filter="recurring" class="${activeTab==="recurring"?"is-active":""}">التكرارية <i>${recurringCount}</i></button><button type="button" data-todo-filter="all" class="${activeTab==="all"?"is-active":""}">الكل</button></div></div><div class="todo-task-groups">${rendered}</div></section>
+ </section>`;
 }
 export async function handleTodoAction(target){
+ const day=target.closest("[data-todo-day]");if(day){selectedDay=day.dataset.todoDay;filter="day";return true;}
  const f=target.closest("[data-todo-filter]");if(f){filter=f.dataset.todoFilter;return true;}
  const b=target.closest("[data-todo-action]");if(!b)return false;
  const t=tasks.find(x=>x.id===b.dataset.id);if(!t)return true;
@@ -60,6 +85,6 @@ export async function handleTodoSubmit(form){
  const data=new FormData(form),title=String(data.get("title")||"").trim(),date=String(data.get("date")||""),repeat=data.get("repeat")==="daily"?"daily":"once",end=String(data.get("endDate")||"");
  if(!title||!date)throw new Error("اكتب اسم المهمة وحدد تاريخها.");
  if(repeat==="daily"&&end&&end<date)throw new Error("تاريخ النهاية يجب أن يكون بعد تاريخ البداية.");
- tasks.unshift({id:crypto.randomUUID?crypto.randomUUID():"task-"+Date.now(),title,subject:String(data.get("subject")||"عام"),repeat,date,startDate:date,endDate:repeat==="daily"?end:"",allDay:data.has("allDay"),priority:String(data.get("priority")||"medium"),done:false,doneDates:[]});
+ tasks.unshift({id:globalThis.crypto?.randomUUID?.()||"task-"+Date.now(),title,subject:String(data.get("subject")||"عام"),repeat,date,startDate:date,endDate:repeat==="daily"?end:"",allDay:data.has("allDay"),priority:String(data.get("priority")||"medium"),done:false,doneDates:[],createdAt:Date.now()});
  await save();form.reset();return true;
 }
