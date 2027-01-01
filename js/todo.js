@@ -28,6 +28,7 @@ const PLAN_TASKS = [
  {id:"plan-os-review-jan11",title:"مراجعة نظم التشغيل والنظر بالعملي",subject:"نظم التشغيل",date:"2027-01-11",priority:"high"},
  {id:"plan-computing-jan12-17",title:"حوسبة — التحضير للامتحان",subject:"حوسبة",repeat:"daily",startDate:"2027-01-12",endDate:"2027-01-17",priority:"high"},
  {id:"plan-analysis2-light-jan12-16",title:"تحليل 2 — جزء يومي خفيف",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-12",endDate:"2027-01-16",priority:"medium"},
+ {id:"plan-analysis2-jan18",title:"تحليل 2 — جزء يومي خفيف بعد امتحان الحوسبة",subject:"تحليل 2",date:"2027-01-18",priority:"medium"},
  {id:"plan-analysis2-jan19-20",title:"تحليل 2 — متابعة وإنهاء التحضير",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-19",endDate:"2027-01-20",priority:"high"},
  {id:"plan-algorithms-jan21-24",title:"خوارزميات — التحضير للامتحان",subject:"خوارزميات",repeat:"daily",startDate:"2027-01-21",endDate:"2027-01-24",priority:"high"},
  {id:"plan-or-jan25-30",title:"بحوث عمليات — التحضير للامتحان",subject:"بحوث عمليات",repeat:"daily",startDate:"2027-01-25",endDate:"2027-01-30",priority:"high"},
