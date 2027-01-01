@@ -7485,3 +7485,9 @@ html {
 :root[data-theme=dark] .todo-exam-day-badge{border-color:#7f1d1d;background:#3f1720;color:#fecdd3}
 
 .todo-day-chip.has-exam{border-color:#fda4af;background:linear-gradient(180deg,#fff1f2,var(--surface-raised));color:#9f1239}.todo-day-chip.has-exam.is-selected{border-color:#e11d48;background:#ffe4e6;color:#9f1239}.todo-day-exam-mark{display:inline-flex;align-items:center;justify-content:center;padding:.12rem .34rem;border-radius:99px;background:#ffe4e6;color:#be123c;font-size:.55rem;font-style:normal;font-weight:850;line-height:1.35;white-space:nowrap}.todo-day-chip.has-exam>strong{color:#be123c}:root[data-theme=dark] .todo-day-chip.has-exam{border-color:#9f1239;background:#351923;color:#fecdd3}:root[data-theme=dark] .todo-day-chip.has-exam.is-selected{background:#4c1d2a}:root[data-theme=dark] .todo-day-exam-mark{background:#7f1d1d;color:#fecdd3}
+
+
+/* Exam entries are first-class timeline items, even on days without study tasks */
+.todo-exam-inline{display:flex;flex-wrap:wrap;gap:.4rem;margin:.1rem 0 .15rem;padding:.55rem .7rem;border:1px solid #fecdd3;border-radius:.65rem;background:#fff1f2;color:#9f1239;font-size:.72rem;font-weight:700}
+.todo-exam-inline strong{font-weight:900}
+:root[data-theme=dark] .todo-exam-inline{border-color:#7f1d1d;background:#351923;color:#fecdd3}
