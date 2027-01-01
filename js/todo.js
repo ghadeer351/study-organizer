@@ -37,7 +37,9 @@ const PLAN_TASKS = [
  {id:"plan-circuits-jan31",title:"دارات منطقية — مراجعة نهائية قبل الامتحان",subject:"دارات منطقية",date:"2027-01-31",priority:"high"},
  {id:"plan-numerical-feb1-6",title:"تحليل عددي — التحضير للامتحان",subject:"تحليل عددي",repeat:"daily",startDate:"2027-02-01",endDate:"2027-02-06",priority:"high"},
  {id:"plan-comms-feb1-5",title:"اتصالات — التحضير للامتحان",subject:"اتصالات",repeat:"daily",startDate:"2027-02-01",endDate:"2027-02-05",priority:"high"},
- {id:"plan-comms-feb7",title:"اتصالات — مراجعة نهائية قبل الامتحان",subject:"اتصالات",date:"2027-02-07",priority:"high"}
+ {id:"plan-comms-feb7",title:"اتصالات — مراجعة نهائية قبل الامتحان",subject:"اتصالات",date:"2027-02-07",priority:"high"},
+ {id:"plan-communication-skills-feb8",title:"مهارات التواصل — بداية التحضير بعد امتحان الاتصالات",subject:"مهارات التواصل",date:"2027-02-08",priority:"high"},
+ {id:"plan-communication-skills-feb9-13",title:"مهارات التواصل — التحضير للامتحان",subject:"مهارات التواصل",repeat:"daily",startDate:"2027-02-09",endDate:"2027-02-13",priority:"high"}
 ];
 export async function loadTodoTasks(){
  const stored=await getSetting(KEY);
@@ -137,10 +139,21 @@ export function renderTodoPage(subjects=[],appointments=[]){
   examMap.get(a.date).push(entry);
  }
  // Exam dates stay clear of automatically generated plan tasks; manually added tasks remain visible.
- const examOnlyItems=(items,exams)=>exams?.length?items.filter(task=>!String(task.id||"").startsWith("plan-")):items;
- const weekDay=selectedDay||d,weekExams=examMap.get(weekDay)||[],weekItems=examOnlyItems(tasksForDay(weekDay),weekExams);
+ const examOnlyItems=(items,exams,day)=> {
+  if(!exams?.length)return items;
+  const nextDate=[...examMap.keys()].filter(date=>date>day).sort()[0];
+  const nextSubjects=nextDate?(examMap.get(nextDate)||[]).map(exam=>exam.subject):[];
+  let keptNextSubjectPlan=false;
+  return items.filter(task=>{
+   if(!String(task.id||"").startsWith("plan-"))return true;
+   if(!nextSubjects.includes(task.subject)||keptNextSubjectPlan)return false;
+   keptNextSubjectPlan=true;
+   return true;
+  });
+ };
+ const weekDay=selectedDay||d,weekExams=examMap.get(weekDay)||[],weekItems=examOnlyItems(tasksForDay(weekDay),weekExams,weekDay);
  const rawGroups=timelineView==="week"?[{day:weekDay,items:weekItems,exams:weekExams,title:weekDay===d?"مهام اليوم":dateLabel(weekDay)}]:timelineGroups(examMap);
- const groups=rawGroups.map(g=>({...g,items:examOnlyItems(g.items,g.exams||examMap.get(g.day)||[]),exams:g.exams||examMap.get(g.day)||[]}));
+ const groups=rawGroups.map(g=>({...g,items:examOnlyItems(g.items,g.exams||examMap.get(g.day)||[],g.day),exams:g.exams||examMap.get(g.day)||[]}));
  const list=groups.flatMap(g=>g.items);
  const options=[...new Set(subjects.map(s=>s.name).filter(Boolean))];
  if(!options.length)options.push("نظم التشغيل","التحليل 2","عام");
