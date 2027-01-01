@@ -5,7 +5,7 @@ export function getCurrentSubjectId() {
 }
 
 export function updateNavigation(subjectIsOpen, settingsIsOpen = false) {
-  const activeRoute = settingsIsOpen ? "settings"
+  const activeRoute = location.hash === "#todo" ? "todo" : settingsIsOpen ? "settings"
     : location.hash === "#grades" ? "grades"
     : location.hash.startsWith("#schedule") ? "schedules" : subjectIsOpen || location.hash === "#subjects" ? "subjects" : "dashboard";
   document.querySelectorAll("[data-route]").forEach((link) => {
