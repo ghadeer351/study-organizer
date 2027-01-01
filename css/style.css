@@ -7228,3 +7228,33 @@ html {
 :root[data-theme=dark] .todo-progress-feature,:root[data-theme=dark] .todo-week-panel,:root[data-theme=dark] .todo-compose-panel,:root[data-theme=dark] .todo-tasks-section{background:var(--surface);border-color:var(--border)}:root[data-theme=dark] .todo-progress-text strong,:root[data-theme=dark] .todo-progress-ring b{color:#bfdbfe}:root[data-theme=dark] .todo-progress-ring:before{background:var(--surface)}:root[data-theme=dark] .todo-progress-ring{background:conic-gradient(#60a5fa calc(var(--todo-progress)*1%),#334155 0)}:root[data-theme=dark] .todo-day-chip.is-today,:root[data-theme=dark] .todo-day-chip.is-selected{background:#172554;border-color:#3b82f6;color:#bfdbfe}:root[data-theme=dark] .todo-compose-panel{background:linear-gradient(145deg,#172554,#111827 55%)}:root[data-theme=dark] .todo-task-input input{background:#0f172a;color:#e2e8f0;border-color:#334155}:root[data-theme=dark] .todo-task-card.todo-os,:root[data-theme=dark] .todo-task-card.todo-analysis,:root[data-theme=dark] .todo-task-card.todo-code{background:var(--surface)}:root[data-theme=dark] .todo-empty-state{background:#172554;border-color:#1d4ed8}:root[data-theme=dark] .todo-empty-state strong{color:#bfdbfe}
 
 :root[data-theme=dark] .todo-stat-blue{background:linear-gradient(145deg,#172554,#111827);border-color:#1e40af}:root[data-theme=dark] .todo-stat-violet{background:linear-gradient(145deg,#2e1065,#111827);border-color:#5b21b6}:root[data-theme=dark] .todo-stat-blue .todo-stat-icon{background:#1e3a8a;color:#bfdbfe}:root[data-theme=dark] .todo-stat-violet .todo-stat-icon{background:#4c1d95;color:#ddd6fe}:root[data-theme=dark] .todo-stat-blue strong{color:#93c5fd}:root[data-theme=dark] .todo-stat-violet strong{color:#c4b5fd}:root[data-theme=dark] .todo-task-card{background:var(--surface);border-color:var(--border)}:root[data-theme=dark] .todo-task-card.todo-os{border-right-color:#60a5fa}:root[data-theme=dark] .todo-task-card.todo-analysis{border-right-color:#a78bfa}:root[data-theme=dark] .todo-task-card.todo-code{border-right-color:#2dd4bf}:root[data-theme=dark] .todo-subject-pill{background:#312e81;color:#c7d2fe}:root[data-theme=dark] .todo-repeat-pill{background:#14532d;color:#bbf7d0}:root[data-theme=dark] .todo-priority-high{background:#7f1d1d;color:#fecaca}:root[data-theme=dark] .todo-priority-medium{background:#78350f;color:#fde68a}:root[data-theme=dark] .todo-priority-low,:root[data-theme=dark] .todo-time-pill{background:#334155;color:#cbd5e1}
+
+
+/* Accessible popup calendar for task date fields */
+.todo-date-trigger{display:flex;align-items:center;gap:.55rem;width:100%;min-height:2.55rem;padding:.4rem .65rem;border:1px solid var(--border);border-radius:.65rem;background:var(--surface);color:var(--text);text-align:right;cursor:pointer}
+.todo-date-trigger>span{display:grid;width:1.75rem;height:1.75rem;flex:0 0 auto;place-items:center;border-radius:.5rem;background:var(--blue-soft);color:var(--blue)}
+.todo-date-trigger b{font-size:.76rem;font-weight:750}
+.todo-date-trigger i{margin-inline-start:auto;color:var(--text-muted);font-size:.62rem;font-style:normal}
+.todo-date-trigger:hover{border-color:#60a5fa;background:var(--surface-hover)}
+.todo-date-backdrop{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:1rem;background:rgb(15 23 42 / 48%);backdrop-filter:blur(3px)}
+.todo-date-dialog{width:min(100%,360px);padding:1.1rem;border:1px solid var(--border);border-radius:1.1rem;background:var(--surface);box-shadow:0 24px 70px rgb(15 23 42 / 28%);color:var(--text)}
+.todo-date-dialog-head,.todo-calendar-nav,.todo-date-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.todo-date-dialog-head>div>span{color:var(--text-muted);font-size:.68rem;font-weight:700}
+.todo-date-dialog-head h3{font-size:1.05rem}
+.todo-date-dialog-head>button,.todo-calendar-nav button{display:grid;width:2rem;height:2rem;place-items:center;border:1px solid var(--border-subtle);border-radius:.55rem;background:var(--surface-raised);color:var(--text);font-size:1.25rem;cursor:pointer}
+.todo-calendar-nav{margin:1rem 0 .7rem}
+.todo-calendar-nav strong{font-size:.9rem}
+.todo-calendar-weekdays,.todo-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem;text-align:center}
+.todo-calendar-weekdays{margin-bottom:.35rem;color:var(--text-muted);font-size:.65rem;font-weight:750}
+.todo-calendar-day{aspect-ratio:1;display:grid;place-items:center;border:1px solid transparent;border-radius:.55rem;background:var(--surface-raised);color:var(--text);font-size:.8rem;cursor:pointer}
+.todo-calendar-day:hover{border-color:#60a5fa;background:var(--blue-soft);color:var(--blue)}
+.todo-calendar-day.is-today{border-color:#3b82f6;background:var(--blue-soft);color:var(--blue);font-weight:850}
+.todo-calendar-empty{aspect-ratio:1}
+.todo-date-dialog footer{justify-content:flex-end;margin-top:1rem;padding-top:.75rem;border-top:1px solid var(--border-subtle)}
+.todo-date-dialog footer button{padding:.45rem .85rem;border:1px solid var(--border);border-radius:.55rem;background:var(--surface-raised);color:var(--text);font-size:.75rem;font-weight:700;cursor:pointer}
+.todo-date-dialog footer button:first-child{border-color:#bfdbfe;background:var(--blue-soft);color:var(--blue)}
+:root[data-theme=dark] .todo-date-dialog{background:#111827;border-color:#334155}
+:root[data-theme=dark] .todo-date-trigger{background:#0f172a;border-color:#334155}
+:root[data-theme=dark] .todo-calendar-day{background:#1e293b}
+:root[data-theme=dark] .todo-calendar-day.is-today,:root[data-theme=dark] .todo-calendar-day:hover{background:#172554;color:#bfdbfe}
+@media(max-width:600px){.todo-date-backdrop{align-items:end;padding:.65rem}.todo-date-dialog{width:100%;border-radius:1.1rem}.todo-date-trigger i{display:none}}
