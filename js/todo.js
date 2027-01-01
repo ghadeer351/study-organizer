@@ -30,13 +30,22 @@ function dayCount(d){return tasks.filter(t=>active(t,d)).length;}
 function taskCard(t,d){
  const completed=done(t,d),subject=t.subject||"عام";
  const subjectClass=/نظم التشغيل/.test(subject)?"todo-os":/تحليل/.test(subject)?"todo-analysis":/خوارزميات|برمجة/.test(subject)?"todo-code":"todo-general";
- const priority=t.priority==="high"?"todo-priority-high":t.priority==="low"?"todo-priority-low":"todo-priority-medium";
+ const priority=t.priority==="high"?"high":t.priority==="low"?"low":"medium";
  const repeat=t.repeat==="daily";
- return `<article class="todo-task-card ${subjectClass} ${completed?"is-completed":""}">
+ const priorityLabel=priority==="high"?"أولوية عالية":priority==="low"?"أولوية منخفضة":"أولوية متوسطة";
+ return `<article class="todo-task-card ${subjectClass} todo-priority-${priority} ${completed?"is-completed":""}">
  <button class="todo-check" type="button" data-todo-action="toggle" data-id="${esc(t.id)}" data-day="${d}" aria-pressed="${completed}" aria-label="${completed?"إلغاء الإنجاز":"إنجاز المهمة"}"><span>${completed?"✓":""}</span></button>
- <div class="todo-task-content"><div class="todo-task-title-line"><strong>${esc(t.title)}</strong>${completed?'<span class="todo-done-label">مكتملة</span>':""}</div>
- <div class="todo-task-tags"><span class="todo-subject-pill">${esc(subject)}</span>${repeat?'<span class="todo-repeat-pill">↻ تتكرر يومياً</span>':""}<span class="todo-priority-pill ${priority}">${t.priority==="high"?"أولوية عالية":t.priority==="low"?"أولوية منخفضة":"أولوية متوسطة"}</span>${t.allDay?'<span class="todo-time-pill">طوال اليوم</span>':""}</div></div>
- <button class="todo-delete" type="button" data-todo-action="delete" data-id="${esc(t.id)}" aria-label="حذف المهمة" title="حذف المهمة">×</button></article>`;
+ <div class="todo-task-content">
+  <div class="todo-task-heading"><strong>${esc(t.title)}</strong>${completed?'<span class="todo-done-label">مكتملة</span>':""}</div>
+  <div class="todo-task-meta">
+   <span class="todo-subject-pill"><i aria-hidden="true"></i>${esc(subject)}</span>
+   <span class="todo-priority-pill"><i aria-hidden="true"></i>${priorityLabel}</span>
+   ${repeat?'<span class="todo-repeat-pill">↻ تتكرر يومياً</span>':'<span class="todo-once-pill">مهمة لمرة واحدة</span>'}
+   ${t.allDay?'<span class="todo-time-pill">◷ طوال اليوم</span>':""}
+  </div>
+ </div>
+ <button class="todo-delete" type="button" data-todo-action="delete" data-id="${esc(t.id)}" aria-label="حذف المهمة" title="حذف المهمة">×</button>
+ </article>`;
 }
 function tasksForDay(day){return tasks.filter(t=>active(t,day)).sort((a,b)=>({high:0,medium:1,low:2}[a.priority]??1)-({high:0,medium:1,low:2}[b.priority]??1));}
 function filteredTasks(){
