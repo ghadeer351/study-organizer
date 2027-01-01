@@ -7524,3 +7524,19 @@ html {
 .todo-day-group.todo-day-is-exam .todo-exam-day-badge{letter-spacing:.01em}
 :root[data-theme=dark] .todo-day-group:not(:last-child)::before{border-color:#526f9d}
 :root[data-theme=dark] .todo-day-group.todo-day-is-exam::before{border-color:#a94b60}
+
+
+/* Per-day timeline: the date dot anchors a line that branches to each task card. */
+.todo-day-group{position:relative;isolation:isolate;--todo-line-x:1.025rem;--todo-task-indent:2.65rem}
+.todo-day-group::before{content:"";position:absolute;z-index:0;top:.48rem;bottom:.35rem;right:var(--todo-line-x);border-right:2px dashed #93b4e8;pointer-events:none}
+.todo-group-heading{position:relative;z-index:1;padding-inline:.75rem}
+.todo-group-heading.todo-exam-day-heading{padding:.55rem .75rem}
+.todo-group-date-dot{position:relative;z-index:2;flex:0 0 auto}
+.todo-day-group:not(:last-child) .todo-group-date-line::after{content:none}
+.todo-day-group .todo-task-card{position:relative;z-index:1;width:calc(100% - var(--todo-task-indent));margin-right:var(--todo-task-indent)}
+.todo-day-group .todo-task-card::before{content:"";position:absolute;right:calc(-1 * (var(--todo-task-indent) - var(--todo-line-x) - .25rem));top:50%;width:calc(var(--todo-task-indent) - var(--todo-line-x) - .25rem);border-top:2px dashed #93b4e8;transform:translateY(-50%);pointer-events:none}
+.todo-day-group.todo-day-is-exam::before{border-color:#e87989}
+.todo-day-group.todo-day-is-exam .todo-task-card::before{border-color:#e87989}
+:root[data-theme=dark] .todo-day-group::before,:root[data-theme=dark] .todo-day-group .todo-task-card::before{border-color:#526f9d}
+:root[data-theme=dark] .todo-day-group.todo-day-is-exam::before,:root[data-theme=dark] .todo-day-group.todo-day-is-exam .todo-task-card::before{border-color:#a94b60}
+@media(max-width:600px){.todo-day-group{--todo-task-indent:2.25rem;--todo-line-x:1.025rem}.todo-day-group .todo-task-card{width:calc(100% - var(--todo-task-indent));margin-right:var(--todo-task-indent)}}
