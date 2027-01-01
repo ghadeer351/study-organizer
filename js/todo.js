@@ -31,13 +31,16 @@ const PLAN_TASKS = [
  {id:"plan-analysis2-jan19-20",title:"تحليل 2 — متابعة وإنهاء التحضير",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-19",endDate:"2027-01-20",priority:"high"},
  {id:"plan-algorithms-jan21-24",title:"خوارزميات — التحضير للامتحان",subject:"خوارزميات",repeat:"daily",startDate:"2027-01-21",endDate:"2027-01-24",priority:"high"},
  {id:"plan-or-jan25-30",title:"بحوث عمليات — التحضير للامتحان",subject:"بحوث عمليات",repeat:"daily",startDate:"2027-01-25",endDate:"2027-01-30",priority:"high"},
- {id:"plan-circuits-jan25-31",title:"دارات منطقية — إنهاء المراجعة قبل الامتحان",subject:"دارات منطقية",repeat:"daily",startDate:"2027-01-25",endDate:"2027-01-31",priority:"high"},
+ {id:"plan-circuits-jan26-27",title:"دارات منطقية — مراجعة",subject:"دارات منطقية",repeat:"daily",startDate:"2027-01-26",endDate:"2027-01-27",priority:"high"},
+ {id:"plan-analysis2-jan28-29",title:"تحليل 2 — مراجعة",subject:"تحليل 2",repeat:"daily",startDate:"2027-01-28",endDate:"2027-01-29",priority:"high"},
+ {id:"plan-circuits-jan31",title:"دارات منطقية — مراجعة نهائية قبل الامتحان",subject:"دارات منطقية",date:"2027-01-31",priority:"high"},
  {id:"plan-numerical-feb1-6",title:"تحليل عددي — التحضير للامتحان",subject:"تحليل عددي",repeat:"daily",startDate:"2027-02-01",endDate:"2027-02-06",priority:"high"},
- {id:"plan-comms-feb1-6",title:"اتصالات — مراجعة نهائية وتحضير",subject:"اتصالات",repeat:"daily",startDate:"2027-02-01",endDate:"2027-02-06",priority:"high"}
+ {id:"plan-comms-feb1-5",title:"اتصالات — التحضير للامتحان",subject:"اتصالات",repeat:"daily",startDate:"2027-02-01",endDate:"2027-02-05",priority:"high"},
+ {id:"plan-comms-feb7",title:"اتصالات — مراجعة نهائية قبل الامتحان",subject:"اتصالات",date:"2027-02-07",priority:"high"}
 ];
 export async function loadTodoTasks(){
  const stored=await getSetting(KEY);
- const obsoletePlanIds=new Set(["plan-circuits-jan2","plan-circuits-jan5","plan-circuits-jan8","plan-numerical-jan3","plan-numerical-jan6","plan-numerical-jan9","plan-comms-jan4","plan-comms-jan7","plan-comms-jan10","plan-analysis2-jan12-20","plan-or-jan26-30","plan-circuits-jan26-31","plan-numerical-feb2-6","plan-comms-feb2-6"]);
+ const obsoletePlanIds=new Set(["plan-circuits-jan2","plan-circuits-jan5","plan-circuits-jan8","plan-numerical-jan3","plan-numerical-jan6","plan-numerical-jan9","plan-comms-jan4","plan-comms-jan7","plan-comms-jan10","plan-analysis2-jan12-20","plan-or-jan26-30","plan-circuits-jan26-31","plan-numerical-feb2-6","plan-comms-feb2-6","plan-circuits-jan25-31","plan-comms-feb1-6"]);
  tasks=Array.isArray(stored)?stored.filter(t=>!SAMPLE_IDS.has(t.id)&&!obsoletePlanIds.has(t.id)):[];
  const existing=new Set(tasks.map(t=>t.id));
  for(const plan of PLAN_TASKS)if(!existing.has(plan.id))tasks.push({...plan,date:plan.date||plan.startDate,allDay:true,done:false,doneDates:[],createdAt:Date.now()});
