@@ -73,7 +73,22 @@ function weekStrip(){
  return Array.from({length:7},(_,i)=>{const d=shift(base,i),date=new Date(d+"T12:00:00"),weekday=new Intl.DateTimeFormat("ar",{weekday:"short"}).format(date),num=new Intl.DateTimeFormat("ar",{day:"numeric"}).format(date),count=dayCount(d),activeDay=(filter==="day"?selectedDay:base)===d;
  return `<button type="button" class="todo-day-chip ${activeDay?"is-selected":""} ${d===base?"is-today":""}" data-todo-day="${d}"><span>${weekday}</span><strong>${num}</strong><i class="${count?"has-tasks":""}">${count?count+" مهام":"—"}</i></button>`;}).join("");
 }
-export function renderTodoPage(subjects=[]){
+function examPreviewMarkup(subjects,appointments){
+ const todayKey=today();
+ const subjectById=new Map(subjects.map(s=>[s.id,s]));
+ const exams=appointments.filter(a=>(a.kind==="theoryExam"||a.kind==="practicalExam"||a.id?.endsWith(":theoretical-exam")||a.id?.endsWith(":practical-exam"))&&a.date>=todayKey&&!a.examOutcome&&subjectById.has(a.subjectId))
+  .sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||"")).slice(0,4);
+ if(!exams.length)return `<section class="todo-exam-panel"><div class="todo-exam-panel-head"><div><span class="todo-section-eyebrow">موعدك الأكاديمي</span><h2>الامتحانات القادمة</h2></div><a href="#schedule">إدارة المواعيد <span aria-hidden="true">←</span></a></div><p class="todo-exam-empty">ما عندك امتحانات قادمة مسجّلة حالياً.</p></section>`;
+ const cards=exams.map(a=>{
+  const subject=subjectById.get(a.subjectId),delta=Math.round((Date.parse(a.date+"T00:00:00Z")-Date.parse(todayKey+"T00:00:00Z"))/86400000);
+  const dateText=new Intl.DateTimeFormat("ar",{weekday:"short",day:"numeric",month:"short"}).format(new Date(a.date+"T12:00:00"));
+  const countdown=delta===0?"اليوم":delta===1?"بكرا":`بعد ${delta} يوم`;
+  const kind=a.kind==="practicalExam"||a.id?.endsWith(":practical-exam")?"عملي":"نظري";
+  return `<article class="todo-exam-card ${delta<=3?"is-near":""}"><span class="todo-exam-date-icon" aria-hidden="true">▦</span><div class="todo-exam-info"><strong>${esc(subject.name)}</strong><span>${kind} · ${dateText}</span></div><b class="todo-exam-countdown">${countdown}</b></article>`;
+ }).join("");
+ return `<section class="todo-exam-panel"><div class="todo-exam-panel-head"><div><span class="todo-section-eyebrow">خلي مواعيدك قدامك</span><h2>الامتحانات القادمة</h2></div><a href="#schedule">كل المواعيد <span aria-hidden="true">←</span></a></div><div class="todo-exam-list">${cards}</div></section>`;
+}
+export function renderTodoPage(subjects=[],appointments=[]){
  const d=today(),todays=tasksForDay(d),finished=todays.filter(t=>done(t,d)).length,total=todays.length,pct=total?Math.round(finished/total*100):0;
  const list=filteredTasks(),groups=dateGroup(list),recurringCount=tasks.filter(t=>t.repeat==="daily").length,upcomingCount=tasks.filter(t=>t.repeat!=="daily"&&t.date>=d).length;
  const options=[...new Set(subjects.map(s=>s.name).filter(Boolean))];
@@ -88,7 +103,8 @@ export function renderTodoPage(subjects=[]){
  <article class="todo-stat-card todo-stat-blue"><span class="todo-stat-icon">↻</span><span class="todo-stat-label">روتين يومي</span><strong>${recurringCount}</strong><small>مهمة متكررة</small><span class="todo-stat-decoration">↻</span></article>
  <article class="todo-stat-card todo-stat-violet"><span class="todo-stat-icon">◷</span><span class="todo-stat-label">على الطريق</span><strong>${upcomingCount}</strong><small>مهمة قادمة</small><span class="todo-stat-decoration">✦</span></article>
  </section>
- <section class="todo-week-panel"><div class="todo-section-title"><div><span class="todo-section-eyebrow">نظرة سريعة</span><h2>أسبوعك الحالي</h2></div><span class="todo-week-hint">اختر يوماً لعرض مهامه</span></div><div class="todo-week-strip">${weekStrip()}</div></section>
+ ${examPreviewMarkup(subjects,appointments)}
+  <section class="todo-week-panel"><div class="todo-section-title"><div><span class="todo-section-eyebrow">نظرة سريعة</span><h2>أسبوعك الحالي</h2></div><span class="todo-week-hint">اختر يوماً لعرض مهامه</span></div><div class="todo-week-strip">${weekStrip()}</div></section>
  <section class="todo-compose-panel"><div class="todo-compose-heading"><div><span class="todo-compose-icon">＋</span><div><span class="todo-section-eyebrow">لا تتركها في بالك</span><h2>أضف مهمة جديدة</h2></div></div><span class="todo-compose-note">خطط بذكاء، وخلّي التنفيذ علينا نرتبه.</span></div>
  <form class="todo-form" data-todo-form><label class="todo-task-input"><span>شو بدك تنجز؟</span><input name="title" required maxlength="120" value="${esc(draft.title)}" placeholder="مثلاً: مراجعة محاضرة المقاطعات..."></label>
  <div class="todo-form-grid"><label><span>المادة</span><select name="subject">${options.map(x=>`<option value="${esc(x)}" ${draft.subject===x?"selected":""}>${esc(x)}</option>`).join("")}<option value="عام" ${draft.subject==="عام"?"selected":""}>عام / شخصي</option></select></label>
