@@ -7348,3 +7348,66 @@ html {
 :root[data-theme=dark] .todo-exam-card.is-near .todo-exam-countdown{background:#571d28;color:#fecaca}
 @media(max-width:900px){.todo-exam-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.todo-exam-panel{padding:.85rem}.todo-exam-list{grid-template-columns:1fr}.todo-exam-card{padding:.65rem}.todo-exam-panel-head h2{font-size:.95rem}}
+
+
+/* Compact task planner layout */
+.todo-page{gap:1rem}
+.todo-hero{min-height:150px;padding:1.35rem 1.6rem}
+.todo-hero h1{font-size:clamp(1.45rem,2.4vw,2rem)}
+.todo-hero p{margin-top:.35rem}
+.todo-hero-art{transform:scale(.78);transform-origin:center}
+.todo-exam-panel{padding:.8rem .95rem;margin:0}
+.todo-exam-panel-head{margin-bottom:.55rem}
+.todo-exam-panel-head h2{font-size:.92rem}
+.todo-exam-list{gap:.45rem}
+.todo-exam-card{padding:.55rem .65rem;border-radius:.65rem}
+.todo-exam-date-icon{width:1.7rem;height:1.7rem;border-radius:.5rem;font-size:.85rem}
+.todo-exam-info strong{font-size:.72rem}
+.todo-exam-info span,.todo-exam-countdown{font-size:.6rem}
+.todo-compose-panel,.todo-tasks-section{padding:1rem 1.1rem}
+.todo-compose-heading{margin-bottom:.7rem}
+.todo-compose-heading h2{font-size:1rem}
+.todo-compose-note{font-size:.68rem}
+.todo-form{gap:.7rem}
+.todo-form-grid{gap:.65rem}
+.todo-form-grid label>span,.todo-task-input>span{font-size:.68rem}
+.todo-task-input input,.todo-form-grid select{min-height:2.35rem;padding:.45rem .65rem;font-size:.75rem}
+.todo-date-trigger{min-height:2.35rem}
+.todo-form-footer{margin-top:.1rem}
+.todo-add-button{min-height:2.35rem;padding:.4rem .85rem}
+.todo-tasks-section{gap:.7rem}
+.todo-tasks-heading{align-items:center;margin-bottom:.1rem}
+.todo-tasks-heading h2{font-size:1rem}
+.todo-view-tabs{gap:.15rem;padding:.18rem}
+.todo-view-tabs button{padding:.38rem .58rem;font-size:.65rem}
+.todo-inline-days{display:flex;align-items:center;gap:.3rem;overflow-x:auto;padding:.15rem 0 .35rem;scrollbar-width:thin}
+.todo-inline-days .todo-day-chip{display:flex;flex:0 0 auto;align-items:center;justify-content:center;gap:.28rem;min-width:0;padding:.34rem .55rem;border:1px solid var(--border-subtle);border-radius:99px;background:var(--surface-raised);color:var(--text-secondary)}
+.todo-inline-days .todo-day-chip>span{font-size:.62rem}
+.todo-inline-days .todo-day-chip>strong{font-size:.68rem}
+.todo-inline-days .todo-day-chip>i{display:none}
+.todo-inline-days .todo-day-chip.is-selected{border-color:#3b82f6;background:#eff6ff;color:#1d4ed8}
+.todo-inline-days .todo-day-chip.is-today:not(.is-selected){border-color:#93c5fd}
+.todo-task-card{min-height:72px;padding:.7rem .85rem}
+.todo-task-content{gap:.42rem}
+.todo-task-heading>strong{font-size:.86rem}
+.todo-subject-pill,.todo-repeat-pill,.todo-priority-pill,.todo-time-pill,.todo-once-pill{font-size:.61rem;padding:.22rem .48rem}
+.todo-task-groups{gap:.8rem}
+@media(max-width:600px){
+ .todo-page{gap:.7rem}
+ .todo-hero{min-height:125px;padding:1rem}
+ .todo-hero-art{display:none}
+ .todo-hero h1{font-size:1.35rem}
+ .todo-hero p{font-size:.68rem}
+ .todo-exam-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .todo-exam-card{gap:.35rem;padding:.5rem}
+ .todo-exam-date-icon{width:1.5rem;height:1.5rem}
+ .todo-compose-panel,.todo-tasks-section{padding:.8rem}
+ .todo-compose-heading{align-items:center}
+ .todo-compose-note{display:none}
+ .todo-form-grid{gap:.5rem}
+ .todo-tasks-heading{align-items:flex-start;flex-direction:column;gap:.5rem}
+ .todo-view-tabs{width:100%;justify-content:space-between}
+ .todo-inline-days{margin-inline:-.1rem}
+ .todo-inline-days .todo-day-chip{padding:.32rem .48rem}
+}
+:root[data-theme=dark] .todo-inline-days .todo-day-chip.is-selected{background:#172554;border-color:#3b82f6;color:#bfdbfe}
