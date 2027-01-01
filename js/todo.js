@@ -68,7 +68,8 @@ export function renderTodoPage(subjects=[]){
  const d=today(),todays=tasksForDay(d),finished=todays.filter(t=>done(t,d)).length,total=todays.length,pct=total?Math.round(finished/total*100):0;
  const list=filteredTasks(),groups=dateGroup(list),recurringCount=tasks.filter(t=>t.repeat==="daily").length,upcomingCount=tasks.filter(t=>t.repeat!=="daily"&&t.date>=d).length;
  const options=[...new Set(subjects.map(s=>s.name).filter(Boolean))];
- if(!options.length)options.push("نظم التشغيل","التحليل 2","عام");\n if(!draft.subject||(!options.includes(draft.subject)&&draft.subject!=="عام"))draft.subject=options[0]||"عام";
+ if(!options.length)options.push("نظم التشغيل","التحليل 2","عام");
+ if(!draft.subject||(!options.includes(draft.subject)&&draft.subject!=="عام"))draft.subject=options[0]||"عام";
  const rendered=groups.map(g=>`<section class="todo-day-group"><header class="todo-group-heading"><div><span class="todo-group-date-dot"></span><h3>${g.title}</h3></div><span>${g.items.length} مهام</span></header>${g.items.length?g.items.map(t=>taskCard(t,g.day)).join(""):'<div class="todo-empty-state"><span class="todo-empty-illustration">✓</span><strong>يومك لسه فاضي!</strong><p>ما في مهام مجدولة هون. استغل المساحة أو أضف مهمة جديدة.</p></div>'}</section>`).join("");
  const activeTab=filter==="day"?"today":filter;
  return `<section class="page-view todo-page">
