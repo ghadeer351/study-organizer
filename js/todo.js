@@ -2,7 +2,7 @@ import { getSetting, setSetting } from "./storage.js";
 const KEY="studyFlowTodoTasksV1"; let tasks=[]; let filter="today";
 const pad=n=>String(n).padStart(2,"0");
 function today(){const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;}
-function shift(k,n){const [y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d+n).toISOString().slice(0,10);}
+function shift(k,n){const [y,m,d]=k.split("-").map(Number),v=new Date(y,m-1,d+n);return `${v.getFullYear()}-${pad(v.getMonth()+1)}-${pad(v.getDate())}`; }
 function esc(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const active=(t,d)=>t.repeat==="daily"?d>=t.startDate&&(!t.endDate||d<=t.endDate):t.date===d;
 const done=(t,d)=>t.repeat==="daily"?(t.doneDates||[]).includes(d):!!t.done;
