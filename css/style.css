@@ -7411,3 +7411,28 @@ html {
  .todo-inline-days .todo-day-chip{padding:.32rem .48rem}
 }
 :root[data-theme=dark] .todo-inline-days .todo-day-chip.is-selected{background:#172554;border-color:#3b82f6;color:#bfdbfe}
+
+
+/* Clear, complete upcoming-exams cards */
+.todo-exam-panel{padding:.9rem 1rem}
+.todo-exam-panel-head h2{display:flex;align-items:center;gap:.45rem}
+.todo-exam-total{display:inline-grid;min-width:1.35rem;height:1.35rem;place-items:center;padding:0 .3rem;border-radius:99px;background:#dbeafe;color:#1d4ed8;font-size:.65rem}
+.todo-exam-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:.55rem}
+.todo-exam-card{display:grid;align-content:center;gap:.65rem;padding:.8rem .85rem;border:1px solid var(--border);border-radius:.75rem;background:var(--surface);box-shadow:0 2px 7px rgb(15 23 42 / 3%)}
+.todo-exam-card-top,.todo-exam-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:.55rem;min-width:0}
+.todo-exam-subject{min-width:0;overflow-wrap:anywhere;color:var(--text);font-size:.86rem;font-weight:850;line-height:1.5}
+.todo-exam-countdown{flex:0 0 auto;padding:.3rem .55rem;border-radius:.5rem;background:#e0e7ff;color:#3730a3;font-size:.68rem;font-weight:850;white-space:nowrap}
+.todo-exam-card.is-near .todo-exam-countdown{background:#fee2e2;color:#b91c1c}
+.todo-exam-date{color:var(--text);font-size:.83rem;font-weight:900;line-height:1.55;letter-spacing:0}
+.todo-exam-kind{flex:0 0 auto;color:var(--text-secondary);font-size:.65rem;font-weight:700}
+.todo-exam-card-bottom{padding-top:.5rem;border-top:1px solid var(--border-subtle)}
+:root[data-theme=dark] .todo-exam-total{background:#1e3a8a;color:#bfdbfe}
+:root[data-theme=dark] .todo-exam-countdown{background:#312e81;color:#ddd6fe}
+:root[data-theme=dark] .todo-exam-card.is-near .todo-exam-countdown{background:#571d28;color:#fecaca}
+:root[data-theme=dark] .todo-exam-date{color:#f1f5f9}
+@media(max-width:600px){
+ .todo-exam-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+ .todo-exam-card{padding:.7rem}
+ .todo-exam-subject{font-size:.8rem}
+ .todo-exam-date{font-size:.78rem}
+}
