@@ -125,7 +125,34 @@ function examPreviewMarkup(subjects,appointments){
  }).join("");
  return `<section class="todo-exam-panel"><div class="todo-exam-panel-head"><div><span class="todo-section-eyebrow">خلي مواعيدك قدامك</span><h2>الامتحانات القادمة <small class="todo-exam-total">${exams.length}</small></h2></div><a href="#schedules">كل المواعيد <span aria-hidden="true">←</span></a></div><div class="todo-exam-list">${cards}</div></section>`;
 }
+let todoTimelineObserverInstalled=false;
+function installTodoTimelineObserver(){
+ if(todoTimelineObserverInstalled||typeof MutationObserver==="undefined"||!document.documentElement)return;
+ todoTimelineObserverInstalled=true;
+ let frame=0;
+ const update=()=>{
+  frame=0;
+  document.querySelectorAll(".todo-day-group").forEach(group=>{
+   const dot=group.querySelector(".todo-group-date-dot");
+   const spine=group.querySelector(".todo-day-spine");
+   const cards=group.querySelectorAll(".todo-task-card");
+   if(!dot||!spine||!cards.length){if(spine)spine.style.height="0px";return;}
+   const groupRect=group.getBoundingClientRect();
+   const dotRect=dot.getBoundingClientRect();
+   const lastRect=cards[cards.length-1].getBoundingClientRect();
+   const start=dotRect.top+dotRect.height/2-groupRect.top;
+   const end=lastRect.top+lastRect.height/2-groupRect.top;
+   spine.style.top=Math.max(0,start)+"px";
+   spine.style.height=Math.max(0,end-start)+"px";
+  });
+ };
+ const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
+ new MutationObserver(schedule).observe(document.documentElement,{childList:true,subtree:true});
+ window.addEventListener("resize",schedule,{passive:true});
+ schedule();
+}
 export function renderTodoPage(subjects=[],appointments=[]){
+ installTodoTimelineObserver();
  const d=today(),todays=tasksForDay(d),finished=todays.filter(t=>done(t,d)).length,total=todays.length,pct=total?Math.round(finished/total*100):0;
  const examAppointments=appointments.filter(a=>(a.kind==="theoryExam"||a.kind==="practicalExam"||a.id?.endsWith(":theoretical-exam")||a.id?.endsWith(":practical-exam"))&&a.date&&!a.examOutcome);
  const subjectById=new Map(subjects.map(s=>[s.id,s]));
@@ -154,7 +181,7 @@ export function renderTodoPage(subjects=[],appointments=[]){
  if(!options.length)options.push("نظم التشغيل","التحليل 2","عام");
  if(!draft.subject||(!options.includes(draft.subject)&&draft.subject!=="عام"))draft.subject=options[0]||"عام";
  const examDays=new Set(examMap.keys());
- const rendered=groups.map(g=>`<section class="todo-day-group ${g.exams?.length?"todo-day-is-exam":""}"><header class="todo-group-heading ${g.exams?.length?"todo-exam-day-heading":""}"><div class="todo-group-date-line"><span class="todo-group-date-dot"></span><h3>${g.title}</h3>${g.exams?.length?'<span class="todo-exam-day-badge" title="هذا اليوم يوم امتحان">امتحان</span>':""}</div><span>${g.items.length} مهام</span></header>${g.items.length?g.items.map(t=>taskCard(t,g.day)).join(""):g.examPrep?`<article class="todo-task-card todo-general todo-priority-high"><span class="todo-check todo-exam-prep-check" aria-hidden="true">•</span><div class="todo-task-content"><div class="todo-task-heading"><strong>${esc(g.examPrep.title)}</strong></div></div></article>`:g.exams?.length?"":'<div class="todo-empty-state"><span class="todo-empty-illustration">✓</span><strong>يومك لسه فاضي!</strong><p>ما في مهام مجدولة هون. استغل المساحة أو أضف مهمة جديدة.</p></div>'}</section>`).join("");
+ const rendered=groups.map(g=>`<section class="todo-day-group ${g.exams?.length?"todo-day-is-exam":""}"><span class="todo-day-spine" aria-hidden="true"></span><header class="todo-group-heading ${g.exams?.length?"todo-exam-day-heading":""}"><div class="todo-group-date-line"><span class="todo-group-date-dot"></span><h3>${g.title}</h3>${g.exams?.length?'<span class="todo-exam-day-badge" title="هذا اليوم يوم امتحان">امتحان</span>':""}</div><span>${g.items.length} مهام</span></header>${g.items.length?g.items.map(t=>taskCard(t,g.day)).join(""):g.examPrep?`<article class="todo-task-card todo-general todo-priority-high"><span class="todo-check todo-exam-prep-check" aria-hidden="true">•</span><div class="todo-task-content"><div class="todo-task-heading"><strong>${esc(g.examPrep.title)}</strong></div></div></article>`:g.exams?.length?"":'<div class="todo-empty-state"><span class="todo-empty-illustration">✓</span><strong>يومك لسه فاضي!</strong><p>ما في مهام مجدولة هون. استغل المساحة أو أضف مهمة جديدة.</p></div>'}</section>`).join("");
  return `<section class="page-view todo-page">
  <header class="todo-hero"><div class="todo-hero-copy"><span class="todo-hero-kicker"><i></i> مساحة التخطيط الشخصي</span><h1>خلّي يومك <em>يمشي بخطة.</em></h1><p>كل اللي عليك اليوم، مرتب حسب الأولوية — خطوة ورا خطوة.</p><div class="todo-hero-date"><span>▦</span>${new Intl.DateTimeFormat("ar",{weekday:"long",day:"numeric",month:"long"}).format(new Date(d+"T12:00:00"))}</div></div><div class="todo-hero-art" aria-hidden="true"><div class="todo-hero-orbit"></div><div class="todo-hero-check">✓</div><span class="todo-spark todo-spark-one">✦</span><span class="todo-spark todo-spark-two">✧</span></div></header>
 
