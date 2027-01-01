@@ -7540,3 +7540,8 @@ html {
 :root[data-theme=dark] .todo-day-group::before,:root[data-theme=dark] .todo-day-group .todo-task-card::before{border-color:#526f9d}
 :root[data-theme=dark] .todo-day-group.todo-day-is-exam::before,:root[data-theme=dark] .todo-day-group.todo-day-is-exam .todo-task-card::before{border-color:#a94b60}
 @media(max-width:600px){.todo-day-group{--todo-task-indent:2.25rem;--todo-line-x:1.025rem}.todo-day-group .todo-task-card{width:calc(100% - var(--todo-task-indent));margin-right:var(--todo-task-indent)}}
+
+
+/* Keep each day's vertical timeline independent: stop at the last card's midpoint. */
+.todo-day-group::before{top:.48rem;bottom:2.35rem}
+.todo-day-group .todo-task-card::before{border-top-style:solid}
