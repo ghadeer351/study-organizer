@@ -7497,3 +7497,16 @@ html {
 .todo-group-date-line{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;min-width:0}
 .todo-group-date-line h3{margin:0}
 .todo-group-date-line .todo-exam-day-badge{flex:0 0 auto;display:inline-flex;visibility:visible;opacity:1}
+
+
+/* Distinct but restrained exam-day header */
+.todo-group-heading.todo-exam-day-heading{padding:.55rem .75rem;border:1px solid #f1aeb8;border-right:4px solid #d9485f;border-radius:.7rem;background:#fff1f2}
+.todo-group-heading.todo-exam-day-heading h3{color:#881337;font-weight:850}
+.todo-group-heading.todo-exam-day-heading .todo-group-date-dot{background:#e11d48;box-shadow:0 0 0 4px #ffe4e6}
+.todo-group-heading.todo-exam-day-heading>span{color:#9f1239;font-weight:750}
+.todo-group-heading.todo-exam-day-heading .todo-exam-day-badge{padding:.22rem .58rem;border:1px solid #be123c;border-radius:99px;background:#be123c;color:#fff;font-size:.68rem;font-weight:900}
+.todo-group-heading.todo-exam-day-heading .todo-exam-day-badge::before{background:#fff;box-shadow:0 0 0 2px rgb(255 255 255 / 20%)}
+:root[data-theme=dark] .todo-group-heading.todo-exam-day-heading{border-color:#7f1d1d;border-right-color:#fb7185;background:#351923}
+:root[data-theme=dark] .todo-group-heading.todo-exam-day-heading h3,:root[data-theme=dark] .todo-group-heading.todo-exam-day-heading>span{color:#fecdd3}
+:root[data-theme=dark] .todo-group-heading.todo-exam-day-heading .todo-group-date-dot{background:#fb7185;box-shadow:0 0 0 4px #4c1d2a}
+:root[data-theme=dark] .todo-group-heading.todo-exam-day-heading .todo-exam-day-badge{border-color:#fb7185;background:#be123c;color:#fff}
